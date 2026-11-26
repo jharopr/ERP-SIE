@@ -559,6 +559,8 @@ def crear_app(config: Config | None = None, fuente=None, reloj=ahora_lima) -> Fa
     aprendizaje = registrar_aprendizaje(app, config, repo, exigir, fuente, reloj)
     from .analisis import registrar_analisis
     registrar_analisis(app, config, repo, exigir, fuente, huella_agente)
+    from .operaciones import registrar_operaciones
+    registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, reloj)
     from .propuestas import registrar_propuestas
     registrar_propuestas(app, config, repo, exigir, fuente, huella_agente, reloj, aprendizaje)
     return app

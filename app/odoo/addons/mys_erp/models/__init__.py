@@ -11,3 +11,7 @@ from . import canal_cotizaciones
 from . import propuestas
 from . import precedentes
 from . import rendimiento
+from . import excepciones
+from . import scm_compras, scm_almacen, scm_despacho, scm_reposicion
+from . import fin_contabilidad, fin_tesoreria, fin_libros
+from . import ops_api

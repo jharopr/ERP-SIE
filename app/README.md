@@ -13,6 +13,11 @@ Las cuentas humanas de esta demostración tienen **contraseña igual al usuario*
 | Vendedor | `vendedor01` | `vendedor01` | Contactos, leads, oportunidades, cotizaciones, evaluación y solicitud de excepciones |
 | Dueño / Gerencia | `gerente` | `gerente` | Revisión de resultados y aprobación o rechazo de excepciones |
 | Administrador | `admin` | `admin` | Configuración y administración de Odoo |
+| Almacén (PC4) | `almacen01` | `almacen01` | Recepciones, ubicaciones ABC, despachos y rutas de la cuatrimoto |
+| Compras (PC4) | `compras01` | `compras01` | Órdenes de compra, comprobantes de proveedor (3 vías) y reposición |
+| Contabilidad (PC4) | `contador01` | `contador01` | Facturas y boletas, cobros y pagos, conciliación bancaria, asientos y libros |
+
+La PC4 (abastecimiento, almacén, despacho y finanzas con el **Agente de Operaciones W6**) está explicada en [docs/PC4_OPERACIONES_FINANZAS.md](docs/PC4_OPERACIONES_FINANZAS.md).
 
 **Agente SIE no tiene usuario ni contraseña propios.** Se abre en el menú lateral de Odoo y utiliza la sesión y el rol actuales. Ventas solicita; el dueño aprueba manualmente en su módulo. El chat no puede aprobar, incluso desde una sesión del dueño.
 

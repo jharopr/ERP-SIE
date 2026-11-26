@@ -24,3 +24,43 @@ mys_location_seller,MYS ubicaciones vendedor,stock.model_stock_location,mys_erp.
 mys_warehouse_seller,MYS almacenes vendedor,stock.model_stock_warehouse,mys_erp.group_mys_seller,1,0,0,0
 mys_event_seller,MYS eventos vendedor,model_mys_operation_event,mys_erp.group_mys_seller,1,0,0,0
 mys_event_manager,MYS eventos dueño,model_mys_operation_event,mys_erp.group_mys_manager,1,0,0,0
+excepcion_almacen,Excepciones almacén,model_mys_excepcion_operativa,mys_erp.group_mys_almacen,1,0,0,0
+excepcion_compras,Excepciones compras,model_mys_excepcion_operativa,mys_erp.group_mys_compras,1,0,0,0
+excepcion_finanzas,Excepciones finanzas,model_mys_excepcion_operativa,mys_erp.group_mys_finanzas,1,0,0,0
+excepcion_manager,Excepciones gerente,model_mys_excepcion_operativa,mys_erp.group_mys_manager,1,1,0,0
+comprobante_compras,Comprobantes compras,model_mys_comprobante_proveedor,mys_erp.group_mys_compras,1,1,1,0
+comprobante_finanzas,Comprobantes finanzas,model_mys_comprobante_proveedor,mys_erp.group_mys_finanzas,1,1,0,0
+comprobante_manager,Comprobantes gerente,model_mys_comprobante_proveedor,mys_erp.group_mys_manager,1,1,1,0
+comprobante_almacen,Comprobantes almacén,model_mys_comprobante_proveedor,mys_erp.group_mys_almacen,1,0,0,0
+comprobante_linea_compras,Líneas comprobante compras,model_mys_comprobante_proveedor_linea,mys_erp.group_mys_compras,1,1,1,1
+comprobante_linea_finanzas,Líneas comprobante finanzas,model_mys_comprobante_proveedor_linea,mys_erp.group_mys_finanzas,1,0,0,0
+comprobante_linea_manager,Líneas comprobante gerente,model_mys_comprobante_proveedor_linea,mys_erp.group_mys_manager,1,1,1,1
+comprobante_linea_almacen,Líneas comprobante almacén,model_mys_comprobante_proveedor_linea,mys_erp.group_mys_almacen,1,0,0,0
+zona_user,Zonas de reparto lectura,model_mys_zona_reparto,base.group_user,1,0,0,0
+zona_manager,Zonas de reparto gerente,model_mys_zona_reparto,mys_erp.group_mys_manager,1,1,1,1
+tramo_user,Tramos lectura,model_mys_tramo,base.group_user,1,0,0,0
+tramo_manager,Tramos gerente,model_mys_tramo,mys_erp.group_mys_manager,1,1,1,1
+vehiculo_user,Vehículos lectura,model_mys_vehiculo,base.group_user,1,0,0,0
+vehiculo_manager,Vehículos gerente,model_mys_vehiculo,mys_erp.group_mys_manager,1,1,1,1
+hoja_almacen,Hojas de ruta almacén,model_mys_hoja_ruta,mys_erp.group_mys_almacen,1,1,1,1
+hoja_manager,Hojas de ruta gerente,model_mys_hoja_ruta,mys_erp.group_mys_manager,1,1,1,1
+parada_almacen,Paradas almacén,model_mys_hoja_ruta_parada,mys_erp.group_mys_almacen,1,1,1,1
+parada_manager,Paradas gerente,model_mys_hoja_ruta_parada,mys_erp.group_mys_manager,1,1,1,1
+historial_compras,Historial cotizaciones compras,model_mys_historial_cotizacion,mys_erp.group_mys_compras,1,0,0,0
+historial_manager,Historial cotizaciones gerente,model_mys_historial_cotizacion,mys_erp.group_mys_manager,1,0,0,0
+modelo_compras,Modelo conversión compras,model_mys_modelo_conversion,mys_erp.group_mys_compras,1,0,0,0
+modelo_manager,Modelo conversión gerente,model_mys_modelo_conversion,mys_erp.group_mys_manager,1,0,0,0
+reposicion_compras,Reposición compras,model_mys_reposicion_linea,mys_erp.group_mys_compras,1,1,1,1
+reposicion_almacen,Reposición almacén,model_mys_reposicion_linea,mys_erp.group_mys_almacen,1,0,0,0
+reposicion_manager,Reposición gerente,model_mys_reposicion_linea,mys_erp.group_mys_manager,1,1,1,1
+extracto_finanzas,Extractos finanzas,model_mys_extracto_bancario,mys_erp.group_mys_finanzas,1,1,1,1
+extracto_manager,Extractos gerente,model_mys_extracto_bancario,mys_erp.group_mys_manager,1,0,0,0
+extracto_linea_finanzas,Movimientos banco finanzas,model_mys_extracto_linea,mys_erp.group_mys_finanzas,1,1,1,1
+extracto_linea_manager,Movimientos banco gerente,model_mys_extracto_linea,mys_erp.group_mys_manager,1,0,0,0
+libro_finanzas,Libros finanzas,model_mys_libro_contable,mys_erp.group_mys_finanzas,1,0,0,0
+libro_manager,Libros gerente,model_mys_libro_contable,mys_erp.group_mys_manager,1,0,0,0
+registro_finanzas,Registros finanzas,model_mys_registro_comprobantes,mys_erp.group_mys_finanzas,1,0,0,0
+registro_manager,Registros gerente,model_mys_registro_comprobantes,mys_erp.group_mys_manager,1,0,0,0
+kardex_finanzas,Kardex finanzas,model_mys_kardex,mys_erp.group_mys_finanzas,1,0,0,0
+kardex_almacen,Kardex almacén,model_mys_kardex,mys_erp.group_mys_almacen,1,0,0,0
+kardex_manager,Kardex gerente,model_mys_kardex,mys_erp.group_mys_manager,1,0,0,0

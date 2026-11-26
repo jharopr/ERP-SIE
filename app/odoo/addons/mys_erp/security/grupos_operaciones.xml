@@ -1,0 +1,82 @@
+<odoo>
+    <!-- PC4 · Roles de operaciones. Cada rol ve solo lo suyo; el gerente decide las excepciones. -->
+    <record id="group_mys_almacen" model="res.groups">
+        <field name="name">MYS / Almacén y despacho</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('stock.group_stock_user'))]"/>
+    </record>
+    <record id="group_mys_compras" model="res.groups">
+        <field name="name">MYS / Compras</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('purchase.group_purchase_user')), (4, ref('stock.group_stock_user'))]"/>
+    </record>
+    <record id="group_mys_finanzas" model="res.groups">
+        <field name="name">MYS / Contabilidad y finanzas</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('account.group_account_manager')), (4, ref('account.group_account_user')),
+                                         (4, ref('purchase.group_purchase_user')), (4, ref('sales_team.group_sale_salesman_all_leads')),
+                                         (4, ref('stock.group_stock_user'))]"/>
+    </record>
+    <!-- El gerente ve compras y contabilidad en modo consulta y decide excepciones. -->
+    <record id="group_mys_manager" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('purchase.group_purchase_manager')), (4, ref('account.group_account_readonly'))]"/>
+    </record>
+
+    <record id="seq_excepcion_operativa" model="ir.sequence">
+        <field name="name">Excepciones operativas MYS</field>
+        <field name="code">mys.excepcion.operativa</field>
+        <field name="prefix">EXC-%(year)s-</field>
+        <field name="padding">4</field>
+    </record>
+
+    <!-- Libros contables: solo Finanzas y gerencia (los datos tributarios de terceros no salen de ahí). -->
+    <record id="rule_libro_company" model="ir.rule">
+        <field name="name">Libros: compañía</field><field name="model_id" ref="model_mys_libro_contable"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_registro_company" model="ir.rule">
+        <field name="name">Registros de ventas y compras: compañía</field><field name="model_id" ref="model_mys_registro_comprobantes"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_excepcion_company" model="ir.rule">
+        <field name="name">Excepciones: compañía</field><field name="model_id" ref="model_mys_excepcion_operativa"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <!-- Cada rol ve las excepciones de su proceso; el gerente, todas. -->
+    <record id="rule_excepcion_almacen" model="ir.rule">
+        <field name="name">Almacén: excepciones de stock y entregas</field><field name="model_id" ref="model_mys_excepcion_operativa"/>
+        <field name="groups" eval="[(4, ref('group_mys_almacen'))]"/>
+        <field name="domain_force">[('tipo', 'in', ('QUIEBRE_STOCK', 'ENTREGA_NO_REALIZADA', 'ATRASO_PROVEEDOR'))]</field>
+    </record>
+    <record id="rule_excepcion_compras" model="ir.rule">
+        <field name="name">Compras: excepciones de abastecimiento</field><field name="model_id" ref="model_mys_excepcion_operativa"/>
+        <field name="groups" eval="[(4, ref('group_mys_compras'))]"/>
+        <field name="domain_force">[('tipo', 'in', ('QUIEBRE_STOCK', 'ATRASO_PROVEEDOR', 'DIFERENCIA_FACTURA_PROVEEDOR'))]</field>
+    </record>
+    <record id="rule_excepcion_finanzas" model="ir.rule">
+        <field name="name">Finanzas: excepciones financieras</field><field name="model_id" ref="model_mys_excepcion_operativa"/>
+        <field name="groups" eval="[(4, ref('group_mys_finanzas'))]"/>
+        <field name="domain_force">[('tipo', 'in', ('DIFERENCIA_FACTURA_PROVEEDOR', 'BANCO_SIN_IDENTIFICAR', 'ASIENTO_MANUAL_ALTO'))]</field>
+    </record>
+    <record id="rule_excepcion_manager" model="ir.rule">
+        <field name="name">Gerente: todas las excepciones</field><field name="model_id" ref="model_mys_excepcion_operativa"/>
+        <field name="groups" eval="[(4, ref('group_mys_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <record id="cron_mys_reposicion" model="ir.cron">
+        <field name="name">MYS: reposición probabilística y alertas de quiebre</field>
+        <field name="model_id" ref="model_mys_reposicion_linea"/>
+        <field name="state">code</field><field name="code">model.mys_calcular()</field>
+        <field name="interval_number">1</field><field name="interval_type">days</field>
+    </record>
+    <record id="cron_mys_atrasos" model="ir.cron">
+        <field name="name">MYS: proveedores atrasados</field>
+        <field name="model_id" ref="purchase.model_purchase_order"/>
+        <field name="state">code</field><field name="code">model._cron_mys_atrasos()</field>
+        <field name="interval_number">1</field><field name="interval_type">days</field>
+    </record>
+    <record id="cron_mys_modelo_conversion" model="ir.cron">
+        <field name="name">MYS: reentrenar probabilidad de venta</field>
+        <field name="model_id" ref="model_mys_modelo_conversion"/>
+        <field name="state">code</field><field name="code">model.mys_entrenar()</field>
+        <field name="interval_number">7</field><field name="interval_type">days</field>
+    </record>
+</odoo>

@@ -56,6 +56,7 @@ def main():
     run('docker','compose','up','-d','--build','--wait','--wait-timeout','240')
     run('docker','compose','exec','-T','compuerta','python','/plataforma/seed_sistema.py',
         *(['--reiniciar'] if args.reiniciar else []))
+    run(sys.executable, '-X', 'utf8', 'scripts/seed_operaciones.py')   # PC4: operaciones y finanzas (idempotente)
     if not args.sin_n8n:
         esperar('http://localhost:'+leer_env().get('N8N_PORT','5678')+'/healthz')
         run(sys.executable,'-X','utf8','scripts/preparar_n8n.py')

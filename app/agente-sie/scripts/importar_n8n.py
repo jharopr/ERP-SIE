@@ -40,9 +40,9 @@ def proveedor(env):
     return "gemini", env.get("GEMINI_API_KEY", "").strip()
 
 
-def w4_con_claude(env):
-    """W4 con el nodo de Claude en lugar del de Gemini (mismo agente, herramientas y prompt)."""
-    w4 = json.loads((RAIZ / "n8n" / "workflows" / "W4_odoo_integrado.json").read_text(encoding="utf-8"))
+def w4_con_claude(env, archivo="W4_odoo_integrado.json"):
+    """W4 (o W6) con el nodo de Claude en lugar del de Gemini (mismo agente, herramientas y prompt)."""
+    w4 = json.loads((RAIZ / "n8n" / "workflows" / archivo).read_text(encoding="utf-8"))
     viejo = next(n for n in w4["nodes"] if n["type"] == "@n8n/n8n-nodes-langchain.lmChatGoogleGemini")
     nuevo = {**viejo, "name": "Modelo Claude", "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic", "typeVersion": 1.6,
              "parameters": {"model": {"__rl": True, "mode": "id", "value": env.get("ANTHROPIC_MODEL", "claude-haiku-5-5")},
@@ -82,26 +82,28 @@ def main():
     compose("exec", "-T", "n8n", "n8n", "import:workflow", "--separate", "--input=/workflows")
     print("✓ definiciones W1/W2/W3 históricas y W4 integrado importadas")
     if nombre == "anthropic":
-        compose("exec", "-T", "n8n", "sh", "-c", "cat > /tmp/w4-claude.json", entrada=json.dumps(w4_con_claude(env)))
-        try:
-            compose("exec", "-T", "n8n", "n8n", "import:workflow", "--input=/tmp/w4-claude.json")
-        finally:
-            compose("exec", "-T", "n8n", "rm", "-f", "/tmp/w4-claude.json", check=False)
+        for archivo in ("W4_odoo_integrado.json", "W6_agente_operaciones.json"):
+            compose("exec", "-T", "n8n", "sh", "-c", "cat > /tmp/w-claude.json", entrada=json.dumps(w4_con_claude(env, archivo)))
+            try:
+                compose("exec", "-T", "n8n", "n8n", "import:workflow", "--input=/tmp/w-claude.json")
+            finally:
+                compose("exec", "-T", "n8n", "rm", "-f", "/tmp/w-claude.json", check=False)
         print(f"✓ W4 usa Claude ({env.get('ANTHROPIC_MODEL', 'claude-haiku-5-5')})")
     # Las interfaces independientes se retiran. Conservamos sus definiciones como evidencia histórica.
-    for clave in ('W1', 'W2', 'W3'):
-        compose('exec', '-T', 'n8n', 'n8n', 'unpublish:workflow', f'--id={IDS[clave]}', check=False)
+    for historico in ('W1', 'W2', 'W3'):
+        compose('exec', '-T', 'n8n', 'n8n', 'unpublish:workflow', f'--id={IDS[historico]}', check=False)
     if not clave:
-        compose('exec', '-T', 'n8n', 'n8n', 'unpublish:workflow', f"--id={IDS['W4']}", check=False)
+        for chat in ('W4', 'W6'):
+            compose('exec', '-T', 'n8n', 'n8n', 'unpublish:workflow', f"--id={IDS[chat]}", check=False)
         compose('restart', 'n8n')
         print(f'Sin clave de {nombre}: chat deshabilitado; los módulos y reglas de Odoo permanecen disponibles.')
         return
-    for clave in ("W5", "W4"):
-        r = compose("exec", "-T", "n8n", "n8n", "publish:workflow", f"--id={IDS[clave]}", check=False)
+    for flujo_id in ("W5", "W4", "W6"):
+        r = compose("exec", "-T", "n8n", "n8n", "publish:workflow", f"--id={IDS[flujo_id]}", check=False)
         if r.returncode:  # versiones sin «publish»: activar con update:workflow
-            compose("exec", "-T", "n8n", "n8n", "update:workflow", f"--id={IDS[clave]}", "--active=true")
+            compose("exec", "-T", "n8n", "n8n", "update:workflow", f"--id={IDS[flujo_id]}", "--active=true")
     compose("restart", "n8n")
-    print("✓ chat privado W4 activado; el usuario ingresa únicamente por Odoo")
+    print("✓ chats privados W4 (comercial) y W6 (operaciones) activados; el usuario ingresa únicamente por Odoo")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,442 @@
+<odoo>
+    <!-- =================== Panel y agente de operaciones =================== -->
+    <record id="action_ops_panel" model="ir.actions.client"><field name="name">Panel de operaciones</field><field name="tag">mys.workspace</field><field name="params" eval="{'page': 'ops'}"/></record>
+    <record id="action_agent_ops" model="ir.actions.client"><field name="name">Agente de operaciones</field><field name="tag">mys.workspace</field><field name="params" eval="{'page': 'agent_ops'}"/></record>
+
+    <!-- =================== Excepciones =================== -->
+    <record id="view_excepcion_list" model="ir.ui.view">
+        <field name="name">mys.excepcion.list</field><field name="model">mys.excepcion.operativa</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="prioridad == 'alta' and estado in ('abierta', 'escalada')" decoration-muted="estado in ('aprobada', 'rechazada')">
+                <field name="codigo"/><field name="tipo"/><field name="prioridad" widget="badge"/><field name="referencia"/>
+                <field name="impacto" sum="Total"/><field name="estado" widget="badge"/><field name="origen" optional="hide"/>
+                <field name="decision" optional="show"/><field name="create_date" string="Creada"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_excepcion_form" model="ir.ui.view">
+        <field name="name">mys.excepcion.form</field><field name="model">mys.excepcion.operativa</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_escalar" type="object" string="Escalar al gerente" invisible="estado != 'abierta'" class="btn-secondary"/>
+                    <button name="action_aprobar" type="object" string="Aprobar" class="btn-primary" groups="mys_erp.group_mys_manager" invisible="estado not in ('abierta', 'escalada')"/>
+                    <button name="action_rechazar" type="object" string="Rechazar" groups="mys_erp.group_mys_manager" invisible="estado not in ('abierta', 'escalada')"/>
+                    <button name="action_abrir_documento" type="object" string="Abrir documento" invisible="not res_id"/>
+                    <field name="estado" widget="statusbar" statusbar_visible="abierta,escalada,aprobada"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="codigo"/></h1><h3><field name="tipo"/></h3></div>
+                    <group>
+                        <group><field name="prioridad" widget="badge"/><field name="referencia"/><field name="impacto"/><field name="currency_id" invisible="1"/></group>
+                        <group><field name="origen"/><field name="escalada_en"/><field name="opciones"/><field name="res_model" invisible="1"/><field name="res_id" invisible="1"/></group>
+                    </group>
+                    <separator string="Qué pasó"/><field name="resumen"/>
+                    <separator string="Decisión del gerente"/>
+                    <group><field name="motivo" readonly="estado not in ('abierta', 'escalada')" placeholder="Obligatorio: por qué se aprueba o rechaza"/>
+                        <field name="decision"/><field name="decidido_por"/><field name="decidido_en"/></group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_excepciones" model="ir.actions.act_window">
+        <field name="name">Excepciones y decisiones</field><field name="res_model">mys.excepcion.operativa</field>
+        <field name="view_mode">list,form</field><field name="context">{'search_default_abiertas': 1}</field>
+    </record>
+    <record id="view_excepcion_search" model="ir.ui.view">
+        <field name="name">mys.excepcion.search</field><field name="model">mys.excepcion.operativa</field>
+        <field name="arch" type="xml"><search><field name="codigo"/><field name="referencia"/>
+            <filter name="abiertas" string="Abiertas" domain="[('estado', 'in', ('abierta', 'escalada'))]"/>
+            <filter name="alta" string="Prioridad alta" domain="[('prioridad', '=', 'alta')]"/>
+            <group><filter name="g_tipo" string="Tipo" context="{'group_by': 'tipo'}"/></group></search></field>
+    </record>
+
+    <!-- =================== Compras y comprobantes =================== -->
+    <record id="purchase_form_mys" model="ir.ui.view">
+        <field name="name">purchase.order.mys</field><field name="model">purchase.order</field><field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_mys_enlace_proveedor" type="object" string="Enlace para el proveedor" invisible="state not in ('purchase', 'done')"/>
+                <button name="action_mys_registrar_comprobante" type="object" string="Digitar comprobante" invisible="state not in ('purchase', 'done')"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="mys_tres_vias" string="Comprobantes y 3 vías">
+                    <group>
+                        <group><field name="mys_estado_recepcion"/><field name="mys_lead_time_real"/><field name="mys_dias_atraso"/></group>
+                        <group><field name="mys_enlace_proveedor" widget="url"/><field name="mys_token_vence" readonly="1"/></group>
+                    </group>
+                    <field name="mys_comprobante_ids" readonly="1">
+                        <list><field name="nombre"/><field name="origen"/><field name="total"/><field name="estado" widget="badge"/><field name="diferencia"/></list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_comprobante_list" model="ir.ui.view">
+        <field name="name">mys.comprobante.list</field><field name="model">mys.comprobante.proveedor</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="estado == 'observado'" decoration-success="estado in ('conforme', 'facturado')">
+                <field name="nombre"/><field name="partner_id"/><field name="purchase_id"/><field name="fecha_emision"/>
+                <field name="origen"/><field name="total" sum="Total"/><field name="diferencia"/><field name="estado" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_comprobante_form" model="ir.ui.view">
+        <field name="name">mys.comprobante.form</field><field name="model">mys.comprobante.proveedor</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_conciliar" type="object" string="Conciliar 3 vías" class="btn-primary" invisible="estado not in ('borrador', 'observado')"/>
+                    <button name="action_generar_factura" type="object" string="Registrar factura de proveedor" class="btn-primary" invisible="estado not in ('conforme', 'aprobado')"/>
+                    <field name="estado" widget="statusbar" statusbar_visible="borrador,conforme,facturado"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="nombre"/></h1></div>
+                    <group>
+                        <group><field name="purchase_id" readonly="estado != 'borrador'"/><field name="partner_id"/><field name="tipo"/>
+                            <field name="serie" placeholder="F001"/><field name="numero" placeholder="00001234"/></group>
+                        <group><field name="fecha_emision"/><field name="fecha_vencimiento"/><field name="base"/><field name="igv"/><field name="total"/>
+                            <field name="currency_id" invisible="1"/></group>
+                    </group>
+                    <group><field name="adjunto" filename="adjunto_nombre" widget="binary"/><field name="adjunto_nombre" invisible="1"/>
+                        <field name="origen"/><field name="registrado_por"/></group>
+                    <notebook>
+                        <page string="Detalle facturado vs OC vs recepción">
+                            <field name="linea_ids" readonly="estado not in ('borrador', 'observado')">
+                                <list editable="bottom"><field name="purchase_line_id" column_invisible="1"/><field name="producto"/>
+                                    <field name="cantidad_pedida"/><field name="cantidad_recibida"/><field name="cantidad"/>
+                                    <field name="precio_oc"/><field name="precio_unitario"/></list>
+                            </field>
+                        </page>
+                        <page string="Resultado"><field name="resultado"/><group><field name="diferencia"/><field name="excepcion_id"/><field name="move_id"/></group></page>
+                        <page string="Vista del comprobante" invisible="not adjunto"><field name="adjunto" widget="image" options="{'size': [0, 600]}"/></page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_comprobantes" model="ir.actions.act_window">
+        <field name="name">Comprobantes de proveedor</field><field name="res_model">mys.comprobante.proveedor</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="action_compras_mys" model="ir.actions.act_window">
+        <field name="name">Órdenes de compra</field><field name="res_model">purchase.order</field><field name="view_mode">list,form</field>
+    </record>
+
+    <!-- =================== Almacén =================== -->
+    <record id="picking_form_mys" model="ir.ui.view">
+        <field name="name">stock.picking.mys</field><field name="model">stock.picking</field><field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="mys_responsable_id" invisible="state != 'done'"/><field name="mys_validado_en" invisible="state != 'done'"/>
+                <field name="mys_entrega_prometida" invisible="picking_type_code != 'outgoing'"/>
+                <field name="mys_a_tiempo" invisible="state != 'done' or picking_type_code != 'outgoing'"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_picking_list_mys" model="ir.ui.view">
+        <field name="name">stock.picking.mys.list</field><field name="model">stock.picking</field>
+        <field name="arch" type="xml">
+            <list decoration-success="state == 'done'" decoration-warning="state == 'assigned'">
+                <field name="name"/><field name="partner_id"/><field name="origin"/><field name="scheduled_date"/>
+                <field name="state" widget="badge"/><field name="mys_responsable_id"/><field name="mys_validado_en"/><field name="mys_a_tiempo" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_recepciones" model="ir.actions.act_window">
+        <field name="name">Recepciones</field><field name="res_model">stock.picking</field><field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_picking_list_mys"/><field name="domain">[('picking_type_code', '=', 'incoming')]</field>
+    </record>
+    <record id="action_despachos" model="ir.actions.act_window">
+        <field name="name">Despachos</field><field name="res_model">stock.picking</field><field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_picking_list_mys"/><field name="domain">[('picking_type_code', '=', 'outgoing')]</field>
+    </record>
+    <record id="location_form_mys" model="ir.ui.view">
+        <field name="name">stock.location.mys</field><field name="model">stock.location</field><field name="inherit_id" ref="stock.view_location_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='usage']" position="after"><field name="mys_zona"/><field name="mys_codigo"/><field name="mys_distancia_m"/></xpath>
+        </field>
+    </record>
+    <record id="view_ubicaciones_list" model="ir.ui.view">
+        <field name="name">stock.location.mys.list</field><field name="model">stock.location</field>
+        <field name="arch" type="xml"><list><field name="mys_codigo"/><field name="mys_zona"/><field name="complete_name"/><field name="barcode"/><field name="mys_distancia_m"/></list></field>
+    </record>
+    <record id="action_ubicaciones" model="ir.actions.act_window">
+        <field name="name">Ubicaciones del almacén</field><field name="res_model">stock.location</field><field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_ubicaciones_list"/><field name="domain">[('mys_codigo', '!=', False)]</field>
+    </record>
+    <record id="view_productos_abc_list" model="ir.ui.view">
+        <field name="name">product.product.abc</field><field name="model">product.product</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-bf="mys_clase_abc == 'A'">
+                <header><button name="action_mys_slotting" type="object" string="Recalcular ABC y ubicaciones" class="btn-primary" display="always"/></header>
+                <field name="default_code"/><field name="name"/><field name="mys_clase_abc" widget="badge"/><field name="mys_codigo_ubicacion"/>
+                <field name="mys_valor_vendido_90"/><field name="qty_available" string="Stock"/><field name="mys_dias_salida"/>
+                <field name="mys_antiguedad_dias"/><field name="mys_ultimo_ingreso" optional="hide"/><field name="weight" optional="hide"/><field name="volume" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_productos_abc" model="ir.actions.act_window">
+        <field name="name">Rotación, ABC y ubicación</field><field name="res_model">product.product</field><field name="view_mode">list</field>
+        <field name="view_id" ref="view_productos_abc_list"/><field name="domain">[('is_storable', '=', True)]</field>
+    </record>
+
+    <!-- =================== Despacho =================== -->
+    <record id="sale_form_mys_entrega" model="ir.ui.view">
+        <field name="name">sale.order.mys.entrega</field><field name="model">sale.order</field><field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='payment_term_id']" position="after">
+                <field name="mys_modalidad_entrega" widget="radio" options="{'horizontal': true}"/>
+                <field name="partner_shipping_id" string="Entregar a" invisible="mys_modalidad_entrega != 'domicilio'"/>
+                <field name="mys_zona_id" invisible="mys_modalidad_entrega != 'domicilio'" required="mys_modalidad_entrega == 'domicilio'" options="{'no_create': True}"/>
+                <field name="mys_referencia_entrega" invisible="mys_modalidad_entrega != 'domicilio'" placeholder="Ej.: frente al parque, portón negro"/>
+                <field name="commitment_date" string="Entrega prometida" invisible="mys_modalidad_entrega != 'domicilio'"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_hoja_list" model="ir.ui.view">
+        <field name="name">mys.hoja.list</field><field name="model">mys.hoja.ruta</field>
+        <field name="arch" type="xml">
+            <list>
+                <header><button name="action_planificar_hoy" type="object" string="Planificar rutas de hoy" class="btn-primary" display="always"/></header>
+                <field name="name"/><field name="fecha"/><field name="viaje"/><field name="vehiculo_id"/><field name="km_total"/><field name="minutos_total"/>
+                <field name="carga_kg"/><field name="uso_capacidad"/><field name="costo_estimado"/><field name="estado" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_hoja_form" model="ir.ui.view">
+        <field name="name">mys.hoja.form</field><field name="model">mys.hoja.ruta</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_iniciar" type="object" string="Salir a ruta" class="btn-primary" invisible="estado != 'planificada'"/>
+                    <button name="%(mys_erp.action_report_hoja_ruta)d" type="action" string="Imprimir hoja de ruta"/>
+                    <field name="estado" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group><field name="fecha"/><field name="viaje"/><field name="vehiculo_id"/><field name="repartidor_id"/></group>
+                        <group><field name="km_total"/><field name="minutos_total"/><field name="carga_kg"/><field name="carga_m3"/><field name="uso_capacidad"/><field name="costo_estimado"/></group>
+                    </group>
+                    <field name="parada_ids">
+                        <list create="0" decoration-success="estado == 'entregado'" decoration-danger="estado == 'no_entregado'">
+                            <field name="secuencia"/><field name="picking_id"/><field name="cliente"/><field name="zona_id"/><field name="direccion"/>
+                            <field name="camino"/><field name="km_tramo"/><field name="llegada_estimada"/><field name="peso"/><field name="estado" widget="badge"/>
+                            <button name="action_entregar" type="object" string="Entregado" icon="fa-check" invisible="estado != 'pendiente'"/>
+                            <button name="action_no_entregado" type="object" string="No entregado" icon="fa-times" invisible="estado != 'pendiente'"/>
+                        </list>
+                    </field>
+                    <separator string="Recorrido"/><field name="recorrido"/><field name="nota"/>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_hojas_ruta" model="ir.actions.act_window">
+        <field name="name">Rutas de reparto</field><field name="res_model">mys.hoja.ruta</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="action_zonas" model="ir.actions.act_window">
+        <field name="name">Mapa de reparto (zonas y tramos)</field><field name="res_model">mys.zona.reparto</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="view_zona_form" model="ir.ui.view">
+        <field name="name">mys.zona.form</field><field name="model">mys.zona.reparto</field>
+        <field name="arch" type="xml"><form><sheet><group><field name="name"/><field name="district_id"/><field name="es_base"/><field name="latitud"/><field name="longitud"/></group>
+            <field name="tramo_ids"><list editable="bottom"><field name="zona_b_id" string="Conecta con"/><field name="km"/></list></field></sheet></form></field>
+    </record>
+    <record id="action_vehiculos" model="ir.actions.act_window">
+        <field name="name">Vehículos</field><field name="res_model">mys.vehiculo</field><field name="view_mode">list,form</field>
+    </record>
+
+    <!-- =================== Reposición =================== -->
+    <record id="view_reposicion_list" model="ir.ui.view">
+        <field name="name">mys.reposicion.list</field><field name="model">mys.reposicion.linea</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-danger="riesgo_quiebre" decoration-bf="pedir &gt; 0">
+                <header>
+                    <button name="action_recalcular" type="object" string="Recalcular" class="btn-primary" display="always"/>
+                    <button name="action_aplicar_reglas" type="object" string="Aplicar como reglas mín./máx."/>
+                    <button name="action_crear_compras" type="object" string="Crear solicitudes de compra"/>
+                </header>
+                <field name="sku"/><field name="product_id"/><field name="clase" widget="badge"/><field name="demanda_diaria"/>
+                <field name="pipeline_unidades" optional="show"/><field name="pipeline_esperado"/><field name="probabilidad_media" optional="show"/>
+                <field name="lead_time"/><field name="stock_seguridad"/><field name="punto_pedido"/><field name="maximo"/>
+                <field name="disponible"/><field name="en_camino"/><field name="pedir"/><field name="inversion" sum="Total"/>
+                <field name="costo_mantener" optional="hide" sum="Total"/><field name="proveedor_id" optional="show"/><field name="riesgo_quiebre"/><field name="motivo"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_reposicion_search" model="ir.ui.view">
+        <field name="name">mys.reposicion.search</field><field name="model">mys.reposicion.linea</field>
+        <field name="arch" type="xml"><search><field name="sku"/><field name="product_id"/>
+            <filter name="pedir" string="Por pedir" domain="[('pedir', '&gt;', 0)]"/>
+            <filter name="riesgo" string="Riesgo de quiebre" domain="[('riesgo_quiebre', '=', True)]"/>
+            <group><filter name="g_clase" string="Clase ABC" context="{'group_by': 'clase'}"/><filter name="g_prov" string="Proveedor" context="{'group_by': 'proveedor_id'}"/></group></search></field>
+    </record>
+    <record id="action_reposicion" model="ir.actions.act_window">
+        <field name="name">Reposición inteligente</field><field name="res_model">mys.reposicion.linea</field><field name="view_mode">list</field>
+        <field name="context">{'search_default_pedir': 1}</field>
+    </record>
+    <record id="view_modelo_form" model="ir.ui.view">
+        <field name="name">mys.modelo.form</field><field name="model">mys.modelo.conversion</field>
+        <field name="arch" type="xml"><form create="0" edit="0"><sheet><group>
+            <group><field name="entrenado_en"/><field name="muestras"/><field name="muestras_reales"/></group>
+            <group><field name="exactitud"/><field name="brier"/><field name="tasa_real"/></group></group>
+            <separator string="Qué influye en que una cotización se convierta en venta"/><field name="importancia"/></sheet></form></field>
+    </record>
+    <record id="action_modelo_conversion" model="ir.actions.act_window">
+        <field name="name">Modelo de probabilidad de venta</field><field name="res_model">mys.modelo.conversion</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="action_historial_cotizaciones" model="ir.actions.act_window">
+        <field name="name">Historial para aprender (cotizaciones cerradas)</field><field name="res_model">mys.historial.cotizacion</field><field name="view_mode">list</field>
+    </record>
+
+    <!-- =================== Finanzas =================== -->
+    <record id="action_facturas_clientes" model="ir.actions.act_window">
+        <field name="name">Facturas y boletas emitidas</field><field name="res_model">account.move</field><field name="view_mode">list,form</field>
+        <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund'))]</field><field name="context">{'default_move_type': 'out_invoice'}</field>
+    </record>
+    <record id="action_facturas_proveedor" model="ir.actions.act_window">
+        <field name="name">Facturas de proveedores</field><field name="res_model">account.move</field><field name="view_mode">list,form</field>
+        <field name="domain">[('move_type', 'in', ('in_invoice', 'in_refund'))]</field><field name="context">{'default_move_type': 'in_invoice'}</field>
+    </record>
+    <record id="action_pagos" model="ir.actions.act_window">
+        <field name="name">Cobros y pagos</field><field name="res_model">account.payment</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="action_asientos" model="ir.actions.act_window">
+        <field name="name">Asientos contables</field><field name="res_model">account.move</field><field name="view_mode">list,form</field>
+        <field name="domain">[('move_type', '=', 'entry')]</field><field name="context">{'default_move_type': 'entry'}</field>
+    </record>
+    <record id="view_extracto_form" model="ir.ui.view">
+        <field name="name">mys.extracto.form</field><field name="model">mys.extracto.bancario</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_importar" type="object" string="Importar CSV"/>
+                    <button name="action_conciliar" type="object" string="Conciliar automáticamente" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <group><group><field name="name"/><field name="journal_id"/><field name="fecha"/></group>
+                        <group><field name="archivo"/><field name="conciliados"/><field name="pendientes"/><field name="saldo_extracto"/></group></group>
+                    <field name="linea_ids">
+                        <list editable="bottom" decoration-success="estado == 'conciliado'" decoration-danger="estado == 'sin_identificar'">
+                            <field name="fecha"/><field name="descripcion"/><field name="referencia"/><field name="monto" sum="Total"/>
+                            <field name="estado" widget="badge"/><field name="payment_id"/><field name="move_id"/></list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="action_extractos" model="ir.actions.act_window">
+        <field name="name">Conciliación bancaria</field><field name="res_model">mys.extracto.bancario</field><field name="view_mode">list,form</field>
+    </record>
+
+    <!-- =================== Libros contables =================== -->
+    <record id="view_libro_list" model="ir.ui.view">
+        <field name="name">mys.libro.list</field><field name="model">mys.libro.contable</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="fecha"/><field name="asiento"/><field name="diario_id"/><field name="cuenta"/><field name="cuenta_nombre"/>
+                <field name="glosa"/><field name="partner_id" optional="show"/><field name="debe" sum="Debe"/><field name="haber" sum="Haber"/>
+                <field name="saldo" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_libro_pivot" model="ir.ui.view">
+        <field name="name">mys.libro.pivot</field><field name="model">mys.libro.contable</field>
+        <field name="arch" type="xml"><pivot string="Balance de comprobación"><field name="elemento" type="row"/><field name="cuenta" type="row"/>
+            <field name="debe" type="measure"/><field name="haber" type="measure"/></pivot></field>
+    </record>
+    <record id="view_libro_search" model="ir.ui.view">
+        <field name="name">mys.libro.search</field><field name="model">mys.libro.contable</field>
+        <field name="arch" type="xml"><search><field name="cuenta"/><field name="asiento"/><field name="glosa"/><field name="partner_id"/>
+            <filter name="mes" string="Este mes" domain="[('fecha', '&gt;=', (context_today() + relativedelta(day=1)).strftime('%Y-%m-%d'))]"/>
+            <filter name="caja" string="Caja y bancos (10)" domain="[('cuenta', '=like', '10%')]"/>
+            <group><filter name="g_asiento" string="Asiento" context="{'group_by': 'asiento'}"/>
+                <filter name="g_cuenta" string="Cuenta" context="{'group_by': 'cuenta'}"/>
+                <filter name="g_elemento" string="Elemento PCGE" context="{'group_by': 'elemento'}"/></group></search></field>
+    </record>
+    <record id="action_libro_diario" model="ir.actions.act_window">
+        <field name="name">Libro Diario (5.1)</field><field name="res_model">mys.libro.contable</field><field name="view_mode">list,pivot</field>
+        <field name="context">{'search_default_g_asiento': 1}</field>
+    </record>
+    <record id="action_libro_mayor" model="ir.actions.act_window">
+        <field name="name">Libro Mayor (6.1)</field><field name="res_model">mys.libro.contable</field><field name="view_mode">list,pivot</field>
+        <field name="context">{'search_default_g_elemento': 1, 'search_default_g_cuenta': 1}</field>
+    </record>
+    <record id="action_caja_bancos" model="ir.actions.act_window">
+        <field name="name">Libro Caja y Bancos (1.1 / 1.2)</field><field name="res_model">mys.libro.contable</field><field name="view_mode">list</field>
+        <field name="context">{'search_default_caja': 1, 'search_default_g_cuenta': 1}</field>
+    </record>
+    <record id="action_balance" model="ir.actions.act_window">
+        <field name="name">Balance de comprobación</field><field name="res_model">mys.libro.contable</field><field name="view_mode">pivot,list</field>
+    </record>
+    <record id="view_registro_list" model="ir.ui.view">
+        <field name="name">mys.registro.list</field><field name="model">mys.registro.comprobantes</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="fecha"/><field name="vencimiento"/><field name="tipo_documento"/><field name="comprobante"/><field name="partner_id"/>
+                <field name="documento_tercero"/><field name="base" sum="Base"/><field name="igv" sum="IGV"/><field name="total" sum="Total"/>
+                <field name="pendiente" sum="Pendiente"/><field name="estado_pago"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_registro_ventas" model="ir.actions.act_window">
+        <field name="name">Registro de Ventas (14.1)</field><field name="res_model">mys.registro.comprobantes</field><field name="view_mode">list</field>
+        <field name="domain">[('tipo_registro', '=', 'ventas')]</field>
+    </record>
+    <record id="action_registro_compras" model="ir.actions.act_window">
+        <field name="name">Registro de Compras (8.1)</field><field name="res_model">mys.registro.comprobantes</field><field name="view_mode">list</field>
+        <field name="domain">[('tipo_registro', '=', 'compras')]</field>
+    </record>
+    <record id="view_kardex_list" model="ir.ui.view">
+        <field name="name">mys.kardex.list</field><field name="model">mys.kardex</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-info="tipo == 'entrada'">
+                <field name="fecha"/><field name="product_id"/><field name="operacion"/><field name="tipo"/><field name="cantidad"/>
+                <field name="costo_unitario"/><field name="valor" sum="Valor"/><field name="saldo_cantidad"/><field name="saldo_valor"/><field name="move_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_kardex" model="ir.actions.act_window">
+        <field name="name">Kardex valorizado (13.1)</field><field name="res_model">mys.kardex</field><field name="view_mode">list</field>
+        <field name="context">{'group_by': 'product_id'}</field>
+    </record>
+
+    <!-- =================== Menús (cada rol ve lo suyo) =================== -->
+    <menuitem id="menu_mys_ops" name="Operaciones (PC4)" parent="menu_mys" sequence="90"
+              groups="mys_erp.group_mys_almacen,mys_erp.group_mys_compras,mys_erp.group_mys_finanzas,mys_erp.group_mys_manager"/>
+    <menuitem id="menu_mys_ops_panel" name="Panel de operaciones" parent="menu_mys_ops" action="action_ops_panel" sequence="1"/>
+    <menuitem id="menu_mys_ops_agente" name="Agente de operaciones" parent="menu_mys_ops" action="action_agent_ops" sequence="2"/>
+    <menuitem id="menu_mys_ops_exc" name="Excepciones y decisiones" parent="menu_mys_ops" action="action_excepciones" sequence="3"/>
+    <menuitem id="menu_mys_abast" name="Abastecimiento" parent="menu_mys_ops" sequence="10" groups="mys_erp.group_mys_compras,mys_erp.group_mys_finanzas,mys_erp.group_mys_manager"/>
+    <menuitem id="menu_mys_abast_oc" name="Órdenes de compra" parent="menu_mys_abast" action="action_compras_mys" sequence="1"/>
+    <menuitem id="menu_mys_abast_comp" name="Comprobantes de proveedor" parent="menu_mys_abast" action="action_comprobantes" sequence="2"/>
+    <menuitem id="menu_mys_abast_repo" name="Reposición inteligente" parent="menu_mys_abast" action="action_reposicion" sequence="3"/>
+    <menuitem id="menu_mys_abast_modelo" name="Modelo de probabilidad de venta" parent="menu_mys_abast" action="action_modelo_conversion" sequence="4"/>
+    <menuitem id="menu_mys_abast_hist" name="Historial para aprender" parent="menu_mys_abast" action="action_historial_cotizaciones" sequence="5"/>
+    <menuitem id="menu_mys_alm" name="Almacén y despacho" parent="menu_mys_ops" sequence="20" groups="mys_erp.group_mys_almacen,mys_erp.group_mys_compras,mys_erp.group_mys_manager"/>
+    <menuitem id="menu_mys_alm_rec" name="Recepciones" parent="menu_mys_alm" action="action_recepciones" sequence="1"/>
+    <menuitem id="menu_mys_alm_abc" name="Rotación, ABC y ubicación" parent="menu_mys_alm" action="action_productos_abc" sequence="2"/>
+    <menuitem id="menu_mys_alm_ubi" name="Ubicaciones" parent="menu_mys_alm" action="action_ubicaciones" sequence="3"/>
+    <menuitem id="menu_mys_alm_des" name="Despachos" parent="menu_mys_alm" action="action_despachos" sequence="4"/>
+    <menuitem id="menu_mys_alm_rutas" name="Rutas de reparto" parent="menu_mys_alm" action="action_hojas_ruta" sequence="5"/>
+    <menuitem id="menu_mys_alm_mapa" name="Mapa de reparto" parent="menu_mys_alm" action="action_zonas" sequence="6"/>
+    <menuitem id="menu_mys_alm_veh" name="Vehículos" parent="menu_mys_alm" action="action_vehiculos" sequence="7"/>
+    <menuitem id="menu_mys_fin" name="Finanzas" parent="menu_mys_ops" sequence="30" groups="mys_erp.group_mys_finanzas,mys_erp.group_mys_manager"/>
+    <menuitem id="menu_mys_fin_fv" name="Facturas y boletas emitidas" parent="menu_mys_fin" action="action_facturas_clientes" sequence="1"/>
+    <menuitem id="menu_mys_fin_fc" name="Facturas de proveedores" parent="menu_mys_fin" action="action_facturas_proveedor" sequence="2"/>
+    <menuitem id="menu_mys_fin_pag" name="Cobros y pagos" parent="menu_mys_fin" action="action_pagos" sequence="3"/>
+    <menuitem id="menu_mys_fin_ban" name="Conciliación bancaria" parent="menu_mys_fin" action="action_extractos" sequence="4"/>
+    <menuitem id="menu_mys_fin_asi" name="Asientos contables" parent="menu_mys_fin" action="action_asientos" sequence="5"/>
+    <menuitem id="menu_mys_lib" name="Libros contables" parent="menu_mys_ops" sequence="40" groups="mys_erp.group_mys_finanzas,mys_erp.group_mys_manager"/>
+    <menuitem id="menu_mys_lib_dia" name="Libro Diario" parent="menu_mys_lib" action="action_libro_diario" sequence="1"/>
+    <menuitem id="menu_mys_lib_may" name="Libro Mayor" parent="menu_mys_lib" action="action_libro_mayor" sequence="2"/>
+    <menuitem id="menu_mys_lib_caj" name="Caja y Bancos" parent="menu_mys_lib" action="action_caja_bancos" sequence="3"/>
+    <menuitem id="menu_mys_lib_rv" name="Registro de Ventas" parent="menu_mys_lib" action="action_registro_ventas" sequence="4"/>
+    <menuitem id="menu_mys_lib_rc" name="Registro de Compras" parent="menu_mys_lib" action="action_registro_compras" sequence="5"/>
+    <menuitem id="menu_mys_lib_kar" name="Kardex valorizado" parent="menu_mys_lib" action="action_kardex" sequence="6"/>
+    <menuitem id="menu_mys_lib_bal" name="Balance de comprobación" parent="menu_mys_lib" action="action_balance" sequence="7"/>
+</odoo>

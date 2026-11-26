@@ -14,6 +14,8 @@ from .config import Config
 # Identidad fija asociada a cada token en el escenario sintético.
 ACTOR_POR_ROL = {"VENTAS": "VEN-DEMO-01", "GERENCIA": "GER-DEMO-01", "ADMIN": "ADM-DEMO-01"}
 TIPOS_ACTOR = {"HUMANO", "AGENTE"}
+# Roles que Odoo puede firmar en el contexto y prefijo obligatorio del actor (PC4 suma operaciones).
+ROLES_CONTEXTO = {"VENTAS": "VEN", "GERENCIA": "GER", "ALMACEN": "ALM", "COMPRAS": "COM", "FINANZAS": "FIN"}
 
 
 @dataclass(frozen=True)
@@ -40,8 +42,8 @@ def identificar(config: Config, authorization: str | None, tipo_declarado: str |
                 datos = json.loads(base64.urlsafe_b64decode(contenido + "=" * (-len(contenido) % 4)))
                 if (datos['exp'] < time.time() or datos['exp'] > time.time() + 900
                         or datos['company_id'] != config.company_id
-                        or datos['rol'] not in ('VENTAS', 'GERENCIA') or not isinstance(datos['uid'], int)
-                        or not datos['actor_id'].startswith(('VEN-', 'GER-'))):
+                        or datos['rol'] not in ROLES_CONTEXTO or not isinstance(datos['uid'], int)
+                        or not datos['actor_id'].startswith(ROLES_CONTEXTO[datos['rol']] + '-')):
                     return None
                 return Identidad(datos['rol'], datos['actor_id'], tipo, datos['uid'])
             except (ValueError, KeyError, TypeError, AttributeError):

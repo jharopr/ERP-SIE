@@ -37,12 +37,24 @@ class Gateway(models.AbstractModel):
             'mys_request_id': False, 'mys_correlation_id': False, 'mys_status': False, 'mys_response': False})
         return True
 
+    # Roles de operaciones (PC4): un usuario recibe el de mayor alcance que tenga.
+    ROLES_OPERACION = (('mys_erp.group_mys_finanzas', 'FINANZAS'), ('mys_erp.group_mys_compras', 'COMPRAS'),
+                       ('mys_erp.group_mys_almacen', 'ALMACEN'))
+    PREFIJO_ROL = {'GERENCIA': 'GER', 'VENTAS': 'VEN', 'FINANZAS': 'FIN', 'COMPRAS': 'COM', 'ALMACEN': 'ALM'}
+
     def _role(self):
         if self._manager():
             return 'GERENCIA'
         if self.env.user.has_group('mys_erp.group_mys_seller'):
             return 'VENTAS'
-        raise AccessError(_('Su usuario no tiene un rol comercial MYS.'))
+        for grupo, rol in self.ROLES_OPERACION:
+            if self.env.user.has_group(grupo):
+                return rol
+        raise AccessError(_('Su usuario no tiene un rol MYS.'))
+
+    def _comercial(self):
+        """True si el rol participa del flujo comercial (cotizaciones y reglas R01–R12)."""
+        return self._role() in ('VENTAS', 'GERENCIA')
 
     def _headers(self):
         role = self._role()
@@ -52,8 +64,9 @@ class Gateway(models.AbstractModel):
             raise AccessError(_('Seleccione la compañía MYS para usar el agente y las reglas.'))
         login = self.env.user.login
         # Códigos internos del contrato (VEN-/GER-) para los usuarios de la tienda.
-        actor = {'vendedor01': 'VEN-DEMO-01', 'gerente': 'GER-DEMO-01'}.get(login)
-        actor = actor or ('GER' if role == 'GERENCIA' else 'VEN') + '-ODOO-' + str(self.env.uid)
+        actor = {'vendedor01': 'VEN-DEMO-01', 'gerente': 'GER-DEMO-01', 'almacen01': 'ALM-DEMO-01',
+                 'compras01': 'COM-DEMO-01', 'contador01': 'FIN-DEMO-01'}.get(login)
+        actor = actor or self.PREFIJO_ROL[role] + '-ODOO-' + str(self.env.uid)
         data = {'uid': self.env.uid, 'actor_id': actor, 'rol': role, 'company_id': 'MYS-DEMO',
                 'exp': int(time.time()) + 600}
         encoded = base64.urlsafe_b64encode(json.dumps(data, separators=(',', ':')).encode()).decode().rstrip('=')

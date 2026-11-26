@@ -28,7 +28,7 @@ def n8n_publico():
 N8N_PUBLICO = n8n_publico()
 AGENT_VERSION = "w1-1.1"
 
-IDS = {"W1": "agSIEw1Agente001", "W2": "agSIEw2Escalam01", "W3": "agSIEw3Determ001", "W4": "mysChatOdoo0001", "W5": "mysErrorOdoo001"}
+IDS = {"W1": "agSIEw1Agente001", "W2": "agSIEw2Escalam01", "W3": "agSIEw3Determ001", "W4": "mysChatOdoo0001", "W5": "mysErrorOdoo001", "W6": "mysOperaciones01"}
 CRED = {
     "ventas": {"id": "cmpVentasAgSIE01", "name": "Compuerta VENTAS"},
     "gerencia": {"id": "cmpGerenciaSIE01", "name": "Compuerta GERENCIA"},
@@ -43,8 +43,8 @@ WEBHOOKS = {"chat": "6f1c2a10-5b8e-4c1d-9a51-0c3e9f2a7b01", "dueno": "6f1c2a10-5
             "w3": "6f1c2a10-5b8e-4c1d-9a51-0c3e9f2a7b03"}
 
 
-def prompt():
-    texto = (RAIZ / "n8n" / "prompts" / "system_prompt_agente.md").read_text(encoding="utf-8")
+def prompt(archivo="system_prompt_agente.md"):
+    texto = (RAIZ / "n8n" / "prompts" / archivo).read_text(encoding="utf-8")
     version = re.search(r"prompt_version:\s*(\S+)", texto).group(1)
     return re.sub(r"^<!--.*?-->\s*", "", texto, flags=re.S).strip(), version
 
@@ -358,10 +358,74 @@ def w5():
                  {'Error del chat':main_('Clasificar sin secretos'), 'Clasificar sin secretos':main_('Actualizar estado en Odoo')})
 
 
+def w6():
+    """Agente de Operaciones: mismo esqueleto que W4 (Odoo -> contexto firmado -> agente -> respuesta), con otro prompt
+    y otras herramientas. Especializar evita que un solo agente con 26 herramientas elija mal y gaste más tokens."""
+    sistema, pv = prompt("system_prompt_operaciones.md")
+    base = w4()
+    tipos = {"@n8n/n8n-nodes-langchain.lmChatGoogleGemini", "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+             "@n8n/n8n-nodes-langchain.agent", "n8n-nodes-base.webhook", "n8n-nodes-base.code",
+             "n8n-nodes-base.respondToWebhook"}
+    nodes = [json.loads(json.dumps(n)) for n in base["nodes"] if n["type"] in tipos]
+    for n in nodes:
+        n["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "agente-ops/" + n["name"]))
+        if n["type"] == "n8n-nodes-base.webhook":
+            n["parameters"]["path"] = "mys-agente-operaciones"
+            n["webhookId"] = "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e02"
+        elif n["type"] == "@n8n/n8n-nodes-langchain.agent":
+            n["parameters"]["options"]["systemMessage"] = sistema
+    y = 520
+
+    def q(nombre, desc, tipo="string"):
+        return "{{ " + ia(nombre, desc, tipo) + " }}"
+
+    def enc(nombre, desc):
+        return "{{ encodeURIComponent(" + ia(nombre, desc) + ") }}"
+
+    cuerpo = ('={ "codigo": {{ JSON.stringify(' + ia("codigo", "Código de la excepción, p. ej. EXC-2026-0003") +
+              ') }}, "nota": {{ JSON.stringify(' + ia("nota", "Por qué es urgente, en una frase, sin datos personales") + ') }} }')
+    herramientas = [
+        herramienta_http("reposicion_sugerida", "Reposición calculada por Odoo para cada producto: ventas por día, unidades en cotizaciones abiertas y cuántas se espera vender según la probabilidad de venta, lead time del proveedor, stock de seguridad, mínimo (punto de pedido), máximo, disponible, en camino, cuánto pedir ahora, inversión y riesgo de quiebre, con el motivo. Incluye qué influye en la probabilidad de venta. Única fuente válida para hablar de reposición.",
+                         "GET", f"={COMPUERTA}/ops/reposicion?producto=" + enc("producto", "SKU, nombre o categoría; vacío para ver los más urgentes")
+                         + "&solo_pedir=" + q("solo_pedir", "true para ver solo lo que hay que pedir", "boolean") + "&limite=10", [0, y], pv),
+        herramienta_http("ordenes_compra", "Órdenes de compra a proveedores: fecha confirmada y prometida, días de atraso, recibido vs pedido vs facturado por SKU, quién recibió y estado de sus comprobantes.",
+                         "GET", f"={COMPUERTA}/ops/compras?estado=" + q("estado", "abiertas, atrasadas, todas o borrador"), [180, y], pv),
+        herramienta_http("comprobantes_proveedor", "Comprobantes que subió o entregó el proveedor y su conciliación de 3 vías (orden de compra = recepción = comprobante), con lo facturado de más y la excepción si no coincide.",
+                         "GET", f"={COMPUERTA}/ops/comprobantes?texto=" + enc("texto", "Número del comprobante, OC P000… o proveedor; vacío para los últimos"), [360, y], pv),
+        herramienta_http("ubicacion_producto", "Dónde está un producto en el almacén (código ZONA-RACK-NIVEL), su clase ABC, stock por ubicación, antigüedad y días estimados para venderse.",
+                         "GET", f"={COMPUERTA}/ops/ubicacion?producto=" + enc("producto", "SKU o nombre del producto"), [540, y], pv),
+        herramienta_http("rutas_reparto", "Hojas de ruta de la cuatrimoto de un día: paradas en orden, distrito, camino más corto, km, minutos, carga y uso de capacidad, y entregas listas sin ruta. No muestra datos personales.",
+                         "GET", f"={COMPUERTA}/ops/rutas?fecha=" + q("fecha", "Fecha AAAA-MM-DD; vacío para hoy"), [720, y], pv),
+        herramienta_http("flujo_caja", "Flujo de caja proyectado por semana: saldo en caja y bancos, cobros y pagos esperados, compras comprometidas, montos vencidos y alerta si la caja quedaría negativa. Solo Finanzas y Gerencia.",
+                         "GET", f"={COMPUERTA}/ops/caja?semanas=" + q("semanas", "Semanas a proyectar, de 1 a 12", "number"), [900, y], pv),
+        herramienta_http("indicadores_operacion", "Indicadores: tiempo medio de reposición (solo recibidas y contando las pendientes), entregas a tiempo, inventario contable vs kardex, días de inventario, de cobro y de pago y ciclo de caja (lo financiero solo para Finanzas y Gerencia).",
+                         "GET", f"={COMPUERTA}/ops/indicadores", [1080, y], pv),
+        herramienta_http("excepciones_abiertas", "Excepciones que esperan una decisión humana: código EXC-…, tipo, prioridad, documento, qué pasó, monto en juego, estado y opciones.",
+                         "GET", f"={COMPUERTA}/ops/excepciones?estado=" + q("estado", "abiertas o todas"), [1260, y], pv),
+        herramienta_http("escalar_excepcion", "Pide que una excepción ABIERTA (código EXC-…) se escale al gerente: Odoo le crea una tarea y le envía un correo. No aprueba, no rechaza ni cambia documentos.",
+                         "POST", f"={COMPUERTA}/ops/escalamientos", [1440, y], pv, cuerpo),
+    ]
+    agente = next(n["name"] for n in nodes if n["type"] == "@n8n/n8n-nodes-langchain.agent")
+    for h in herramientas:
+        h["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "agente-ops/" + h["name"]))
+        h["credentials"] = {"httpHeaderAuth": CRED["agente"]}
+        h["parameters"]["headerParameters"]["parameters"].append(
+            {"name": "X-MYS-Context", "value": "={{ $('Contexto Odoo').first().json.mys_context }}"})
+    nodes += herramientas
+    nombres = {n["name"] for n in nodes}
+    conexiones = {k: v for k, v in base["connections"].items() if k in nombres}
+    for h in herramientas:
+        conexiones[h["name"]] = ai(agente, "ai_tool")
+    resultado = flujo("W6", "W6 · Agente de Operaciones (abastecimiento, almacén y finanzas)", nodes, conexiones)
+    resultado["settings"]["errorWorkflow"] = IDS["W5"]
+    return resultado
+
+
 def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     for archivo, datos in (("W1_agente_sie.json", w1()), ("W2_escalamiento_dueno.json", w2()),
-                           ("W3_modo_determinista.json", w3()), ("W4_odoo_integrado.json", w4()), ("W5_estado_proveedor.json", w5())):
+                           ("W3_modo_determinista.json", w3()), ("W4_odoo_integrado.json", w4()), ("W5_estado_proveedor.json", w5()),
+                           ("W6_agente_operaciones.json", w6())):
         texto = json.dumps(datos, ensure_ascii=False, indent=2) + "\n"
         assert "Bearer " not in texto and "apiKey" not in texto, "Un workflow no debe contener secretos"
         (SALIDA / archivo).write_text(texto, encoding="utf-8")

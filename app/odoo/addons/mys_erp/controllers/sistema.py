@@ -1,10 +1,12 @@
+import base64
+import html
 import os
 import uuid
 import hashlib
 import hmac
 import time
 import requests
-from odoo import http
+from odoo import fields, http
 from odoo.http import request
 from odoo.exceptions import AccessError, UserError
 from werkzeug.exceptions import Forbidden, BadRequest
@@ -131,12 +133,14 @@ class Sistema(http.Controller):
         gateway = env['mys.gateway']
         role = gateway._role()
         warning = False
-        try:
-            data = gateway._request('GET', '/integracion/resumen')
-            self._sync(data)
-        except UserError as exc:
-            warning = str(exc)
-            data = {'politica': {}}
+        data = {'politica': {}}
+        if gateway._comercial():
+            try:
+                data = gateway._request('GET', '/integracion/resumen')
+                self._sync(data)
+            except UserError as exc:
+                warning = str(exc)
+                data = {'politica': {}}
         return {'role': role, 'agent': self._agent_status(), 'warning': warning,
                 'counts': {'contacts': env['res.partner'].search_count([('mys_demo', '=', True)]),
                            'leads': env['crm.lead'].search_count([('type', '=', 'lead')]),
@@ -162,9 +166,19 @@ class Sistema(http.Controller):
         return self._agent_status()
 
     @http.route('/mys/agent/chat', type='json', auth='user')
-    def chat(self, message, conversation=None):
+    def chat(self, message, conversation=None, agente='comercial'):
         gateway = request.env['mys.gateway']
         headers = gateway._headers()
+        role = gateway._role()
+        # Dos agentes especializados: el comercial (ventas) y el de operaciones (abastecimiento, almacén y finanzas).
+        if agente == 'operaciones':
+            if role not in ('ALMACEN', 'COMPRAS', 'FINANZAS', 'GERENCIA'):
+                raise AccessError('El agente de operaciones es para Almacén, Compras, Finanzas y Gerencia.')
+            ruta = '/webhook/mys-agente-operaciones'
+        else:
+            if role not in ('VENTAS', 'GERENCIA'):
+                raise AccessError('El agente comercial es para Ventas y Gerencia. Use el agente de operaciones.')
+            ruta = '/webhook/mys-agente-integrado'
         status = self._agent_status()
         if not status['enabled']:
             return {'ok': False, 'code': status['code'], 'message': status['message']}
@@ -177,7 +191,7 @@ class Sistema(http.Controller):
         body = {'chatInput': message.strip(), 'sessionId': 'odoo-%s-%s' % (request.env.uid, conversation),
                 'mys_context': headers['X-MYS-Context']}
         try:
-            r = requests.post(os.environ.get('N8N_INTERNAL_URL', 'http://n8n:5678') + '/webhook/mys-agente-integrado',
+            r = requests.post(os.environ.get('N8N_INTERNAL_URL', 'http://n8n:5678') + ruta,
                               json=body, headers={'X-MYS-Webhook': os.environ.get('N8N_WEBHOOK_SECRET', '')}, timeout=100)
             data = r.json()
             if isinstance(data, list):
@@ -187,7 +201,10 @@ class Sistema(http.Controller):
                 # Las evaluaciones y escalamientos del chat aparecen en los módulos nativos
                 # al terminar la respuesta, sin esperar una visita al tablero.
                 try:
-                    self._sync(gateway._request('GET', '/integracion/resumen'))
+                    if agente == 'operaciones':
+                        self._sync_escalamientos_ops(gateway)
+                    else:
+                        self._sync(gateway._request('GET', '/integracion/resumen'))
                 except UserError:
                     pass
                 return {'ok': True, 'message': str(output), 'conversation': conversation}
@@ -208,3 +225,129 @@ class Sistema(http.Controller):
         return {'ok': False, 'code': 'MODELO_NO_DISPONIBLE', 'conversation': conversation,
                 'message': 'La API key está configurada, pero el agente no pudo responder. Revise validez de la clave, '
                            'cuota, modelo y servicio n8n. Las reglas comerciales siguen disponibles en Odoo.'}
+
+    # ------------------------------------------------------------------ PC4 · operaciones
+    def _sync_escalamientos_ops(self, gateway):
+        """El agente solo PIDE escalar (queda en la compuerta); Odoo crea la tarea y el correo al gerente."""
+        pendientes = gateway._request('GET', '/ops/escalamientos?pendientes=1').get('escalamientos', [])
+        Exc = request.env['mys.excepcion.operativa'].sudo()
+        for esc in pendientes:
+            exc = Exc.search([('codigo', '=', esc['codigo'])], limit=1)
+            if exc:
+                if esc.get('nota'):
+                    exc.message_post(body='Nota del agente: %s' % esc['nota'])
+                exc._escalar('agente')
+            gateway._request('POST', '/ops/escalamientos/%s/sincronizado' % esc['id'])
+
+    @http.route('/mys/ops/panel', type='json', auth='user')
+    def ops_panel(self):
+        gateway = request.env['mys.gateway']
+        role = gateway._role()
+        if role not in ('ALMACEN', 'COMPRAS', 'FINANZAS', 'GERENCIA'):
+            raise AccessError('Panel disponible para Almacén, Compras, Finanzas y Gerencia.')
+        env = request.env
+        ind = env['mys.indicadores'].sudo()
+        kpis = ind.kpis()
+        Repo = env['mys.reposicion.linea'].sudo()
+        resultado = {
+            'role': role, 'agent': self._agent_status(), 'kpis': kpis,
+            'excepciones': env['mys.excepcion.operativa'].search_read(
+                [('estado', 'in', ('abierta', 'escalada'))], ['codigo', 'tipo', 'prioridad', 'referencia', 'impacto', 'estado'], limit=8),
+            'reposicion': {'por_pedir': Repo.search_count([('pedir', '>', 0)]), 'riesgo': Repo.search_count([('riesgo_quiebre', '=', True)]),
+                           'inversion': round(sum(Repo.search([]).mapped('inversion')), 2)},
+            'rutas_hoy': env['mys.hoja.ruta'].sudo().search_count([('fecha', '=', fields.Date.context_today(env.user))]),
+            'entregas_sin_ruta': len(env['mys.hoja.ruta'].sudo()._pendientes()),
+            'compras_abiertas': env['purchase.order'].sudo().search_count([('state', 'in', ('purchase', 'done')),
+                                                                           ('mys_estado_recepcion', '!=', 'completa')]),
+            'comprobantes_observados': env['mys.comprobante.proveedor'].sudo().search_count([('estado', '=', 'observado')])}
+        if role in ('FINANZAS', 'GERENCIA'):
+            resultado['caja'] = ind.flujo_caja(6)
+        else:
+            for clave in ('cuentas_por_cobrar', 'cuentas_por_pagar', 'dias_cobro', 'dias_pago', 'ciclo_caja_dias'):
+                kpis.pop(clave, None)
+        return resultado
+
+    # ------------------------------------------------------------------ Portal del proveedor (sin cuenta en Odoo)
+    def _po_por_token(self, token):
+        if not token or len(token) < 20:
+            return None
+        po = request.env['purchase.order'].sudo().search([('mys_token_proveedor', '=', token)], limit=1)
+        if not po or not po.mys_token_vence or po.mys_token_vence < fields.Datetime.now():
+            return None
+        return po
+
+    def _pagina(self, titulo, cuerpo):
+        estilo = ('body{font-family:Arial,sans-serif;background:#f7f6f2;color:#282b32;margin:0}'
+                  '.c{max-width:760px;margin:24px auto;background:#fff;border-radius:10px;padding:24px 20px;border-top:4px solid #b92331}'
+                  'h1{font-size:20px;margin:0 0 4px}small{color:#8a837d}table{width:100%;border-collapse:collapse;margin:12px 0}'
+                  'th{background:#282b32;color:#fff;font-size:12px;padding:6px;text-align:left}td{padding:6px;border-bottom:1px solid #eee;font-size:13px}'
+                  'input,select{width:100%;padding:7px;border:1px solid #ccc;border-radius:5px;box-sizing:border-box}'
+                  '.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}label{font-size:12px;color:#555}'
+                  'button{background:#b92331;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-size:14px;margin-top:14px;cursor:pointer}'
+                  '.n{background:#f8eceb;padding:10px;border-radius:6px;font-size:12px}')
+        pagina = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
+                  '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + html.escape(titulo) +
+                  '</title><style>' + estilo + '</style></head><body><div class="c">' + cuerpo + '</div></body></html>')
+        return request.make_response(pagina, headers=[('Content-Type', 'text/html; charset=utf-8'), ('X-Robots-Tag', 'noindex')])
+
+    @http.route('/mys/proveedor/<string:token>', type='http', auth='public', methods=['GET'], sitemap=False)
+    def proveedor_form(self, token, **kw):
+        po = self._po_por_token(token)
+        if not po:
+            return self._pagina('Enlace no válido', '<h1>Enlace no válido o vencido</h1><p>Solicite un enlace nuevo a Compras de MYS.</p>')
+        e = html.escape
+        filas = ''.join(
+            '<tr><td>%s<br><small>%s</small></td><td>%g</td>'
+            '<td><input name="cant_%d" type="number" step="any" min="0" value="%g" required></td>'
+            '<td><input name="precio_%d" type="number" step="0.01" min="0" value="%.2f" required></td></tr>'
+            % (e(l.product_id.default_code or ''), e(l.product_id.name), l.product_qty, l.id, l.qty_received or l.product_qty,
+               l.id, l.price_unit)
+            for l in po.order_line if not l.display_type)
+        cuerpo = ('<h1>Comprobante para la orden ' + e(po.name) + '</h1><small>Importaciones MYS Hermanos · ' + e(po.partner_id.name) +
+                  '</small><p class="n">Suba la foto o el PDF de su factura y confirme lo facturado. MYS lo compara con la orden y con '
+                  'lo que recibió el almacén antes de programar el pago. Entorno de demostración con datos sintéticos.</p>'
+                  '<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="' +
+                  e(request.csrf_token()) + '">'
+                  '<div class="g"><label>Tipo<select name="tipo"><option value="01">Factura</option><option value="03">Boleta</option></select></label>'
+                  '<label>Serie<input name="serie" maxlength="4" placeholder="F001" required></label>'
+                  '<label>Número<input name="numero" maxlength="8" pattern="[0-9]{1,8}" placeholder="00001234" required></label>'
+                  '<label>Fecha de emisión<input name="fecha" type="date" required></label>'
+                  '<label>Vence el<input name="vence" type="date"></label></div>'
+                  '<table><tr><th>Producto</th><th>Pedido</th><th>Cantidad facturada</th><th>Precio unit. sin IGV</th></tr>' + filas +
+                  '</table><div class="g"><label>Total del comprobante (con IGV)<input name="total" type="number" step="0.01" min="0" required></label>'
+                  '<label>Foto o PDF (máx. 5 MB)<input name="archivo" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required>'
+                  '</label></div><button type="submit">Enviar comprobante</button></form>')
+        return self._pagina('Comprobante ' + po.name, cuerpo)
+
+    @http.route('/mys/proveedor/<string:token>', type='http', auth='public', methods=['POST'], sitemap=False)
+    def proveedor_enviar(self, token, **post):
+        from odoo.tools.mimetypes import guess_mimetype
+        from ..models.scm_compras import MAX_ADJUNTO, TIPOS_ADJUNTO
+        po = self._po_por_token(token)
+        if not po:
+            return self._pagina('Enlace no válido', '<h1>Enlace no válido o vencido</h1>')
+        archivo = request.httprequest.files.get('archivo')
+        datos = archivo.read(MAX_ADJUNTO + 1) if archivo else b''
+        if not datos or len(datos) > MAX_ADJUNTO or guess_mimetype(datos) not in TIPOS_ADJUNTO:
+            return self._pagina('Archivo no válido', '<h1>Archivo no válido</h1><p>Adjunte una imagen (PNG/JPG/WEBP) o un PDF de hasta 5 MB.</p>')
+        try:
+            lineas = [(0, 0, {'purchase_line_id': l.id, 'cantidad': float(post.get('cant_%d' % l.id) or 0),
+                              'precio_unitario': float(post.get('precio_%d' % l.id) or 0)})
+                      for l in po.order_line if not l.display_type]
+            total = float(post.get('total') or 0)
+            base = round(sum(v['cantidad'] * v['precio_unitario'] for _a, _b, v in lineas), 2)
+            comp = request.env['mys.comprobante.proveedor'].sudo().create({
+                'purchase_id': po.id, 'origen': 'proveedor', 'tipo': post.get('tipo') if post.get('tipo') in ('01', '03') else '01',
+                'serie': (post.get('serie') or '').strip().upper(), 'numero': (post.get('numero') or '').strip().zfill(8),
+                'fecha_emision': post.get('fecha'), 'fecha_vencimiento': post.get('vence') or False,
+                'base': base, 'igv': round(total - base, 2), 'total': total, 'linea_ids': lineas,
+                'adjunto': base64.b64encode(datos), 'adjunto_nombre': (archivo.filename or 'comprobante')[:120]})
+            comp.action_conciliar()
+        except Exception as exc:  # noqa: BLE001 - se muestra al proveedor sin detalles internos
+            request.env.cr.rollback()
+            mensaje = str(exc) if isinstance(exc, (UserError, ValueError)) else 'Revise los datos e intente de nuevo.'
+            return self._pagina('Revise los datos', '<h1>No se pudo registrar</h1><p>' + html.escape(mensaje) +
+                                '</p><p><a href="">Volver</a></p>')
+        return self._pagina('Comprobante recibido', '<h1>¡Recibido!</h1><p>Su comprobante ' + html.escape(comp.serie) + '-' +
+                            html.escape(comp.numero) + ' para la orden ' + html.escape(po.name) +
+                            ' quedó registrado. Compras de MYS lo revisará y le avisará si encuentra alguna diferencia.</p>')

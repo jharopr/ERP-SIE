@@ -5,20 +5,36 @@ import { rpc } from '@web/core/network/rpc';
 import { useBus, useService } from '@web/core/utils/hooks';
 import { WebClient } from '@web/webclient/webclient';
 
+const COM = ['VENTAS', 'GERENCIA'];
+const OPS = ['ALMACEN', 'COMPRAS', 'FINANZAS', 'GERENCIA'];
+const TODOS = [...COM, 'ALMACEN', 'COMPRAS', 'FINANZAS'];
+// [clave, etiqueta, icono, acción, roles que la ven, sección]
 const NAV = [
-    ['home', 'Vista general', 'fa-th-large', 'mys_erp.action_workspace'],
-    ['contacts', 'Contactos', 'fa-address-book-o', 'mys_erp.action_contactos_mys'],
-    ['leads', 'Leads', 'fa-user-plus', 'mys_erp.action_leads'],
-    ['crm', 'CRM / Oportunidades', 'fa-filter', 'mys_erp.action_opportunities'],
-    ['inventory', 'Inventario', 'fa-cubes', 'mys_erp.action_inventory'],
-    ['quotes', 'Cotizaciones', 'fa-file-text-o', 'mys_erp.action_cotizaciones_mys'],
-    ['sales', 'Ventas', 'fa-shopping-cart', 'mys_erp.action_ventas_mys'],
-    ['catalog', 'Catálogo', 'fa-th-list', 'mys_erp.action_catalogo_mys'],
-    ['evaluations', 'Evaluación comercial', 'fa-exchange', 'mys_erp.action_evaluations'],
-    ['decisions', 'Decisiones del dueño', 'fa-check-square-o', 'mys_erp.action_decisions'],
-    ['trace', 'Trazabilidad', 'fa-history', 'mys_erp.action_trace'],
-    ['agent', 'Agente SIE', 'fa-commenting-o', 'mys_erp.action_agent'],
+    ['home', 'Vista general', 'fa-th-large', 'mys_erp.action_workspace', COM, 'GESTIÓN COMERCIAL'],
+    ['contacts', 'Contactos', 'fa-address-book-o', 'mys_erp.action_contactos_mys', COM],
+    ['leads', 'Leads', 'fa-user-plus', 'mys_erp.action_leads', COM],
+    ['crm', 'CRM / Oportunidades', 'fa-filter', 'mys_erp.action_opportunities', COM],
+    ['inventory', 'Inventario', 'fa-cubes', 'mys_erp.action_inventory', TODOS],
+    ['quotes', 'Cotizaciones', 'fa-file-text-o', 'mys_erp.action_cotizaciones_mys', COM],
+    ['sales', 'Ventas', 'fa-shopping-cart', 'mys_erp.action_ventas_mys', COM],
+    ['catalog', 'Catálogo', 'fa-th-list', 'mys_erp.action_catalogo_mys', TODOS],
+    ['evaluations', 'Evaluación comercial', 'fa-exchange', 'mys_erp.action_evaluations', COM],
+    ['decisions', 'Decisiones del dueño', 'fa-check-square-o', 'mys_erp.action_decisions', COM],
+    ['trace', 'Trazabilidad', 'fa-history', 'mys_erp.action_trace', COM],
+    ['agent', 'Agente SIE comercial', 'fa-commenting-o', 'mys_erp.action_agent', COM],
+    ['ops', 'Panel de operaciones', 'fa-tachometer', 'mys_erp.action_ops_panel', OPS, 'OPERACIONES Y FINANZAS'],
+    ['exceptions', 'Excepciones', 'fa-exclamation-triangle', 'mys_erp.action_excepciones', OPS],
+    ['purchases', 'Compras y comprobantes', 'fa-truck', 'mys_erp.action_compras_mys', ['COMPRAS', 'FINANZAS', 'GERENCIA']],
+    ['replenish', 'Reposición inteligente', 'fa-refresh', 'mys_erp.action_reposicion', ['COMPRAS', 'GERENCIA']],
+    ['warehouse', 'Almacén y ubicaciones', 'fa-archive', 'mys_erp.action_productos_abc', ['ALMACEN', 'COMPRAS', 'GERENCIA']],
+    ['routes', 'Rutas de reparto', 'fa-map-marker', 'mys_erp.action_hojas_ruta', ['ALMACEN', 'GERENCIA']],
+    ['finance', 'Facturas, cobros y pagos', 'fa-money', 'mys_erp.action_facturas_clientes', ['FINANZAS', 'GERENCIA']],
+    ['bank', 'Conciliación bancaria', 'fa-university', 'mys_erp.action_extractos', ['FINANZAS', 'GERENCIA']],
+    ['books', 'Libros contables', 'fa-book', 'mys_erp.action_libro_diario', ['FINANZAS', 'GERENCIA']],
+    ['agent_ops', 'Agente de operaciones', 'fa-commenting', 'mys_erp.action_agent_ops', OPS],
 ];
+const ROL_NOMBRE = {GERENCIA: 'Dueño / Gerencia', VENTAS: 'Vendedor', ALMACEN: 'Almacén y despacho', COMPRAS: 'Compras',
+    FINANZAS: 'Contabilidad y finanzas'};
 
 export class MysSidebar extends Component {
     static template = 'mys.Sidebar';
@@ -30,11 +46,14 @@ export class MysSidebar extends Component {
         useBus(this.env.bus, 'MYS:AGENT_STATE', ({ detail }) => {
             if (this.state.session) { this.state.session.agent = detail; }
         });
-        this.nav = NAV;
+        this.rolNombre = ROL_NOMBRE;
         onWillStart(async () => {
             try { this.state.session = await rpc('/mys/session'); } catch { /* Otros usuarios conservan el backend habitual. */ }
+            const inicio = this.nav[0];
+            if (inicio && this.state.session && !COM.includes(this.state.session.role)) { this.state.active = inicio[0]; }
         });
     }
+    get nav() { return NAV.filter(n => this.state.session && n[4].includes(this.state.session.role)); }
     async go(item) {
         this.state.active = item[0];
         this.state.mobile = false;
@@ -54,11 +73,12 @@ export class MysWorkspace extends Component {
             traceFilters: {partner_id: '', user_id: '', date_from: '', date_to: '', version: '', event_type: '', actor_id: ''},
             traceOptions: {customers: [], sellers: [], versions: [], types: [], actors: []},
             events: [], traceOrders: [], traceWarning: '', queried: false, tracing: false,
-            message: '', messages: [], conversation: null, sending: false });
+            message: '', messages: [], conversation: null, sending: false, ops: null });
         this.chatEnd = useRef('chatEnd');
         onPatched(() => this.chatEnd.el?.scrollIntoView({ block: 'nearest' }));
         onWillStart(async () => {
             try {
+                if (this.state.page === 'ops') { this.state.ops = await rpc('/mys/ops/panel'); }
                 this.state.data = await rpc('/mys/workspace');
                 this.env.bus.trigger('MYS:AGENT_STATE', this.state.data.agent);
                 if (this.state.page === 'trace') { await this.trace(); }
@@ -72,6 +92,22 @@ export class MysWorkspace extends Component {
             ['Cotizaciones', c.quotes, 'quotes'], ['Ventas', c.sales || 0, 'sales'], ['Por decidir', c.decisions, 'decisions']];
     }
     go(key) { this.env.bus.trigger('MYS:NAVIGATE', key); return this.action.doAction(NAV.find(n => n[0] === key)[3]); }
+    get agente() { return this.state.page === 'agent_ops' ? 'operaciones' : 'comercial'; }
+    money(v) { return v === null || v === undefined ? '—' : 'S/ ' + Number(v).toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+    num(v, suf = '') { return v === null || v === undefined ? '—' : Number(v).toLocaleString('es-PE', {maximumFractionDigits: 1}) + suf; }
+    get opsCards() {
+        const o = this.state.ops; if (!o) { return []; }
+        const k = o.kpis, t = k.tiempo_reposicion;
+        const cards = [
+            ['Excepciones abiertas', o.excepciones.length, 'exceptions', 'Requieren decisión humana'],
+            ['Compras por recibir', o.compras_abiertas, 'purchases', (t.atrasadas || 0) + ' atrasada(s)'],
+            ['Comprobantes observados', o.comprobantes_observados, 'purchases', 'No coinciden en 3 vías'],
+            ['Productos por reponer', o.reposicion.por_pedir, 'replenish', o.reposicion.riesgo + ' con riesgo de quiebre'],
+            ['Entregas sin ruta', o.entregas_sin_ruta, 'routes', o.rutas_hoy + ' ruta(s) hoy'],
+            ['Entregas a tiempo (90 d)', this.num(k.entregas_90d.porcentaje_a_tiempo, ' %'), 'routes', k.entregas_90d.total + ' despachos'],
+        ];
+        return cards.filter(c => NAV.find(n => n[0] === c[2])[4].includes(o.role));
+    }
     openEvaluation(id) {
         this.env.bus.trigger('MYS:NAVIGATE', 'evaluations');
         return this.action.doAction({ type: 'ir.actions.act_window', res_model: 'mys.evaluation', res_id: id, views: [[false, 'form']] });
@@ -121,7 +157,7 @@ export class MysWorkspace extends Component {
         this.state.messages.push({ id: Date.now(), role: 'user', text });
         this.state.sending = true;
         try {
-            const r = await rpc('/mys/agent/chat', { message: text, conversation: this.state.conversation });
+            const r = await rpc('/mys/agent/chat', { message: text, conversation: this.state.conversation, agente: this.agente });
             this.state.conversation = r.conversation || this.state.conversation;
             if (!r.ok && ['CUOTA_AGOTADA', 'API_KEY_RECHAZADA', 'MODELO_NO_DISPONIBLE'].includes(r.code)) {
                 Object.assign(this.state.data.agent, {enabled: false, code: r.code, message: r.message});

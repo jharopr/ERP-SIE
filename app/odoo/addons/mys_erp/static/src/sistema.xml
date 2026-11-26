@@ -7,18 +7,21 @@
         <aside t-if="state.session" class="mys_sidebar" t-att-class="{'mys_mobile_open': state.mobile}">
             <button class="mys_mobile_toggle" t-on-click="() => state.mobile = !state.mobile" aria-label="Abrir menú"><i class="fa fa-bars"/></button>
             <div class="mys_brand"><img src="/mys_erp/static/img/ms-power.svg" alt="MS Power Audio"/><span>IMPORTACIONES MYS HERMANOS</span></div>
-            <div class="mys_nav_label">GESTIÓN INTEGRADA</div>
-            <nav aria-label="Módulos MYS"><button t-foreach="nav" t-as="item" t-key="item[0]" t-on-click="() => this.go(item)" t-att-class="{'active': state.active === item[0]}">
-                <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/><span t-if="item[0] === 'agent'" class="mys_dot" t-att-class="{'enabled': state.session.agent.enabled}"/>
-            </button></nav>
-            <div class="mys_account"><strong t-esc="state.session.name"/><span t-esc="state.session.role === 'GERENCIA' ? 'Dueño / Gerencia' : 'Vendedor'"/>
+            <nav aria-label="Módulos MYS"><t t-foreach="nav" t-as="item" t-key="item[0]">
+                <div t-if="item[5]" class="mys_nav_label" t-esc="item[5]"/>
+                <button t-on-click="() => this.go(item)" t-att-class="{'active': state.active === item[0]}">
+                <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/><span t-if="item[0] === 'agent' or item[0] === 'agent_ops'" class="mys_dot" t-att-class="{'enabled': state.session.agent.enabled}"/>
+            </button></t></nav>
+            <div class="mys_account"><strong t-esc="state.session.name"/><span t-esc="rolNombre[state.session.role] or state.session.role"/>
                 <a href="/web/session/logout?redirect=/web/login"><i class="fa fa-sign-out"/> Cerrar sesión</a></div>
         </aside>
     </t>
     <t t-name="mys.Workspace">
         <div class="mys_workspace">
             <header class="mys_page_head"><div><span class="mys_eyebrow">IMPORTACIONES MYS HERMANOS</span>
-                <h1 t-esc="state.page === 'agent' ? 'Agente SIE' : state.page === 'trace' ? 'Trazabilidad' : 'Tu operación, en un solo lugar.'"/>
+                <h1 t-esc="state.page === 'agent' ? 'Agente SIE comercial' : state.page === 'agent_ops' ? 'Agente de operaciones' : state.page === 'ops' ? 'Abastecimiento, almacén y finanzas' : state.page === 'trace' ? 'Trazabilidad' : 'Tu operación, en un solo lugar.'"/>
+                <p t-if="state.page === 'ops'">De la orden al proveedor al cobro del cliente: lo que falta decidir, lo que hay que reponer y cómo está la caja.</p>
+                <p t-if="state.page === 'agent_ops'">Consulta reposición, compras, comprobantes, ubicaciones, rutas, caja e indicadores. Solo lee: las decisiones son humanas.</p>
                 <p t-if="state.page === 'home'">Del primer contacto a la evaluación comercial, con decisiones que dejan evidencia.</p>
                 <p t-if="state.page === 'trace'">Consulta cotizaciones, versiones, evaluaciones, decisiones y ventas vinculadas. Horarios de Lima.</p>
                 <p t-if="state.page === 'agent'">Consulta productos, disponibilidad y solicitudes con tu sesión de Odoo.</p>
@@ -64,11 +67,35 @@
                         <details t-if="e.detail" class="mys_event_detail"><summary>Ver detalle y motivo</summary><pre t-esc="e.detail"/></details>
                     </li></ol>
                 </section>
-                <section t-if="state.page === 'agent'" class="mys_chat">
+                <t t-if="state.page === 'ops' and state.ops">
+                    <div class="mys_stats"><button t-foreach="opsCards" t-as="card" t-key="card[0]" t-on-click="() => this.go(card[2])"><span t-esc="card[0]"/><strong t-esc="card[1]"/><small t-esc="card[3]"/></button></div>
+                    <section class="mys_rules_card"><span class="mys_eyebrow">TIEMPO MEDIO DE REPOSICIÓN</span>
+                        <h2><t t-esc="num(state.ops.kpis.tiempo_reposicion.promedio_incluyendo_pendientes_dias, ' días')"/> <small class="text-muted">contando las órdenes que aún no llegan</small></h2>
+                        <div class="mys_steps">
+                            <div><b>Solo recibidas</b><p><t t-esc="num(state.ops.kpis.tiempo_reposicion.promedio_solo_recibidas_dias, ' días')"/> · <t t-esc="state.ops.kpis.tiempo_reposicion.ordenes_recibidas"/> órdenes</p></div>
+                            <div><b>Pendientes</b><p><t t-esc="state.ops.kpis.tiempo_reposicion.ordenes_pendientes"/> órdenes · la más antigua lleva <t t-esc="num(state.ops.kpis.tiempo_reposicion.pendiente_mas_antigua_dias, ' días')"/></p></div>
+                            <div><b>Inventario contable vs kardex</b><p><t t-esc="money(state.ops.kpis.inventario_contable)"/> · diferencia <t t-esc="money(state.ops.kpis.diferencia_inventario_vs_contabilidad)"/></p></div>
+                        </div>
+                        <p class="mys_notice" t-esc="state.ops.kpis.tiempo_reposicion.nota"/>
+                    </section>
+                    <section t-if="state.ops.caja" class="mys_recent"><div class="mys_section_title"><h2>Flujo de caja proyectado</h2><button t-on-click="() => this.go('finance')">Ver facturas →</button></div>
+                        <p>Caja y bancos hoy: <b t-esc="money(state.ops.caja.saldo_caja_bancos)"/> · Por cobrar vencido: <b t-esc="money(state.ops.caja.vencido.cobros)"/> · Por pagar vencido: <b t-esc="money(state.ops.caja.vencido.pagos)"/>
+                            · Ciclo de caja: <b t-esc="num(state.ops.kpis.ciclo_caja_dias, ' días')"/></p>
+                        <div t-if="state.ops.caja.alerta" class="alert alert-warning" t-esc="state.ops.caja.alerta"/>
+                        <table class="table table-sm"><thead><tr><th>Semana desde</th><th class="text-end">Cobros</th><th class="text-end">Pagos</th><th class="text-end">Saldo final</th></tr></thead>
+                            <tbody><tr t-foreach="state.ops.caja.semanas" t-as="w" t-key="w.desde"><td t-esc="w.desde"/><td class="text-end" t-esc="money(w.cobros)"/><td class="text-end" t-esc="money(w.pagos)"/><td class="text-end" t-att-class="{'text-danger': w.saldo_final &lt; 0}" t-esc="money(w.saldo_final)"/></tr></tbody></table>
+                    </section>
+                    <section class="mys_recent"><div class="mys_section_title"><h2>Excepciones por decidir</h2><button t-on-click="() => this.go('exceptions')">Ver todas →</button></div>
+                        <div t-if="!state.ops.excepciones.length" class="mys_empty">Sin excepciones abiertas.</div>
+                        <button t-foreach="state.ops.excepciones" t-as="e" t-key="e.id" class="mys_result_row" t-on-click="() => this.action.doAction({type: 'ir.actions.act_window', res_model: 'mys.excepcion.operativa', res_id: e.id, views: [[false, 'form']]})">
+                            <div><b t-esc="e.codigo + ' · ' + e.referencia"/><small t-esc="e.tipo"/></div><span class="mys_status" t-esc="e.prioridad + ' · ' + money(e.impacto)"/><i class="fa fa-angle-right"/></button>
+                    </section>
+                </t>
+                <section t-if="state.page === 'agent' or state.page === 'agent_ops'" class="mys_chat">
                     <div class="mys_agent_status" t-att-class="{'enabled': state.data.agent.enabled}"><span class="mys_dot" t-att-class="{'enabled': state.data.agent.enabled}"/><b t-esc="state.data.agent.code === 'CUOTA_AGOTADA' ? 'Agente sin cuota' : state.data.agent.enabled ? 'Agente habilitado' : 'Agente deshabilitado'"/><span t-esc="state.data.agent.message"/></div>
                     <div class="mys_chat_messages" aria-live="polite">
-                        <div t-if="!state.messages.length" class="mys_chat_welcome"><i class="fa fa-commenting-o"/><h2>¿Qué necesitas consultar?</h2><p>Prueba: «Busca radios con pantalla» o «Consulta el stock de RAD-7BT».</p><small>El agente acompaña la gestión. Las aprobaciones se realizan en Decisiones del dueño.</small></div>
-                        <div t-foreach="state.messages" t-as="m" t-key="m.id" class="mys_bubble" t-att-class="m.role"><b t-esc="m.role === 'user' ? 'Tú' : 'Agente SIE'"/><div t-esc="m.text"/></div>
+                        <div t-if="!state.messages.length" class="mys_chat_welcome"><i class="fa fa-commenting-o"/><h2>¿Qué necesitas consultar?</h2><p t-if="state.page === 'agent'">Prueba: «Busca radios con pantalla» o «Consulta el stock de RAD-7BT».</p><p t-else="">Prueba: «¿Qué debo reponer esta semana?» o «¿Cómo va la caja de las próximas semanas?».</p><small>El agente acompaña la gestión. Las aprobaciones se realizan en Decisiones del dueño.</small></div>
+                        <div t-foreach="state.messages" t-as="m" t-key="m.id" class="mys_bubble" t-att-class="m.role"><b t-esc="m.role === 'user' ? 'Tú' : state.page === 'agent_ops' ? 'Agente de operaciones' : 'Agente SIE'"/><div t-esc="m.text"/></div>
                         <div t-if="state.sending" class="mys_bubble agent">Consultando…</div><div t-ref="chatEnd"/>
                     </div>
                     <form t-on-submit.prevent="send" class="mys_chat_input"><textarea t-model="state.message" t-on-keydown="keydown" t-att-disabled="!state.data.agent.enabled || state.sending" placeholder="Escribe tu consulta…" maxlength="4000" rows="2" aria-label="Mensaje al agente"/><button class="btn btn-primary" t-att-disabled="!state.data.agent.enabled || state.sending || !state.message.trim()">Enviar <i class="fa fa-arrow-up"/></button></form>

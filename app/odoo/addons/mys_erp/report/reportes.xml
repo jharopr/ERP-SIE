@@ -1,0 +1,147 @@
+<odoo>
+    <!-- Hoja A4 con márgenes cortos: el diseño MYS trae su propia cabecera. -->
+    <record id="paperformat_mys" model="report.paperformat">
+        <field name="name">MYS A4</field>
+        <field name="format">A4</field><field name="orientation">Portrait</field>
+        <field name="margin_top">10</field><field name="margin_bottom">12</field>
+        <field name="margin_left">10</field><field name="margin_right">10</field>
+        <field name="header_line" eval="False"/><field name="header_spacing">0</field><field name="dpi">96</field>
+    </record>
+    <record id="account.account_invoices" model="ir.actions.report"><field name="paperformat_id" ref="paperformat_mys"/></record>
+
+    <!-- Factura / boleta MYS: lo usa Imprimir, Enviar por correo y el portal del cliente (vía _get_name_invoice_report). -->
+    <template id="report_invoice_mys_dispatch" inherit_id="account.report_invoice">
+        <xpath expr="//t[@t-call='account.report_invoice_document']" position="after">
+            <t t-elif="o._get_name_invoice_report() == 'mys_erp.report_factura_mys_document'" t-call="mys_erp.report_factura_mys_document" t-lang="lang"/>
+        </xpath>
+    </template>
+
+    <template id="report_factura_mys_document">
+        <t t-call="web.basic_layout">
+            <t t-set="o" t-value="o.with_context(lang=lang)"/>
+            <t t-set="empresa" t-value="o.company_id"/>
+            <t t-set="es_factura" t-value="o.l10n_latam_document_type_id.code == '01'"/>
+            <t t-set="cliente" t-value="o.commercial_partner_id"/>
+            <div class="page" style="font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #282b32;">
+                <style>
+                    .mys-h { border-bottom: 3px solid #b92331; padding-bottom: 10px; margin-bottom: 14px; }
+                    .mys-box { border: 2px solid #b92331; border-radius: 6px; text-align: center; padding: 10px 6px; }
+                    .mys-box b { display: block; }
+                    .mys-label { color: #8a837d; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; }
+                    .mys-t { width: 100%; border-collapse: collapse; margin-top: 12px; }
+                    .mys-t th { background: #282b32; color: #fff; padding: 6px; font-size: 10px; text-align: left; }
+                    .mys-t td { padding: 6px; border-bottom: 1px solid #e6e2dd; }
+                    .mys-num { text-align: right; }
+                    .mys-tot td { padding: 4px 6px; }
+                    .mys-tot .grand td { background: #f8eceb; color: #b92331; font-size: 13px; font-weight: bold; }
+                    .mys-nota { background: #f7f6f2; border-left: 3px solid #b92331; padding: 8px 10px; margin-top: 12px; }
+                </style>
+                <table style="width:100%" class="mys-h"><tr>
+                    <td style="width:22%; vertical-align: middle;"><img src="/mys_erp/static/img/ms-power.svg" style="max-width: 130px; max-height: 80px;"/></td>
+                    <td style="width:48%; vertical-align: middle; padding-left: 10px;">
+                        <div style="font-size: 15px; font-weight: bold;" t-out="empresa.name"/>
+                        <div t-out="empresa.street or ''"/>
+                        <div><t t-out="empresa.city or 'Lima'"/> · Perú</div>
+                        <div><t t-out="empresa.phone or ''"/> <t t-if="empresa.email">· <t t-out="empresa.email"/></t></div>
+                    </td>
+                    <td style="width:30%;"><div class="mys-box">
+                        <b style="font-size: 12px;">R.U.C. <t t-out="empresa.vat or '—'"/></b>
+                        <b style="font-size: 13px; color: #b92331; margin: 4px 0;" t-out="(es_factura and 'FACTURA ELECTRÓNICA' or 'BOLETA DE VENTA ELECTRÓNICA') if o.move_type == 'out_invoice' else 'NOTA DE CRÉDITO ELECTRÓNICA'"/>
+                        <b style="font-size: 14px;" t-out="o.mys_serie_numero or 'BORRADOR'"/>
+                    </div></td>
+                </tr></table>
+
+                <table style="width:100%"><tr>
+                    <td style="width:62%; vertical-align: top;">
+                        <div class="mys-label">Cliente</div>
+                        <div style="font-size: 12px; font-weight: bold;" t-out="cliente.name"/>
+                        <div><t t-out="(len(cliente.vat or '') == 11) and 'RUC' or 'DNI'"/>: <t t-out="cliente.vat or '—'"/></div>
+                        <div t-if="o.partner_shipping_id.street">Dirección: <t t-out="o.partner_shipping_id.street"/></div>
+                    </td>
+                    <td style="width:38%; vertical-align: top;">
+                        <div><span class="mys-label">Emisión</span> <b t-field="o.invoice_date"/></div>
+                        <div><span class="mys-label">Vencimiento</span> <b t-field="o.invoice_date_due"/></div>
+                        <div><span class="mys-label">Moneda</span> <b>Soles (PEN)</b></div>
+                        <div t-if="o.invoice_origin"><span class="mys-label">Pedido</span> <b t-out="o.invoice_origin"/></div>
+                        <div t-if="o.invoice_payment_term_id"><span class="mys-label">Condición</span> <b t-out="o.invoice_payment_term_id.name"/></div>
+                    </td>
+                </tr></table>
+
+                <table class="mys-t">
+                    <thead><tr><th style="width:8%">Cant.</th><th style="width:10%">Unidad</th><th style="width:14%">Código</th><th>Descripción</th>
+                        <th class="mys-num" style="width:13%">P. unit. (inc. IGV)</th><th class="mys-num" style="width:8%">Dscto.</th><th class="mys-num" style="width:13%">Importe</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="o.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="l">
+                            <td><t t-out="'%g' % l.quantity"/></td><td t-out="l.product_uom_id.name"/><td t-out="l.product_id.default_code or ''"/>
+                            <td t-out="l.product_id.name or l.name"/>
+                            <td class="mys-num" t-out="'{:,.2f}'.format(l.price_unit)"/>
+                            <td class="mys-num"><t t-if="l.discount" t-out="('%g' % l.discount) + ' %'"/></td>
+                            <td class="mys-num" t-out="'{:,.2f}'.format(l.price_total)"/>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table style="width:100%; margin-top: 10px;"><tr>
+                    <td style="width:60%; vertical-align: top;">
+                        <div class="mys-label">Son</div><div style="font-weight: bold;" t-out="o.mys_monto_letras"/>
+                        <div class="mys-nota">
+                            <b>Formas de pago</b><br/>Transferencia o depósito a la cuenta corriente de <t t-out="empresa.name"/>.
+                            Indique el número <b t-out="o.mys_serie_numero"/> como referencia.
+                            <t t-if="o.payment_state in ('paid', 'in_payment')"><br/><b style="color:#3f8b69;">PAGADO</b></t>
+                        </div>
+                    </td>
+                    <td style="width:40%; vertical-align: top;">
+                        <table class="mys-tot" style="width:100%">
+                            <tr><td>Op. gravada</td><td class="mys-num" t-out="'S/ {:,.2f}'.format(o.amount_untaxed)"/></tr>
+                            <tr><td>IGV 18 %</td><td class="mys-num" t-out="'S/ {:,.2f}'.format(o.amount_tax)"/></tr>
+                            <tr class="grand"><td>Importe total</td><td class="mys-num" t-out="'S/ {:,.2f}'.format(o.amount_total)"/></tr>
+                            <tr t-if="o.amount_residual and o.state == 'posted'"><td>Saldo pendiente</td><td class="mys-num" t-out="'S/ {:,.2f}'.format(o.amount_residual)"/></tr>
+                        </table>
+                    </td>
+                </tr></table>
+
+                <table style="width:100%; margin-top: 16px; border-top: 1px solid #e6e2dd;"><tr>
+                    <td style="width:20%; padding-top: 8px;"><img t-if="o.state == 'posted'" t-att-src="o.mys_qr_url" style="width: 110px; height: 110px;"/></td>
+                    <td style="vertical-align: middle; color: #8a837d; font-size: 9px;">
+                        Representación impresa de comprobante electrónico <b>SIMULADO</b> para el curso GE703 (datos sintéticos).
+                        No tiene validez tributaria ni fue enviado a SUNAT. Gracias por su compra.
+                    </td>
+                </tr></table>
+            </div>
+        </t>
+    </template>
+
+    <!-- Hoja de ruta para el repartidor -->
+    <record id="action_report_hoja_ruta" model="ir.actions.report">
+        <field name="name">Hoja de ruta</field>
+        <field name="model">mys.hoja.ruta</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">mys_erp.report_hoja_ruta</field>
+        <field name="report_file">mys_erp.report_hoja_ruta</field>
+        <field name="print_report_name">'Hoja de ruta - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_mys_hoja_ruta"/>
+        <field name="paperformat_id" ref="paperformat_mys"/>
+    </record>
+    <template id="report_hoja_ruta">
+        <t t-call="web.html_container"><t t-foreach="docs" t-as="h"><t t-call="web.basic_layout">
+            <div class="page" style="font-family: Arial, sans-serif; font-size: 11px; color: #282b32;">
+                <div style="border-bottom: 3px solid #b92331; padding-bottom: 8px; margin-bottom: 10px;">
+                    <span style="font-size: 16px; font-weight: bold;">Hoja de ruta <t t-out="h.name"/></span>
+                    <span style="float: right;"><t t-out="h.vehiculo_id.name"/> · <t t-out="h.repartidor_id.name"/></span>
+                </div>
+                <p><b><t t-out="'%.1f' % h.km_total"/> km</b> · <t t-out="int(h.minutos_total)"/> min estimados · carga <t t-out="'%.1f' % h.carga_kg"/> kg
+                    (<t t-out="h.uso_capacidad"/> % de la capacidad) · costo estimado S/ <t t-out="'%.2f' % h.costo_estimado"/></p>
+                <table style="width:100%; border-collapse: collapse;">
+                    <thead><tr style="background:#282b32; color:#fff;"><th style="padding:5px;">#</th><th>Entrega</th><th>Cliente</th><th>Dirección / referencia</th>
+                        <th>Distrito</th><th>Camino</th><th>Llegada</th><th>Firma</th></tr></thead>
+                    <tbody><tr t-foreach="h.parada_ids" t-as="p" style="border-bottom: 1px solid #e6e2dd;">
+                        <td style="padding:6px;" t-out="p.secuencia"/><td t-out="p.picking_id.name"/><td t-out="p.cliente"/>
+                        <td><t t-out="p.direccion or ''"/><br/><small t-out="p.referencia or ''"/></td><td t-out="p.zona_id.name"/>
+                        <td><small t-out="p.camino"/></td><td t-out="p.llegada_estimada and p.llegada_estimada.strftime('%H:%M') or ''"/>
+                        <td style="width: 90px;"></td></tr></tbody>
+                </table>
+                <p style="margin-top: 10px; color: #8a837d;" t-out="h.nota"/>
+            </div>
+        </t></t></t>
+    </template>
+</odoo>

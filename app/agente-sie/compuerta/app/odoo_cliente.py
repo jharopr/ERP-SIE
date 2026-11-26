@@ -196,6 +196,14 @@ class OdooCliente:
             self.db, uid, self.password, "product.product", "mys_rotacion", [],
             {"dias": int(dias), "ubicacion_id": ubicacion_odoo_id or False}))
 
+    def ops(self, metodo: str, **kwargs) -> dict:
+        """Lectura agregada de operaciones (mys.ops.api.agente_*), calculada en Odoo. Nunca escribe."""
+        if not metodo.startswith("agente_"):
+            raise ValueError("Método de operaciones no permitido")
+        uid = self._uid_actual()
+        return self._call(lambda: self._proxy("/xmlrpc/2/object").execute_kw(
+            self.db, uid, self.password, "mys.ops.api", metodo, [], kwargs))
+
     def buscar_cotizaciones(self, texto: str, limite: int = 5) -> list[dict]:
         """Cotizaciones SIE por número de Odoo (S000…), código COT-…, nombre o código del cliente.
 
