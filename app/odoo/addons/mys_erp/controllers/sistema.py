@@ -98,21 +98,31 @@ class Sistema(http.Controller):
         env.cr.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ['mys-sync-%s' % env.company.id])
         Eval = env['mys.evaluation'].sudo()
         Decision = env['mys.decision'].sudo()
-        for r in data['solicitudes']:
-            order = env['sale.order'].search([('mys_quotation_id', '=', r['quotation_id']),
-                                               ('mys_version', '=', r['quotation_version']),
-                                               ('company_id', '=', env.company.id)], limit=1)
+        import json
+        solicitudes = data['solicitudes']
+        ventas = {}
+        for o in env['sale.order'].search([('mys_quotation_id', 'in', list({r['quotation_id'] for r in solicitudes})),
+                                           ('company_id', '=', env.company.id)]):
+            ventas.setdefault((o.mys_quotation_id, o.mys_version), o)
+        evaluaciones = {e.request_id: e for e in Eval.search([('request_id', 'in', [r['request_id'] for r in solicitudes])])}
+        for r in solicitudes:
+            order = ventas.get((r['quotation_id'], int(r['quotation_version'] or 0)))
             if not order:
                 continue
-            rec = Eval.search([('request_id', '=', r['request_id'])], limit=1)
-            import json
+            rec = evaluaciones.get(r['request_id'], Eval)
             values = {'order_id': order.id, 'user_id': order.user_id.id, 'company_id': order.company_id.id,
                       'request_id': r['request_id'], 'correlation_id': r['correlation_id'], 'status': r['status'],
                       'code': r['code'], 'message': r['message'], 'required_action': r.get('required_action'),
                       'response_json': json.dumps(r, ensure_ascii=False, indent=2)}
-            rec.write(values) if rec else Eval.create(values)
-            order.sudo().write({'mys_locked': True, 'mys_request_id': r['request_id'],
-                                'mys_correlation_id': r['correlation_id'], 'mys_status': r['status']})
+            # Solo se escribe lo que cambió: reescribir cientos de ventas en cada visita tardaba ~17 s.
+            if not rec:
+                Eval.create(values)
+            elif (rec.order_id.id, rec.status, rec.code, rec.message) != (order.id, r['status'], r['code'], r['message']):
+                rec.write(values)
+            marca = {'mys_locked': True, 'mys_request_id': r['request_id'],
+                     'mys_correlation_id': r['correlation_id'], 'mys_status': r['status']}
+            if any(order[k] != v for k, v in marca.items()):
+                order.sudo().write(marca)
         for esc in data['escalamientos']:
             evaluation = Eval.search([('request_id', '=', esc['request_id'])], limit=1)
             if not evaluation:

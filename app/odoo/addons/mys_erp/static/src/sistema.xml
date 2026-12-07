@@ -2,6 +2,46 @@
 <templates xml:space="preserve">
     <t t-name="mys.WebClient" t-inherit="web.WebClient" t-inherit-mode="extension">
         <xpath expr="//ActionContainer" position="before"><MysSidebar/></xpath>
+        <xpath expr="//ActionContainer" position="after"><MysAgentBubble/></xpath>
+    </t>
+    <t t-name="mys.AgentBubble">
+        <div t-if="state.session and visible" class="mys_agent_float" t-att-class="{'open': state.open}">
+            <section t-if="state.open" class="mys_agent_panel" role="dialog" t-att-aria-label="agente.nombre">
+                <header>
+                    <span class="mys_agent_avatar"><i t-att-class="'fa ' + agente.icono"/></span>
+                    <div class="mys_agent_who"><b t-esc="agente.nombre"/>
+                        <small><span class="mys_dot" t-att-class="{'enabled': habilitado}"/><t t-esc="habilitado ? 'En línea · solo consulta, decides tú' : 'No disponible ahora'"/></small></div>
+                    <button type="button" title="Abrir en pantalla completa" aria-label="Abrir en pantalla completa" t-on-click="expandir"><i class="fa fa-expand"/></button>
+                    <button type="button" title="Cerrar" aria-label="Cerrar" t-on-click="toggle"><i class="fa fa-times"/></button>
+                </header>
+                <nav t-if="disponibles.length > 1" class="mys_agent_tabs" aria-label="Elegir agente">
+                    <button type="button" t-foreach="disponibles" t-as="k" t-key="k" t-att-class="{'active': k === clave}" t-on-click="() => this.elegir(k)">
+                        <i t-att-class="'fa ' + AGENTES[k].icono"/> <t t-esc="AGENTES[k].corto"/><span t-if="state.chats[k].nuevo" class="mys_agent_new"/>
+                    </button>
+                </nav>
+                <div class="mys_agent_body" aria-live="polite">
+                    <div t-if="!chat.messages.length" class="mys_agent_hello">
+                        <span class="mys_agent_avatar big"><i t-att-class="'fa ' + agente.icono"/></span>
+                        <p><b>Hola, soy el <t t-esc="agente.nombre"/>.</b><br/><t t-esc="agente.lema"/>.</p>
+                        <p t-if="!habilitado" class="mys_agent_off" t-esc="state.session.agent.message"/>
+                        <small>Prueba con:</small>
+                        <button type="button" t-foreach="agente.sugerencias" t-as="s" t-key="s" t-att-disabled="!habilitado" t-on-click="() => this.send(s)" t-esc="s"/>
+                    </div>
+                    <div t-foreach="chat.messages" t-as="m" t-key="m.id" class="mys_agent_msg" t-att-class="m.role"><div t-esc="m.text"/></div>
+                    <div t-if="chat.sending" class="mys_agent_msg agent mys_typing" aria-label="El agente está escribiendo"><span/><span/><span/></div>
+                    <div t-ref="fin"/>
+                </div>
+                <form t-on-submit.prevent="() => this.send()" class="mys_agent_input">
+                    <textarea t-model="chat.message" t-on-keydown="keydown" rows="1" maxlength="4000" placeholder="Escribe tu consulta…" t-att-disabled="!habilitado or chat.sending" aria-label="Mensaje al agente"/>
+                    <button type="submit" class="btn btn-primary" aria-label="Enviar" t-att-disabled="!habilitado or chat.sending or !chat.message.trim()"><i class="fa fa-arrow-up"/></button>
+                </form>
+            </section>
+            <button type="button" class="mys_agent_fab" t-on-click="toggle" t-att-aria-label="state.open ? 'Cerrar agente' : 'Abrir ' + agente.nombre">
+                <i t-att-class="'fa ' + (state.open ? 'fa-times' : agente.icono)"/>
+                <span t-if="!state.open" class="mys_agent_fab_label"><t t-esc="agente.nombre"/><small t-esc="habilitado ? '¿En qué te ayudo?' : 'No disponible'"/></span>
+                <span t-if="!state.open and hayNuevo" class="mys_agent_new"/>
+            </button>
+        </div>
     </t>
     <t t-name="mys.Sidebar">
         <aside t-if="state.session" class="mys_sidebar" t-att-class="{'mys_mobile_open': state.mobile}">
@@ -10,7 +50,7 @@
             <nav aria-label="Módulos MYS"><t t-foreach="nav" t-as="item" t-key="item[0]">
                 <div t-if="item[5]" class="mys_nav_label" t-esc="item[5]"/>
                 <button t-on-click="() => this.go(item)" t-att-class="{'active': state.active === item[0]}">
-                <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/><span t-if="item[0] === 'agent' or item[0] === 'agent_ops' or item[0] === 'agent_ceo'" class="mys_dot" t-att-class="{'enabled': state.session.agent.enabled}"/>
+                <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/>
             </button></t></nav>
             <div class="mys_account"><strong t-esc="state.session.name"/><span t-esc="rolNombre[state.session.role] or state.session.role"/>
                 <a href="/web/session/logout?redirect=/web/login"><i class="fa fa-sign-out"/> Cerrar sesión</a></div>

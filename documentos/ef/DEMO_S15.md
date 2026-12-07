@@ -17,7 +17,7 @@
 1. Dato fuente:
    - despacho WH/OUT/00002 validado, con quién lo entregó y cuándo;
    - transporte por tercero autorizado por el gerente en la excepción EXC-…
-2. En el **Agente de operaciones**, como `contador01`, preguntar: «¿Ya se puede facturar la S00002?».
+2. Como `contador01`, abrir la **burbuja del Agente de Operaciones** (abajo a la derecha, en cualquier pantalla de Finanzas) y preguntar: «¿Ya se puede facturar la S00002?». La pregunta ya aparece como sugerencia.
 3. **Esperado:** LISTA PARA EMITIR. **Observado:** lo que responde el agente (herramienta `factura_lista`), contrastado con el paso de Finanzas en el caso.
 4. Contabilidad pulsa **Emitir factura** y se obtiene la F001-… (S/ 3 640,00). El paso queda en verde con la evidencia.
 
