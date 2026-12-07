@@ -64,3 +64,6 @@ registro_manager,Registros gerente,model_mys_registro_comprobantes,mys_erp.group
 kardex_finanzas,Kardex finanzas,model_mys_kardex,mys_erp.group_mys_finanzas,1,0,0,0
 kardex_almacen,Kardex almacén,model_mys_kardex,mys_erp.group_mys_almacen,1,0,0,0
 kardex_manager,Kardex gerente,model_mys_kardex,mys_erp.group_mys_manager,1,0,0,0
+caso_user,Casos lectura,model_mys_caso,base.group_user,1,0,0,0
+caso_manager,Casos gerente,model_mys_caso,mys_erp.group_mys_manager,1,1,1,0
+caso_paso_user,Pasos lectura,model_mys_caso_paso,base.group_user,1,0,0,0

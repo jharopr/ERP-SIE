@@ -15,9 +15,11 @@ TIPOS = [('DIFERENCIA_FACTURA_PROVEEDOR', 'Factura de proveedor no coincide (3 v
          ('QUIEBRE_STOCK', 'Riesgo de quiebre de stock'),
          ('ATRASO_PROVEEDOR', 'Proveedor atrasado'),
          ('ASIENTO_MANUAL_ALTO', 'Asiento manual de monto alto'),
-         ('ENTREGA_NO_REALIZADA', 'Entrega no realizada')]
+         ('ENTREGA_NO_REALIZADA', 'Entrega no realizada'),
+         ('MANTENIMIENTO_VENCIDO', 'Equipo con mantenimiento vencido')]
 PRIORIDAD_POR_TIPO = {'DIFERENCIA_FACTURA_PROVEEDOR': 'alta', 'BANCO_SIN_IDENTIFICAR': 'alta', 'QUIEBRE_STOCK': 'alta',
-                      'ASIENTO_MANUAL_ALTO': 'alta', 'ATRASO_PROVEEDOR': 'media', 'ENTREGA_NO_REALIZADA': 'media'}
+                      'ASIENTO_MANUAL_ALTO': 'alta', 'ATRASO_PROVEEDOR': 'media', 'ENTREGA_NO_REALIZADA': 'media',
+                      'MANTENIMIENTO_VENCIDO': 'alta'}
 
 
 class ExcepcionOperativa(models.Model):

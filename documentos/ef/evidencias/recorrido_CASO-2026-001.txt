@@ -1,0 +1,110 @@
+RECORRIDO CASO-2026-001 · Pedido de 7 autorradios RAD-10X con entrega a domicilio · venta S00002 · estado cerrado
+Ejecución de referencia en una copia de la base (ef_prueba), 06/12/2026. Datos sintéticos salvo lo declarado en la PC3.
+
+01 · 06/12/2026 23:51 · Orquestador · Orquestador · Cumple
+   Evento inicial: venta S00002 confirmada (María Fernanda Flores Rojas). Toda venta confirmada abre un caso; la tabla de ruta empieza por el Agente Comercial.
+   Continúa:  Agente Comercial · evidencia: S00002
+
+02 · 07/12/2026 00:07 · Agente · Agente Comercial · Cumple
+   Recibió:   Venta S00002 · cliente María Fernanda Flores Rojas · 1 línea(s) · total S/ 3640.00 · descuento máximo 0 % · entrega: Envío a domicilio
+   Regla:     El pedido debe estar confirmado, con cliente identificado (documento) y descuento ≤ 5 % o aprobado por el gerente.
+   Resultado: Pedido válido: confirmado, cliente María Fernanda Flores Rojas con documento 10400079191, descuento 0 %.
+   Continúa:  Agente de Abastecimiento y Almacén · evidencia: S00002
+
+03 · 07/12/2026 00:07 · Orquestador · Orquestador · Cumple
+   Pedido válido: confirmado, cliente María Fernanda Flores Rojas con documento 10400079191, descuento 0 %. Tabla de ruta: después de Agente Comercial corresponde Agente de Abastecimiento y Almacén.
+   Continúa:  Agente de Abastecimiento y Almacén · evidencia: —
+
+04 · 07/12/2026 00:07 · Agente · Agente de Abastecimiento y Almacén · Cumple
+   Recibió:   Despacho WH/OUT/00002 · RAD-10X: pide 7, reservado 7, ubicación A-01-1
+   Regla:     Solo se despacha lo reservado (disponible = físico − reservado). Si tras la venta la posición queda bajo el mínimo, se sugiere reponer; la orden de compra la decide Compras.
+   Resultado: Todo el pedido está reservado en almacén. Sugerencia a Compras: RAD-10X: pedir 13 (mínimo 7).
+   Continúa:  Agente de Mantenimiento · evidencia: WH/OUT/00002
+
+05 · 07/12/2026 00:07 · Orquestador · Orquestador · Cumple
+   Todo el pedido está reservado en almacén. Sugerencia a Compras: RAD-10X: pedir 13 (mínimo 7). Tabla de ruta: después de Agente de Abastecimiento y Almacén corresponde Agente de Mantenimiento.
+   Continúa:  Agente de Mantenimiento · evidencia: —
+
+06 · 07/12/2026 00:07 · Agente · Agente de Mantenimiento · Bloqueado
+   Recibió:   ACT-TRI-01 Trimoto carguera de reparto · 371 días desde el último preventivo (máx. 180) · 2960.0 km desde el servicio (máx. 1500.0) · esta entrega añade ~4.0 km (ida y vuelta a Los Olivos, Dijkstra)
+   Regla:     Un activo no se usa si tiene orden correctiva abierta o el preventivo vencido (por días o km). Si se bloquea, decide el gerente: mantenimiento y despacho por tercero, o postergar.
+   Resultado: Vehículo NO disponible: Preventivo vencido: 371 días desde el último servicio (máximo 180). Excepción EXC-2026-0006 escalada al gerente.
+   Continúa:  Gerente: decidir EXC-2026-0006 (aprobar = preventivo + despacho por tercero; rechazar = postergar). · evidencia: EXC-2026-0006
+
+07 · 07/12/2026 00:07 · Agente · Agente de Mantenimiento · Cumple
+   Recibió:   ACT-TRI-01 Trimoto carguera de reparto · 370 días desde el último preventivo (máx. 180) · 2960.0 km desde el servicio (máx. 1500.0) · esta entrega añade ~4.0 km (ida y vuelta a Los Olivos, Dijkstra)
+   Regla:     Un activo no se usa si tiene orden correctiva abierta o el preventivo vencido (por días o km). Si se bloquea, decide el gerente: mantenimiento y despacho por tercero, o postergar.
+   Resultado: El gerente aprobó (EXC-2026-0006): preventivo programado para Trimoto carguera de reparto y despacho por tercero (inDrive, costo estimado S/ 25.00).
+   Continúa:  Agente de Logística · evidencia: EXC-2026-0006
+
+08 · 07/12/2026 00:07 · Orquestador · Orquestador · Cumple
+   Evento «decision» · El gerente aprobó (EXC-2026-0006): preventivo programado para Trimoto carguera de reparto y despacho por tercero (inDrive, costo estimado S/ 25.00). Tabla de ruta: después de Agente de Mantenimiento corresponde Agente de Logística.
+   Continúa:  Agente de Logística · evidencia: —
+
+09 · 07/12/2026 00:07 · Agente · Agente de Logística · Espera a una persona
+   Recibió:   Despacho WH/OUT/00002 · transporte: Tercero (inDrive) · distrito Los Olivos
+   Regla:     La factura exige constancia de entrega: la entrega se valida con quién y cuándo entregó (POD). Con vehículo propio va en una hoja de ruta; con tercero, Almacén registra la entrega.
+   Resultado: Despacho por tercero autorizado; falta la constancia.
+   Continúa:  Almacén: entregar con inDrive y pulsar «Registrar entrega por tercero» en el caso. · evidencia: —
+
+10 · 07/12/2026 00:07 · Agente · Agente de Logística · Cumple
+   Recibió:   Despacho WH/OUT/00002 · transporte: Tercero (inDrive) · distrito Los Olivos
+   Regla:     La factura exige constancia de entrega: la entrega se valida con quién y cuándo entregó (POD). Con vehículo propio va en una hoja de ruta; con tercero, Almacén registra la entrega.
+   Resultado: Entrega aceptada el 06/12/2026 19:07; registrada por Almacén 01 (Recepción y despacho) (Tercero (inDrive)).
+   Continúa:  Agente de Finanzas · facturación · evidencia: WH/OUT/00002
+
+11 · 07/12/2026 00:07 · Orquestador · Orquestador · Cumple
+   Evento «entrega» · Entrega aceptada el 06/12/2026 19:07; registrada por Almacén 01 (Recepción y despacho) (Tercero (inDrive)). Tabla de ruta: después de Agente de Logística corresponde Agente de Finanzas · facturación.
+   Continúa:  Agente de Finanzas · facturación · evidencia: —
+
+12 · 07/12/2026 00:07 · Agente · Agente de Finanzas · facturación · Espera a una persona
+   Recibió:   Entrega WH/OUT/00002: aceptada · facturas emitidas: ninguna
+   Regla:     Solo se factura lo entregado y aceptado: factura con constancia de entrega (POD). Factura si el cliente tiene RUC; si no, boleta. Los precios incluyen IGV.
+   Resultado: Factura lista para emitir: la entrega WH/OUT/00002 fue aceptada.
+   Continúa:  Contabilidad: pulsar «Emitir factura» en el caso (o desde la venta). · evidencia: WH/OUT/00002
+
+13 · 07/12/2026 00:07 · Agente · Agente de Finanzas · facturación · Cumple
+   Recibió:   Entrega WH/OUT/00002: aceptada · facturas emitidas: F F001-00000008
+   Regla:     Solo se factura lo entregado y aceptado: factura con constancia de entrega (POD). Factura si el cliente tiene RUC; si no, boleta. Los precios incluyen IGV.
+   Resultado: Factura F001-00000008 emitida: base S/ 3084.75 + IGV S/ 555.25 = S/ 3640.00; vence el 06/12/2026. Nace la cuenta por cobrar (12).
+   Continúa:  Agente de Finanzas · cobro y conciliación · evidencia: F F001-00000008
+
+14 · 07/12/2026 00:07 · Orquestador · Orquestador · Cumple
+   Evento «factura» · Factura F001-00000008 emitida: base S/ 3084.75 + IGV S/ 555.25 = S/ 3640.00; vence el 06/12/2026. Nace la cuenta por cobrar (12). Tabla de ruta: después de Agente de Finanzas · facturación corresponde Agente de Finanzas · cobro y conciliación.
+   Continúa:  Agente de Finanzas · cobro y conciliación · evidencia: —
+
+15 · 07/12/2026 00:07 · Agente · Agente de Finanzas · cobro y conciliación · Espera a una persona
+   Recibió:   F001-00000008 · saldo S/ 3640.00 · estado not_paid
+   Regla:     El cobro se aplica cuando el abono del banco coincide en monto y referencia con la factura; un abono sin referencia no se aplica: se escala antes.
+   Resultado: Esperando el abono del cliente.
+   Continúa:  Contabilidad: registrar el cobro e importar/conciliar el extracto bancario. · evidencia: —
+
+16 · 07/12/2026 00:07 · Agente · Agente de Finanzas · cobro y conciliación · Cumple
+   Recibió:   F001-00000008 · saldo S/ 0.00 · estado paid
+   Regla:     El cobro se aplica cuando el abono del banco coincide en monto y referencia con la factura; un abono sin referencia no se aplica: se escala antes.
+   Resultado: Abono del 10/12/2026 por S/ 3640.00 conciliado con F001-00000008: CxC en cero y banco (104) actualizado.
+   Continúa:  Agente CEO · evidencia: Extracto banco diciembre 2026 (sintético)
+
+17 · 07/12/2026 00:07 · Orquestador · Orquestador · Cumple
+   Evento «conciliacion» · Abono del 10/12/2026 por S/ 3640.00 conciliado con F001-00000008: CxC en cero y banco (104) actualizado. Tabla de ruta: después de Agente de Finanzas · cobro y conciliación corresponde Agente CEO.
+   Continúa:  Agente CEO · evidencia: —
+
+18 · 07/12/2026 00:07 · Agente · Agente CEO · Cumple
+   Recibió:   Recorrido completo del caso, factura, costo del despacho y excepciones.
+   Regla:     El CEO resume ingreso, costo, margen, tiempos y riesgos, y recomienda; la decisión es del gerente.
+   Resultado: Venta S00002 a María Fernanda Flores Rojas: ingreso S/ 3084.75 sin IGV, costo de ventas S/ 624.00, transporte tercero S/ 25.00 → margen bruto S/ 2435.75 (79.0 %). Pedido→entrega 24 días; pedido→cobro 26 días. Excepciones: EXC-2026-0006 MANTENIMIENTO_VENCIDO (Aprobada). Gerente: aprobar un plan preventivo para la trimoto ACT-TRI-01 (cada 90 días o 1 500 km) y su presupuesto, para no volver a pagar transporte tercero ni retrasar facturas y cobros; revisar el stock de lo que se vende.
+   Continúa:  Caso cerrado · evidencia: CASO-2026-001
+
+19 · 07/12/2026 00:07 · Orquestador · Orquestador · Cumple
+   Evento «conciliacion» · Venta S00002 a María Fernanda Flores Rojas: ingreso S/ 3084.75 sin IGV, costo de ventas S/ 624.00, transporte tercero S/ 25.00 → margen bruto S/ 2435.75 (79.0 %). Pedido→entrega 24 días; pedido→cobro  Tabla de ruta: después de Agente CEO corresponde Caso cerrado.
+   Continúa:  Caso cerrado · evidencia: —
+
+EXCEPCIÓN EXC-2026-0006 · aprobada · decisión: Aprobada por Gerente el 2026-12-07 00:07:38
+   Motivo: La trimoto no puede salir con el preventivo vencido; se hace hoy el servicio y la entrega va por inDrive para cumplir la fecha prometida.
+
+RESUMEN CEO: Venta S00002 a María Fernanda Flores Rojas: ingreso S/ 3084.75 sin IGV, costo de ventas S/ 624.00, transporte tercero S/ 25.00 → margen bruto S/ 2435.75 (79.0 %). Pedido→entrega 24 días; pedido→cobro 26 días. Excepciones: EXC-2026-0006 MANTENIMIENTO_VENCIDO (Aprobada).
+DECISIÓN HUMANA: Gerente: aprobar un plan preventivo para la trimoto ACT-TRI-01 (cada 90 días o 1 500 km) y su presupuesto, para no volver a pagar transporte tercero ni retrasar facturas y cobros; revisar el stock de lo que se vende.
+
+CONTRASTE CASO-2026-002 (venta S00001): etapa Agente de Logística · espera: Almacén: validar la salida cuando el cliente recoja y firme la recepción.
+Regla de factura S00001: BLOQUEADA · Factura BLOQUEADA: falta la constancia de entrega aceptada.
+Regla de factura S00002: EMITIDA · Factura F001-00000008 emitida: base S/ 3084.75 + IGV S/ 555.25 = S/ 3640.00; vence el 06/12/2026. Nace la cuenta por cobrar (12).

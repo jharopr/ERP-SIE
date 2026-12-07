@@ -171,7 +171,11 @@ class Sistema(http.Controller):
         headers = gateway._headers()
         role = gateway._role()
         # Dos agentes especializados: el comercial (ventas) y el de operaciones (abastecimiento, almacén y finanzas).
-        if agente == 'operaciones':
+        if agente == 'ceo':
+            if role != 'GERENCIA':
+                raise AccessError('El agente CEO es para el gerente.')
+            ruta = '/webhook/mys-agente-ceo'
+        elif agente == 'operaciones':
             if role not in ('ALMACEN', 'COMPRAS', 'FINANZAS', 'GERENCIA'):
                 raise AccessError('El agente de operaciones es para Almacén, Compras, Finanzas y Gerencia.')
             ruta = '/webhook/mys-agente-operaciones'
@@ -201,7 +205,7 @@ class Sistema(http.Controller):
                 # Las evaluaciones y escalamientos del chat aparecen en los módulos nativos
                 # al terminar la respuesta, sin esperar una visita al tablero.
                 try:
-                    if agente == 'operaciones':
+                    if agente in ('operaciones', 'ceo'):
                         self._sync_escalamientos_ops(gateway)
                     else:
                         self._sync(gateway._request('GET', '/integracion/resumen'))
@@ -351,3 +355,120 @@ class Sistema(http.Controller):
         return self._pagina('Comprobante recibido', '<h1>¡Recibido!</h1><p>Su comprobante ' + html.escape(comp.serie) + '-' +
                             html.escape(comp.numero) + ' para la orden ' + html.escape(po.name) +
                             ' quedó registrado. Compras de MYS lo revisará y le avisará si encuentra alguna diferencia.</p>')
+
+    # ------------------------------------------------------------------ Libros contables (vista MYS)
+    @http.route('/mys/libros', type='json', auth='user')
+    def libros(self, libro='diario', desde=None, hasta=None, cuenta=None, producto=None):
+        from datetime import date as _date
+        role = request.env['mys.gateway']._role()
+        if role not in ('FINANZAS', 'GERENCIA') and not (libro == 'kardex' and role == 'ALMACEN'):
+            raise AccessError('Los libros contables son para Contabilidad y Gerencia.')
+        env = request.env
+        hoy = fields.Date.context_today(env.user)
+        desde = fields.Date.to_date(desde) if desde else _date(hoy.year, 1, 1)
+        hasta = fields.Date.to_date(hasta) if hasta else hoy
+        rango = [('fecha', '>=', desde), ('fecha', '<=', hasta)]
+        Libro = env['mys.libro.contable']
+
+        def r2(v):
+            return round(v or 0.0, 2)
+
+        salida = {'libro': libro, 'desde': str(desde), 'hasta': str(hasta)}
+        if libro == 'diario':
+            lineas = Libro.search(rango, order='fecha, asiento, debe desc, id')
+            asientos = {}
+            for l in lineas:
+                a = asientos.setdefault(l.move_id.id, {'id': l.move_id.id, 'asiento': l.asiento, 'fecha': str(l.fecha),
+                                                       'diario': l.diario_id.name, 'glosa': l.move_id.ref or l.glosa,
+                                                       'lineas': [], 'debe': 0.0, 'haber': 0.0})
+                a['lineas'].append({'cuenta': l.cuenta, 'nombre': l.cuenta_nombre, 'tercero': l.partner_id.name or '',
+                                    'debe': r2(l.debe), 'haber': r2(l.haber)})
+                a['debe'] += l.debe
+                a['haber'] += l.haber
+            lista = list(asientos.values())
+            for a in lista:
+                a['debe'], a['haber'] = r2(a['debe']), r2(a['haber'])
+            salida.update(asientos=lista[-150:][::-1], total_asientos=len(lista),
+                          debe=r2(sum(lineas.mapped('debe'))), haber=r2(sum(lineas.mapped('haber'))))
+        elif libro in ('mayor', 'caja', 'balance'):
+            dominio = rango + ([('cuenta', '=like', '10%')] if libro == 'caja' else [])
+            grupos = Libro.read_group(dominio, ['debe:sum', 'haber:sum'], ['cuenta', 'cuenta_nombre', 'elemento'], lazy=False)
+            filas = sorted([{'cuenta': g['cuenta'], 'nombre': g['cuenta_nombre'], 'elemento': g['elemento'],
+                             'debe': r2(g['debe']), 'haber': r2(g['haber']),
+                             'deudor': r2(max(g['debe'] - g['haber'], 0)), 'acreedor': r2(max(g['haber'] - g['debe'], 0))}
+                            for g in grupos], key=lambda f: f['cuenta'])
+            salida.update(cuentas=filas, elementos=dict(Libro._fields['elemento'].selection),
+                          debe=r2(sum(f['debe'] for f in filas)), haber=r2(sum(f['haber'] for f in filas)),
+                          deudor=r2(sum(f['deudor'] for f in filas)), acreedor=r2(sum(f['acreedor'] for f in filas)))
+            elegida = cuenta or (filas[0]['cuenta'] if filas and libro != 'balance' else None)
+            if elegida and libro != 'balance':
+                previo = Libro.read_group([('cuenta', '=', elegida), ('fecha', '<', desde)], ['debe:sum', 'haber:sum'], [])
+                inicial = ((previo[0]['debe'] or 0.0) - (previo[0]['haber'] or 0.0)) if previo else 0.0
+                saldo = inicial
+                movimientos = []
+                for l in Libro.search(rango + [('cuenta', '=', elegida)], order='fecha, id'):
+                    saldo += l.debe - l.haber
+                    movimientos.append({'fecha': str(l.fecha), 'asiento': l.asiento, 'glosa': l.glosa, 'tercero': l.partner_id.name or '',
+                                        'debe': r2(l.debe), 'haber': r2(l.haber), 'saldo': r2(saldo)})
+                salida.update(cuenta=elegida, saldo_inicial=r2(inicial), saldo_final=r2(saldo), movimientos=movimientos)
+        elif libro in ('ventas', 'compras'):
+            regs = env['mys.registro.comprobantes'].search([('tipo_registro', '=', libro), ('fecha', '>=', desde), ('fecha', '<=', hasta)],
+                                                          order='fecha, comprobante')
+            estados = {'paid': 'Pagado', 'in_payment': 'En pago', 'not_paid': 'Por cobrar' if libro == 'ventas' else 'Por pagar',
+                       'partial': 'Parcial', 'reversed': 'Anulado'}
+            salida.update(registros=[{'id': r.move_id.id, 'fecha': str(r.fecha), 'vence': str(r.vencimiento or ''), 'tipo': r.tipo_documento,
+                                      'comprobante': r.comprobante, 'tercero': r.partner_id.name, 'documento': r.documento_tercero or '',
+                                      'base': r2(r.base), 'igv': r2(r.igv), 'total': r2(r.total), 'pendiente': r2(r.pendiente),
+                                      'estado': estados.get(r.estado_pago, r.estado_pago)} for r in regs],
+                          base=r2(sum(regs.mapped('base'))), igv=r2(sum(regs.mapped('igv'))), total=r2(sum(regs.mapped('total'))),
+                          pendiente=r2(sum(regs.mapped('pendiente'))))
+        elif libro == 'kardex':
+            K = env['mys.kardex']
+            productos = K.read_group([], ['valor:sum'], ['product_id'], orderby='valor desc', limit=200)
+            salida['productos'] = [{'id': p['product_id'][0], 'nombre': p['product_id'][1], 'valor': r2(p['valor'])} for p in productos]
+            pid = int(producto) if producto else (salida['productos'][0]['id'] if salida['productos'] else None)
+            if pid:
+                salida['producto'] = pid
+                salida['movimientos'] = [{'fecha': str(k.fecha)[:10], 'operacion': k.operacion or '', 'tipo': k.tipo,
+                                          'cantidad': k.cantidad, 'costo': round(k.costo_unitario, 2), 'valor': r2(k.valor),
+                                          'saldo_cantidad': k.saldo_cantidad, 'saldo_valor': r2(k.saldo_valor)}
+                                         for k in K.search([('product_id', '=', pid)], order='fecha, id')]
+        return salida
+
+    # ------------------------------------------------------------------ Caso integrado (orquestador)
+    @http.route('/mys/caso', type='json', auth='user')
+    def caso(self, caso_id=None, accion=None):
+        from ..models.orquestador import RUTA
+        env = request.env
+        role = env['mys.gateway']._role()
+        Caso = env['mys.caso']
+        if accion and caso_id:
+            registro = Caso.browse(int(caso_id))
+            {'avanzar': registro.action_avanzar, 'entrega_tercero': registro.action_entrega_tercero,
+             'emitir_factura': registro.action_emitir_factura}[accion]()
+        casos = Caso.search([])
+        actual = Caso.browse(int(caso_id)) if caso_id else casos[:1]
+        salida = {'role': role, 'casos': [{'id': c.id, 'codigo': c.codigo, 'nombre': c.nombre, 'estado': c.estado} for c in casos]}
+        if not actual:
+            return salida
+        orden = [k for k, _n in RUTA]
+        posicion = orden.index(actual.etapa)
+        etapas = [{'clave': k, 'nombre': n.replace('Agente de ', '').replace('Agente ', ''),
+                   'estado': 'hecho' if i < posicion or actual.etapa == 'cerrado' else ('actual' if i == posicion else 'pendiente')}
+                  for i, (k, n) in enumerate(RUTA[:-1])]
+        excs = env['mys.excepcion.operativa'].sudo().search([('resumen', 'ilike', actual.codigo)])
+        salida['caso'] = {
+            'id': actual.id, 'codigo': actual.codigo, 'nombre': actual.nombre, 'venta': actual.sale_id.name, 'cliente': actual.cliente,
+            'total': actual.total, 'etapa': dict(RUTA)[actual.etapa], 'etapa_clave': actual.etapa, 'estado': actual.estado,
+            'pendiente': actual.pendiente or '', 'transporte': dict(actual._fields['transporte'].selection).get(actual.transporte, ''),
+            'resumen_ceo': actual.resumen_ceo or '', 'decision': actual.decision_humana or '', 'etapas': etapas,
+            'excepciones': [{'id': e.id, 'codigo': e.codigo, 'tipo': dict(e._fields['tipo'].selection)[e.tipo], 'estado': e.estado,
+                             'decision': e.decision or '', 'motivo': e.motivo or ''} for e in excs],
+            'pasos': [{'id': p.id, 'n': p.secuencia, 'fecha': fields.Datetime.context_timestamp(p, p.fecha).strftime('%d/%m %H:%M'),
+                       'actor': p.actor, 'agente': p.agente, 'entrada': p.entrada or '', 'regla': p.regla or '',
+                       'resultado': p.resultado or '', 'siguiente': p.siguiente or '', 'estado': p.estado,
+                       'evidencia': p.evidencia or ''} for p in actual.paso_ids],
+            'puede': {'avanzar': actual.estado != 'cerrado',
+                      'entrega_tercero': actual.transporte == 'tercero' and actual.etapa == 'logistica' and role in ('ALMACEN', 'GERENCIA'),
+                      'emitir_factura': actual.etapa == 'factura' and role == 'FINANZAS' and 'lista' in (actual.paso_ids[-1:].resultado or '')}}
+        return salida

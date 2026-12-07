@@ -1,15 +1,15 @@
 {
     'name': 'MYS - Gestión comercial integrada',
-    'version': '18.0.4.0.0',
+    'version': '18.0.5.0.0',
     'category': 'Sales/CRM',
     'summary': 'Comercial, abastecimiento, almacén, despacho, facturación y contabilidad peruana con Agentes SIE',
     'author': 'Grupo 7 - Importaciones MYS Hermanos',
     'license': 'LGPL-3',
-    'depends': ['mail', 'contacts', 'crm', 'sale_management', 'sale_crm', 'sale_stock', 'purchase_stock', 'stock_account', 'account', 'l10n_pe'],
+    'depends': ['mail', 'contacts', 'crm', 'sale_management', 'sale_crm', 'sale_stock', 'purchase_stock', 'stock_account', 'account', 'l10n_pe', 'maintenance'],
     'data': ['data/cron.xml', 'security/grupos.xml', 'security/grupos_operaciones.xml', 'security/ir.model.access.csv', 'security/reglas.xml', 'security/sistema.xml',
              'views/producto.xml', 'views/contacto.xml', 'views/menus.xml',
              'views/crm_pipeline.xml', 'views/lead_products.xml', 'views/sistema.xml', 'views/commercial.xml', 'views/canal_cotizaciones.xml', 'views/propuestas.xml', 'views/precedentes.xml', 'views/login.xml',
-             'report/reportes.xml', 'views/operaciones.xml'],
+             'report/reportes.xml', 'views/operaciones.xml', 'views/orquestador.xml'],
     'assets': {
         'web.assets_backend': ['mys_erp/static/src/sistema.js', 'mys_erp/static/src/sistema.xml',
                                'mys_erp/static/src/sistema.scss'],

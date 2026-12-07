@@ -28,7 +28,7 @@ def n8n_publico():
 N8N_PUBLICO = n8n_publico()
 AGENT_VERSION = "w1-1.1"
 
-IDS = {"W1": "agSIEw1Agente001", "W2": "agSIEw2Escalam01", "W3": "agSIEw3Determ001", "W4": "mysChatOdoo0001", "W5": "mysErrorOdoo001", "W6": "mysOperaciones01"}
+IDS = {"W1": "agSIEw1Agente001", "W2": "agSIEw2Escalam01", "W3": "agSIEw3Determ001", "W4": "mysChatOdoo0001", "W5": "mysErrorOdoo001", "W6": "mysOperaciones01", "W7": "mysAgenteCEO0001"}
 CRED = {
     "ventas": {"id": "cmpVentasAgSIE01", "name": "Compuerta VENTAS"},
     "gerencia": {"id": "cmpGerenciaSIE01", "name": "Compuerta GERENCIA"},
@@ -359,19 +359,31 @@ def w5():
 
 
 def w6():
+    return agente_ops("W6", "W6 · Agente de Operaciones (abastecimiento, almacén, mantenimiento y finanzas)",
+                      "system_prompt_operaciones.md", "mys-agente-operaciones", "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e02", None)
+
+
+def w7():
+    """Agente CEO: lee el caso integrado y los indicadores y recomienda; la decisión es del gerente."""
+    return agente_ops("W7", "W7 · Agente CEO (resumen ejecutivo y decisión)", "system_prompt_ceo.md", "mys-agente-ceo",
+                      "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e07",
+                      {"caso_integrado", "indicadores_operacion", "flujo_caja", "excepciones_abiertas", "mantenimiento_equipos"})
+
+
+def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
     """Agente de Operaciones: mismo esqueleto que W4 (Odoo -> contexto firmado -> agente -> respuesta), con otro prompt
     y otras herramientas. Especializar evita que un solo agente con 26 herramientas elija mal y gaste más tokens."""
-    sistema, pv = prompt("system_prompt_operaciones.md")
+    sistema, pv = prompt(archivo_prompt)
     base = w4()
     tipos = {"@n8n/n8n-nodes-langchain.lmChatGoogleGemini", "@n8n/n8n-nodes-langchain.memoryBufferWindow",
              "@n8n/n8n-nodes-langchain.agent", "n8n-nodes-base.webhook", "n8n-nodes-base.code",
              "n8n-nodes-base.respondToWebhook"}
     nodes = [json.loads(json.dumps(n)) for n in base["nodes"] if n["type"] in tipos]
     for n in nodes:
-        n["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "agente-ops/" + n["name"]))
+        n["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, clave + "/" + n["name"]))
         if n["type"] == "n8n-nodes-base.webhook":
-            n["parameters"]["path"] = "mys-agente-operaciones"
-            n["webhookId"] = "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e02"
+            n["parameters"]["path"] = ruta_webhook
+            n["webhookId"] = webhook_id
         elif n["type"] == "@n8n/n8n-nodes-langchain.agent":
             n["parameters"]["options"]["systemMessage"] = sistema
     y = 520
@@ -404,10 +416,18 @@ def w6():
                          "GET", f"={COMPUERTA}/ops/excepciones?estado=" + q("estado", "abiertas o todas"), [1260, y], pv),
         herramienta_http("escalar_excepcion", "Pide que una excepción ABIERTA (código EXC-…) se escale al gerente: Odoo le crea una tarea y le envía un correo. No aprueba, no rechaza ni cambia documentos.",
                          "POST", f"={COMPUERTA}/ops/escalamientos", [1440, y], pv, cuerpo),
+        herramienta_http("caso_integrado", "Recorrido del caso integrado coordinado por el orquestador: etapa actual, a quién espera, cada paso con lo que recibió el agente, la regla aplicada, el resultado y el siguiente agente; excepciones con la decisión del gerente y el resumen del agente CEO.",
+                         "GET", f"={COMPUERTA}/ops/caso?codigo=" + q("codigo", "Código CASO-AAAA-NNN; vacío para el más reciente"), [0, y + 200], pv),
+        herramienta_http("mantenimiento_equipos", "Estado de mantenimiento de los equipos de la empresa (trimoto de reparto, fuentes de demostración, herramientas, servidor): días y km desde el último preventivo, intervalos, órdenes abiertas y si está disponible según la regla.",
+                         "GET", f"={COMPUERTA}/ops/mantenimiento?activo=" + enc("activo", "Código ACT-… o nombre del equipo; vacío para todos"), [180, y + 200], pv),
+        herramienta_http("factura_lista", "Regla de facturación de una venta: LISTA PARA EMITIR si la entrega fue aceptada, BLOQUEADA si falta la constancia de entrega, o EMITIDA con su número. Solo Finanzas y Gerencia.",
+                         "GET", f"={COMPUERTA}/ops/factura?venta=" + q("venta", "Número de venta, p. ej. S00002"), [360, y + 200], pv),
     ]
+    if solo:
+        herramientas = [h for h in herramientas if h["name"] in solo]
     agente = next(n["name"] for n in nodes if n["type"] == "@n8n/n8n-nodes-langchain.agent")
     for h in herramientas:
-        h["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "agente-ops/" + h["name"]))
+        h["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, clave + "/" + h["name"]))
         h["credentials"] = {"httpHeaderAuth": CRED["agente"]}
         h["parameters"]["headerParameters"]["parameters"].append(
             {"name": "X-MYS-Context", "value": "={{ $('Contexto Odoo').first().json.mys_context }}"})
@@ -416,7 +436,7 @@ def w6():
     conexiones = {k: v for k, v in base["connections"].items() if k in nombres}
     for h in herramientas:
         conexiones[h["name"]] = ai(agente, "ai_tool")
-    resultado = flujo("W6", "W6 · Agente de Operaciones (abastecimiento, almacén y finanzas)", nodes, conexiones)
+    resultado = flujo(clave, titulo, nodes, conexiones)
     resultado["settings"]["errorWorkflow"] = IDS["W5"]
     return resultado
 
@@ -425,7 +445,7 @@ def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     for archivo, datos in (("W1_agente_sie.json", w1()), ("W2_escalamiento_dueno.json", w2()),
                            ("W3_modo_determinista.json", w3()), ("W4_odoo_integrado.json", w4()), ("W5_estado_proveedor.json", w5()),
-                           ("W6_agente_operaciones.json", w6())):
+                           ("W6_agente_operaciones.json", w6()), ("W7_agente_ceo.json", w7())):
         texto = json.dumps(datos, ensure_ascii=False, indent=2) + "\n"
         assert "Bearer " not in texto and "apiKey" not in texto, "Un workflow no debe contener secretos"
         (SALIDA / archivo).write_text(texto, encoding="utf-8")

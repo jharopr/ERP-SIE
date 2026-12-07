@@ -43,7 +43,7 @@
     <record id="rule_excepcion_almacen" model="ir.rule">
         <field name="name">Almacén: excepciones de stock y entregas</field><field name="model_id" ref="model_mys_excepcion_operativa"/>
         <field name="groups" eval="[(4, ref('group_mys_almacen'))]"/>
-        <field name="domain_force">[('tipo', 'in', ('QUIEBRE_STOCK', 'ENTREGA_NO_REALIZADA', 'ATRASO_PROVEEDOR'))]</field>
+        <field name="domain_force">[('tipo', 'in', ('QUIEBRE_STOCK', 'ENTREGA_NO_REALIZADA', 'ATRASO_PROVEEDOR', 'MANTENIMIENTO_VENCIDO'))]</field>
     </record>
     <record id="rule_excepcion_compras" model="ir.rule">
         <field name="name">Compras: excepciones de abastecimiento</field><field name="model_id" ref="model_mys_excepcion_operativa"/>

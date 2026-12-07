@@ -22,16 +22,19 @@ const NAV = [
     ['decisions', 'Decisiones del dueño', 'fa-check-square-o', 'mys_erp.action_decisions', COM],
     ['trace', 'Trazabilidad', 'fa-history', 'mys_erp.action_trace', COM],
     ['agent', 'Agente SIE comercial', 'fa-commenting-o', 'mys_erp.action_agent', COM],
+    ['case', 'Caso integrado', 'fa-sitemap', 'mys_erp.action_caso_mys', TODOS, 'CASO INTEGRADO · ORQUESTADOR'],
     ['ops', 'Panel de operaciones', 'fa-tachometer', 'mys_erp.action_ops_panel', OPS, 'OPERACIONES Y FINANZAS'],
     ['exceptions', 'Excepciones', 'fa-exclamation-triangle', 'mys_erp.action_excepciones', OPS],
     ['purchases', 'Compras y comprobantes', 'fa-truck', 'mys_erp.action_compras_mys', ['COMPRAS', 'FINANZAS', 'GERENCIA']],
     ['replenish', 'Reposición inteligente', 'fa-refresh', 'mys_erp.action_reposicion', ['COMPRAS', 'GERENCIA']],
     ['warehouse', 'Almacén y ubicaciones', 'fa-archive', 'mys_erp.action_productos_abc', ['ALMACEN', 'COMPRAS', 'GERENCIA']],
     ['routes', 'Rutas de reparto', 'fa-map-marker', 'mys_erp.action_hojas_ruta', ['ALMACEN', 'GERENCIA']],
+    ['maintenance', 'Equipos y mantenimiento', 'fa-wrench', 'mys_erp.action_equipos_mys', ['ALMACEN', 'GERENCIA']],
     ['finance', 'Facturas, cobros y pagos', 'fa-money', 'mys_erp.action_facturas_clientes', ['FINANZAS', 'GERENCIA']],
     ['bank', 'Conciliación bancaria', 'fa-university', 'mys_erp.action_extractos', ['FINANZAS', 'GERENCIA']],
-    ['books', 'Libros contables', 'fa-book', 'mys_erp.action_libro_diario', ['FINANZAS', 'GERENCIA']],
+    ['books', 'Libros contables', 'fa-book', 'mys_erp.action_libros', ['FINANZAS', 'GERENCIA']],
     ['agent_ops', 'Agente de operaciones', 'fa-commenting', 'mys_erp.action_agent_ops', OPS],
+    ['agent_ceo', 'Agente CEO', 'fa-line-chart', 'mys_erp.action_agent_ceo', ['GERENCIA']],
 ];
 const ROL_NOMBRE = {GERENCIA: 'Dueño / Gerencia', VENTAS: 'Vendedor', ALMACEN: 'Almacén y despacho', COMPRAS: 'Compras',
     FINANZAS: 'Contabilidad y finanzas'};
@@ -73,12 +76,15 @@ export class MysWorkspace extends Component {
             traceFilters: {partner_id: '', user_id: '', date_from: '', date_to: '', version: '', event_type: '', actor_id: ''},
             traceOptions: {customers: [], sellers: [], versions: [], types: [], actors: []},
             events: [], traceOrders: [], traceWarning: '', queried: false, tracing: false,
-            message: '', messages: [], conversation: null, sending: false, ops: null });
+            message: '', messages: [], conversation: null, sending: false, ops: null,
+            caso: null, libro: {tab: 'diario', desde: '', hasta: '', cuenta: '', producto: '', datos: null, cargando: false, abiertos: {}} });
         this.chatEnd = useRef('chatEnd');
         onPatched(() => this.chatEnd.el?.scrollIntoView({ block: 'nearest' }));
         onWillStart(async () => {
             try {
                 if (this.state.page === 'ops') { this.state.ops = await rpc('/mys/ops/panel'); }
+                if (this.state.page === 'books') { await this.cargarLibro(); }
+                if (this.state.page === 'case') { await this.cargarCaso(); }
                 this.state.data = await rpc('/mys/workspace');
                 this.env.bus.trigger('MYS:AGENT_STATE', this.state.data.agent);
                 if (this.state.page === 'trace') { await this.trace(); }
@@ -92,7 +98,42 @@ export class MysWorkspace extends Component {
             ['Cotizaciones', c.quotes, 'quotes'], ['Ventas', c.sales || 0, 'sales'], ['Por decidir', c.decisions, 'decisions']];
     }
     go(key) { this.env.bus.trigger('MYS:NAVIGATE', key); return this.action.doAction(NAV.find(n => n[0] === key)[3]); }
-    get agente() { return this.state.page === 'agent_ops' ? 'operaciones' : 'comercial'; }
+    async cargarCaso(id) {
+        try { this.state.caso = await rpc('/mys/caso', {caso_id: id ? Number(id) : (this.state.caso?.caso?.id || null)}); }
+        catch (e) { this.state.error = e.data?.message || e.message; }
+    }
+    async accionCaso(accion) {
+        this.state.error = '';
+        try { this.state.caso = await rpc('/mys/caso', {caso_id: this.state.caso.caso.id, accion}); }
+        catch (e) { this.state.error = e.data?.message || e.message; await this.cargarCaso(); }
+    }
+    get librosTabs() {
+        return [['diario', 'Libro Diario', '5.1'], ['mayor', 'Libro Mayor', '6.1'], ['balance', 'Balance de comprobación', ''],
+            ['caja', 'Caja y Bancos', '1.1'], ['ventas', 'Registro de Ventas', '14.1'], ['compras', 'Registro de Compras', '8.1'],
+            ['kardex', 'Kardex valorizado', '13.1']];
+    }
+    async cargarLibro(tab) {
+        const l = this.state.libro;
+        if (tab && tab !== l.tab) { l.tab = tab; l.cuenta = ''; l.datos = null; }
+        l.cargando = true;
+        try {
+            l.datos = await rpc('/mys/libros', {libro: l.tab, desde: l.desde || null, hasta: l.hasta || null,
+                cuenta: l.cuenta || null, producto: l.producto || null});
+            l.desde = l.datos.desde; l.hasta = l.datos.hasta;
+            if (l.datos.cuenta) { l.cuenta = l.datos.cuenta; }
+            if (l.datos.producto) { l.producto = String(l.datos.producto); }
+        } catch (e) { this.state.error = e.data?.message || e.message; }
+        finally { l.cargando = false; }
+    }
+    verCuenta(cuenta) { this.state.libro.cuenta = cuenta; return this.cargarLibro('mayor').then(() => this.cargarLibro()); }
+    abrirAsiento(id) { return this.action.doAction({type: 'ir.actions.act_window', res_model: 'account.move', res_id: id, views: [[false, 'form']]}); }
+    mesActual() {
+        const d = new Date(); const p = n => String(n).padStart(2, '0');
+        this.state.libro.desde = `${d.getFullYear()}-${p(d.getMonth() + 1)}-01`; this.state.libro.hasta = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        return this.cargarLibro();
+    }
+    soles(v) { return v ? Number(v).toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : ''; }
+    get agente() { return {agent_ops: 'operaciones', agent_ceo: 'ceo'}[this.state.page] || 'comercial'; }
     money(v) { return v === null || v === undefined ? '—' : 'S/ ' + Number(v).toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
     num(v, suf = '') { return v === null || v === undefined ? '—' : Number(v).toLocaleString('es-PE', {maximumFractionDigits: 1}) + suf; }
     get opsCards() {

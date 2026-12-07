@@ -181,3 +181,48 @@ class OpsApi(models.AbstractModel):
                                  'estado': dict(e._fields['estado'].selection)[e.estado], 'decision': e.decision,
                                  'opciones': (e.opciones or '').split(','),
                                  'creada': fields.Datetime.to_string(e.create_date)} for e in excs]}
+
+    @api.model
+    @_salida
+    def agente_caso(self, codigo=''):
+        """Recorrido del caso integrado: etapas, pasos (recibió, regla, resultado), excepciones y resumen CEO."""
+        self._permitir()
+        Caso = self.env['mys.caso'].sudo()
+        caso = Caso.search([('codigo', '=', codigo)], limit=1) if codigo else Caso.search([], limit=1)
+        if not caso:
+            return {'error': _('No hay un caso con ese código.'), 'casos': Caso.search([]).mapped('codigo')}
+        excs = self.env['mys.excepcion.operativa'].sudo().search([('resumen', 'ilike', caso.codigo)])
+        return {'codigo': caso.codigo, 'caso': caso.nombre, 'venta': caso.sale_id.name, 'total': caso.total,
+                'etapa_actual': dict(caso._fields['etapa'].selection)[caso.etapa], 'estado': caso.estado,
+                'espera_a': caso.pendiente, 'transporte': caso.transporte,
+                'pasos': [{'n': p.secuencia, 'actor': p.actor, 'agente': p.agente, 'recibio': p.entrada, 'regla': p.regla,
+                           'resultado': p.resultado, 'siguiente': p.siguiente, 'estado': p.estado, 'evidencia': p.evidencia}
+                          for p in caso.paso_ids],
+                'excepciones': [{'codigo': e.codigo, 'tipo': e.tipo, 'estado': e.estado, 'decision': e.decision, 'motivo': e.motivo}
+                                for e in excs],
+                'resumen_ceo': caso.resumen_ceo, 'decision_humana': caso.decision_humana}
+
+    @api.model
+    @_salida
+    def agente_mantenimiento(self, activo=''):
+        """Estado de mantenimiento de los equipos (regla de disponibilidad) y órdenes abiertas."""
+        self._permitir()
+        dominio = [('mys_codigo', '!=', False)]
+        if (activo or '').strip():
+            dominio += ['|', ('mys_codigo', 'ilike', activo.strip()), ('name', 'ilike', activo.strip())]
+        return {'equipos': [dict(e._mys_evaluar(), ubicacion=e.mys_ubicacion_funcional, funcion=e.mys_funcion)
+                            for e in self.env['maintenance.equipment'].sudo().search(dominio, order='mys_criticidad, mys_codigo')]}
+
+    @api.model
+    @_salida
+    def agente_factura(self, venta=''):
+        """Regla del agente de finanzas para una venta: factura lista, bloqueada (sin entrega aceptada) o ya emitida."""
+        self._permitir()
+        so = self.env['sale.order'].sudo().search([('name', '=', (venta or '').strip().upper()), ('state', '=', 'sale')], limit=1)
+        if not so:
+            return {'error': _('No hay una venta confirmada con ese número.')}
+        caso = self.env['mys.caso'].sudo().new({'sale_id': so.id, 'nombre': so.name})
+        r = self.env['mys.orquestador'].sudo()._agente_factura(caso)
+        return {'venta': so.name, 'regla': r['regla'], 'recibio': r['entrada'], 'resultado': r['resultado'],
+                'estado': {'ok': 'EMITIDA', 'espera': 'LISTA PARA EMITIR', 'bloqueado': 'BLOQUEADA'}[r['estado']],
+                'quien_actua': r.get('persona')}

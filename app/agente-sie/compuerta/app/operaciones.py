@@ -88,6 +88,19 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
                     quien=Depends(exigir(*OPS))):
         return leer(request, quien, "agente_excepciones", estado, estado=estado)
 
+    @app.get("/ops/caso")
+    def caso(request: Request, codigo: str = Query(default="", pattern=r"^(CASO-\d{4}-\d{3})?$"), quien=Depends(exigir(*OPS))):
+        return leer(request, quien, "agente_caso", codigo, codigo=codigo)
+
+    @app.get("/ops/mantenimiento")
+    def mantenimiento(request: Request, activo: str = Query(default="", max_length=60),
+                      quien=Depends(exigir("ALMACEN", "GERENCIA", "COMPRAS"))):
+        return leer(request, quien, "agente_mantenimiento", activo, activo=activo)
+
+    @app.get("/ops/factura")
+    def factura(request: Request, venta: str = Query(pattern=r"^[Ss]\d{5}$"), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_factura", venta, venta=venta)
+
     @app.post("/ops/escalamientos")
     async def escalar(datos: SolicitudEscalamiento, request: Request, quien=Depends(exigir("ALMACEN", "COMPRAS", "FINANZAS"))):
         """Solo registra la solicitud; Odoo crea la tarea y el correo al gerente al sincronizar."""

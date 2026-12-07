@@ -67,7 +67,10 @@ def contabilidad():
                     'property_stock_account_output_categ_id': cuenta('6911100').id, 'property_stock_journal': stj.id})
         cats.with_context(force_period_date=date(2026, 3, 1)).write({'property_cost_method': 'average', 'property_valuation': 'real_time'})
         cats.write({'property_stock_account_input_categ_id': cuenta('6111000').id})
-        env['account.move'].search([('journal_id', '=', stj.id), ('ref', '=ilike', '%valuation%')]).write({'ref': 'Asiento de apertura de inventario'})
+        apertura = env['account.move'].search([('journal_id', '=', stj.id), ('line_ids.account_id', '=', cuenta('5011000').id)])
+        apertura.button_draft()   # la apertura va al inicio del ejercicio, no a la fecha en que se configuró
+        apertura.write({'name': '/', 'date': date(2026, 3, 1), 'ref': 'Asiento de apertura de inventario'})
+        apertura.action_post()
         log('Inventario permanente valorizado (costo promedio) con asiento de apertura.')
     if not env['account.move'].search_count([('ref', '=', 'Apertura de cuenta bancaria (sintético)')]):
         m = env['account.move'].with_context(mys_asiento_sistema=True).create({
@@ -158,7 +161,7 @@ def ubicaciones():
 
 
 # ------------------------------------------------------------------ 5. Mapa de reparto de Lima y cuatrimoto
-ZONAS = [('Tienda MYS · La Victoria', 'La Victoria', -12.0730, -77.0170, True), ('Cercado de Lima', 'Lima', -12.0464, -77.0428, False),
+ZONAS = [('La Victoria', 'La Victoria', -12.0730, -77.0170, False), ('Cercado de Lima', 'Lima', -12.0464, -77.0428, False),
          ('Rímac', 'Rímac', -12.0290, -77.0280, False), ('Breña', 'Breña', -12.0590, -77.0520, False),
          ('Jesús María', 'Jesús María', -12.0770, -77.0480, False), ('Lince', 'Lince', -12.0840, -77.0350, False),
          ('San Isidro', 'San Isidro', -12.0970, -77.0360, False), ('Pueblo Libre', 'Pueblo Libre', -12.0740, -77.0630, False),
@@ -169,8 +172,10 @@ ZONAS = [('Tienda MYS · La Victoria', 'La Victoria', -12.0730, -77.0170, True),
          ('Chorrillos', 'Chorrillos', -12.1700, -77.0150, False), ('El Agustino', 'El Agustino', -12.0450, -76.9950, False),
          ('Ate', 'Ate', -12.0260, -76.9230, False), ('San Juan de Lurigancho', 'San Juan de Lurigancho', -11.9950, -77.0000, False),
          ('San Martín de Porres', 'San Martín de Porres', -12.0000, -77.0600, False), ('Independencia', 'Independencia', -11.9900, -77.0500, False),
-         ('Los Olivos', 'Los Olivos', -11.9700, -77.0700, False)]
-VECINOS = {'Tienda MYS · La Victoria': ['Cercado de Lima', 'Lince', 'San Isidro', 'San Borja', 'San Luis', 'El Agustino'],
+         ('Los Olivos', 'Los Olivos', -11.9700, -77.0700, False),
+         ('Tienda MYS · La 50 (Independencia)', 'Independencia', -11.9790, -77.0590, True)]
+VECINOS = {'Tienda MYS · La 50 (Independencia)': ['Independencia', 'Los Olivos', 'San Martín de Porres'],
+           'La Victoria': ['Cercado de Lima', 'Lince', 'San Isidro', 'San Borja', 'San Luis', 'El Agustino'],
            'Cercado de Lima': ['Rímac', 'Breña', 'Jesús María', 'El Agustino', 'Pueblo Libre', 'San Martín de Porres'],
            'Rímac': ['San Juan de Lurigancho', 'Independencia', 'El Agustino', 'San Martín de Porres'],
            'Breña': ['Jesús María', 'Pueblo Libre'], 'Jesús María': ['Lince', 'San Isidro', 'Magdalena del Mar', 'Pueblo Libre'],
@@ -206,7 +211,7 @@ def mapa():
             env['mys.tramo'].create({'zona_a_id': za.id, 'zona_b_id': zb.id,
                                      'km': km_via((za.latitud, za.longitud), (zb.latitud, zb.longitud))})
     if not env['mys.vehiculo'].search_count([]):
-        env['mys.vehiculo'].create({'name': 'Cuatrimoto de reparto con caja (sintético)', 'capacidad_kg': 180, 'capacidad_m3': 0.40,
+        env['mys.vehiculo'].create({'name': 'Trimoto carguera ACT-TRI-01', 'capacidad_kg': 300, 'capacidad_m3': 1.0,
                                     'velocidad_kmh': 22, 'minutos_por_parada': 8, 'max_viajes': 3, 'costo_km': 0.45})
     log('Mapa de reparto: %s zonas y %s tramos.' % (len(zonas), env['mys.tramo'].search_count([])))
     return zonas
@@ -455,7 +460,8 @@ clientes(zonas)
 compras(prov, banco, users)
 ventas(banco, users, zonas)
 finanzas(banco, users)
-analitica()
+if not env['ir.config_parameter'].get_param('mys.pc4.escenario'):   # la analítica inicial corre una sola vez
+    analitica()
 # El generador de PDF corre dentro del contenedor: logo y QR se piden a Odoo por su puerto interno.
 env['ir.config_parameter'].set_param('report.url', 'http://127.0.0.1:8069')
 env['ir.config_parameter'].set_param('mys.pc4.escenario', MARCA)

@@ -10,7 +10,7 @@
             <nav aria-label="Módulos MYS"><t t-foreach="nav" t-as="item" t-key="item[0]">
                 <div t-if="item[5]" class="mys_nav_label" t-esc="item[5]"/>
                 <button t-on-click="() => this.go(item)" t-att-class="{'active': state.active === item[0]}">
-                <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/><span t-if="item[0] === 'agent' or item[0] === 'agent_ops'" class="mys_dot" t-att-class="{'enabled': state.session.agent.enabled}"/>
+                <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/><span t-if="item[0] === 'agent' or item[0] === 'agent_ops' or item[0] === 'agent_ceo'" class="mys_dot" t-att-class="{'enabled': state.session.agent.enabled}"/>
             </button></t></nav>
             <div class="mys_account"><strong t-esc="state.session.name"/><span t-esc="rolNombre[state.session.role] or state.session.role"/>
                 <a href="/web/session/logout?redirect=/web/login"><i class="fa fa-sign-out"/> Cerrar sesión</a></div>
@@ -19,8 +19,10 @@
     <t t-name="mys.Workspace">
         <div class="mys_workspace">
             <header class="mys_page_head"><div><span class="mys_eyebrow">IMPORTACIONES MYS HERMANOS</span>
-                <h1 t-esc="state.page === 'agent' ? 'Agente SIE comercial' : state.page === 'agent_ops' ? 'Agente de operaciones' : state.page === 'ops' ? 'Abastecimiento, almacén y finanzas' : state.page === 'trace' ? 'Trazabilidad' : 'Tu operación, en un solo lugar.'"/>
+                <h1 t-esc="state.page === 'agent' ? 'Agente SIE comercial' : state.page === 'agent_ops' ? 'Agente de operaciones' : state.page === 'agent_ceo' ? 'Agente CEO' : state.page === 'ops' ? 'Abastecimiento, almacén y finanzas' : state.page === 'books' ? 'Libros contables' : state.page === 'case' ? 'Caso integrado' : state.page === 'trace' ? 'Trazabilidad' : 'Tu operación, en un solo lugar.'"/>
                 <p t-if="state.page === 'ops'">De la orden al proveedor al cobro del cliente: lo que falta decidir, lo que hay que reponer y cómo está la caja.</p>
+                <p t-if="state.page === 'case'">Un solo caso de inicio a fin: qué recibe cada agente, qué regla aplica, qué entrega y cuándo decide una persona.</p>
+                <p t-if="state.page === 'books'">Se generan solos desde lo contabilizado (formatos PLE de SUNAT como referencia). Nadie los edita a mano.</p>
                 <p t-if="state.page === 'agent_ops'">Consulta reposición, compras, comprobantes, ubicaciones, rutas, caja e indicadores. Solo lee: las decisiones son humanas.</p>
                 <p t-if="state.page === 'home'">Del primer contacto a la evaluación comercial, con decisiones que dejan evidencia.</p>
                 <p t-if="state.page === 'trace'">Consulta cotizaciones, versiones, evaluaciones, decisiones y ventas vinculadas. Horarios de Lima.</p>
@@ -91,11 +93,130 @@
                             <div><b t-esc="e.codigo + ' · ' + e.referencia"/><small t-esc="e.tipo"/></div><span class="mys_status" t-esc="e.prioridad + ' · ' + money(e.impacto)"/><i class="fa fa-angle-right"/></button>
                     </section>
                 </t>
-                <section t-if="state.page === 'agent' or state.page === 'agent_ops'" class="mys_chat">
+                <section t-if="state.page === 'case' and state.caso" class="mys_case">
+                    <div t-if="!state.caso.caso" class="mys_empty">Aún no hay casos integrados.</div>
+                    <t t-if="state.caso.caso" t-set="c" t-value="state.caso.caso"/>
+                    <t t-if="c">
+                        <div class="mys_case_head">
+                            <div><span class="mys_eyebrow" t-esc="c.codigo"/><h2 t-esc="c.nombre"/>
+                                <p>Venta <b t-esc="c.venta"/> · <t t-esc="c.cliente"/> · <b t-esc="money(c.total)"/><t t-if="c.transporte"> · <t t-esc="c.transporte"/></t></p></div>
+                            <div class="mys_case_actions">
+                                <select t-if="state.caso.casos.length &gt; 1" class="form-select" t-on-change="(ev) => this.cargarCaso(ev.target.value)">
+                                    <option t-foreach="state.caso.casos" t-as="k" t-key="k.id" t-att-value="k.id" t-att-selected="k.id === c.id" t-esc="k.codigo + ' · ' + k.nombre"/></select>
+                                <button t-if="c.puede.entrega_tercero" class="btn btn-secondary" t-on-click="() => this.accionCaso('entrega_tercero')">Registrar entrega por tercero</button>
+                                <button t-if="c.puede.emitir_factura" class="btn btn-secondary" t-on-click="() => this.accionCaso('emitir_factura')">Emitir factura</button>
+                                <button t-if="c.puede.avanzar" class="btn btn-primary" t-on-click="() => this.accionCaso('avanzar')">Avanzar con el orquestador</button>
+                            </div>
+                        </div>
+                        <ol class="mys_stages"><li t-foreach="c.etapas" t-as="e" t-key="e.clave" t-att-class="e.estado"><span t-esc="e_index + 1"/><b t-esc="e.nombre"/></li></ol>
+                        <div t-if="c.pendiente" class="mys_case_wait"><i class="fa fa-hand-paper-o"/><div><b>Espera a una persona</b><p t-esc="c.pendiente"/></div></div>
+                        <div t-if="c.resumen_ceo" class="mys_case_ceo"><span class="mys_eyebrow">AGENTE CEO · RESULTADO</span><p t-esc="c.resumen_ceo"/>
+                            <div class="mys_case_decision"><b>Decisión que debe tomar una persona</b><p t-esc="c.decision"/></div></div>
+                        <div class="mys_case_grid">
+                            <ol class="mys_case_timeline">
+                                <li t-foreach="c.pasos" t-as="p" t-key="p.id" t-att-class="'actor_' + p.actor + ' estado_' + p.estado">
+                                    <div class="mys_step_head"><span class="mys_step_n" t-esc="p.n"/><b t-esc="p.agente"/><small t-esc="p.fecha"/>
+                                        <span class="mys_step_badge" t-esc="p.actor === 'orquestador' ? 'Orquestador' : p.estado === 'ok' ? 'Cumple' : p.estado === 'espera' ? 'Espera a una persona' : 'Bloqueado'"/></div>
+                                    <t t-if="p.actor !== 'orquestador'">
+                                        <dl><dt>Recibió</dt><dd t-esc="p.entrada"/><dt>Regla</dt><dd t-esc="p.regla"/><dt>Resultado</dt><dd class="mys_step_result" t-esc="p.resultado"/></dl>
+                                        <p class="mys_step_next"><t t-if="p.siguiente">→ <t t-esc="p.siguiente"/></t><t t-if="p.evidencia"> · evidencia <b t-esc="p.evidencia"/></t></p>
+                                    </t>
+                                    <p t-else="" class="mys_step_orq"><t t-esc="p.regla"/> <b t-esc="p.resultado"/></p>
+                                </li>
+                            </ol>
+                            <aside class="mys_case_side">
+                                <h3>Excepciones del caso</h3>
+                                <div t-if="!c.excepciones.length" class="text-muted small">Ninguna.</div>
+                                <button t-foreach="c.excepciones" t-as="x" t-key="x.id" class="mys_result_row" t-on-click="() => this.action.doAction({type: 'ir.actions.act_window', res_model: 'mys.excepcion.operativa', res_id: x.id, views: [[false, 'form']]})">
+                                    <div><b t-esc="x.codigo"/><small t-esc="x.tipo"/><small t-if="x.motivo" t-esc="'Motivo: ' + x.motivo"/></div><span class="mys_status" t-esc="x.decision or x.estado"/></button>
+                                <h3>Cómo decide el orquestador</h3>
+                                <p class="small text-muted">Sigue la tabla de ruta: Comercial → Abastecimiento → Mantenimiento → Logística → Finanzas (factura) → Finanzas (cobro) → CEO.
+                                    Se activa con cada evento (entrega, factura, conciliación, decisión, mantenimiento cerrado). Si una regla exige a una persona, se detiene y le deja la tarea.</p>
+                            </aside>
+                        </div>
+                    </t>
+                </section>
+                <section t-if="state.page === 'books'" class="mys_books">
+                    <nav class="mys_book_tabs" aria-label="Libros"><button t-foreach="librosTabs" t-as="t" t-key="t[0]" t-on-click="() => this.cargarLibro(t[0])" t-att-class="{'active': state.libro.tab === t[0]}">
+                        <t t-esc="t[1]"/><small t-if="t[2]" t-esc="t[2]"/></button></nav>
+                    <form class="mys_book_filters" t-on-submit.prevent="() => this.cargarLibro()">
+                        <label>Desde<input type="date" class="form-control" t-model="state.libro.desde"/></label>
+                        <label>Hasta<input type="date" class="form-control" t-model="state.libro.hasta"/></label>
+                        <label t-if="(state.libro.tab === 'mayor' or state.libro.tab === 'caja') and state.libro.datos?.cuentas">Cuenta
+                            <select class="form-select" t-model="state.libro.cuenta" t-on-change="() => this.cargarLibro()">
+                                <option t-foreach="state.libro.datos.cuentas" t-as="c" t-key="c.cuenta" t-att-value="c.cuenta" t-esc="c.cuenta + ' · ' + c.nombre"/></select></label>
+                        <label t-if="state.libro.tab === 'kardex' and state.libro.datos?.productos">Producto
+                            <select class="form-select" t-model="state.libro.producto" t-on-change="() => this.cargarLibro()">
+                                <option t-foreach="state.libro.datos.productos" t-as="p" t-key="p.id" t-att-value="p.id" t-esc="p.nombre"/></select></label>
+                        <button class="btn btn-primary">Consultar</button><button type="button" class="btn btn-light" t-on-click="mesActual">Este mes</button>
+                    </form>
+                    <div t-if="state.libro.cargando" class="mys_loading">Cargando…</div>
+                    <t t-set="d" t-value="state.libro.datos"/>
+                    <t t-if="d and !state.libro.cargando">
+                        <!-- Diario: un asiento por tarjeta -->
+                        <t t-if="d.libro === 'diario'">
+                            <div class="mys_book_summary"><span><b t-esc="d.total_asientos"/> asientos</span><span>Debe <b t-esc="soles(d.debe)"/></span><span>Haber <b t-esc="soles(d.haber)"/></span>
+                                <span t-att-class="d.debe === d.haber ? 'mys_ok' : 'mys_bad'" t-esc="d.debe === d.haber ? '✓ Partida doble cuadrada' : '✗ No cuadra'"/></div>
+                            <div t-if="!d.asientos.length" class="mys_empty">No hay asientos en este periodo.</div>
+                            <article t-foreach="d.asientos" t-as="a" t-key="a.id" class="mys_entry">
+                                <header t-on-click="() => this.abrirAsiento(a.id)"><b t-esc="a.asiento"/><span t-esc="a.fecha"/><span class="mys_entry_journal" t-esc="a.diario"/><em t-esc="a.glosa"/></header>
+                                <table class="mys_book_table"><tbody>
+                                    <tr t-foreach="a.lineas" t-as="l" t-key="l_index"><td class="mys_code"><t t-esc="l.cuenta"/></td>
+                                        <td t-att-class="{'mys_credit_name': l.haber and !l.debe}"><t t-esc="l.nombre"/><small t-if="l.tercero" t-esc="l.tercero"/></td>
+                                        <td class="mys_num" t-esc="soles(l.debe)"/><td class="mys_num" t-esc="soles(l.haber)"/></tr>
+                                    <tr class="mys_total"><td/><td>Total del asiento</td><td class="mys_num" t-esc="soles(a.debe)"/><td class="mys_num" t-esc="soles(a.haber)"/></tr>
+                                </tbody></table>
+                            </article>
+                            <p t-if="d.total_asientos > d.asientos.length" class="text-muted small">Se muestran los <t t-esc="d.asientos.length"/> asientos más recientes; acote el periodo para ver otros.</p>
+                        </t>
+                        <!-- Balance de comprobación agrupado por elemento PCGE -->
+                        <t t-if="d.libro === 'balance'">
+                            <div class="mys_book_summary"><span>Debe <b t-esc="soles(d.debe)"/></span><span>Haber <b t-esc="soles(d.haber)"/></span>
+                                <span>Saldos deudores <b t-esc="soles(d.deudor)"/></span><span>Saldos acreedores <b t-esc="soles(d.acreedor)"/></span>
+                                <span t-att-class="d.deudor === d.acreedor ? 'mys_ok' : 'mys_bad'" t-esc="d.deudor === d.acreedor ? '✓ Cuadra' : '✗ No cuadra'"/></div>
+                            <table class="mys_book_table mys_card_table"><thead><tr><th>Cuenta</th><th>Denominación</th><th class="mys_num">Debe</th><th class="mys_num">Haber</th><th class="mys_num">Saldo deudor</th><th class="mys_num">Saldo acreedor</th></tr></thead>
+                                <tbody><t t-foreach="d.cuentas" t-as="c" t-key="c.cuenta">
+                                    <tr t-if="c_index === 0 or d.cuentas[c_index - 1].elemento !== c.elemento" class="mys_group"><td colspan="6" t-esc="d.elementos[c.elemento] or c.elemento"/></tr>
+                                    <tr class="mys_click" t-on-click="() => this.verCuenta(c.cuenta)"><td class="mys_code" t-esc="c.cuenta"/><td t-esc="c.nombre"/><td class="mys_num" t-esc="soles(c.debe)"/><td class="mys_num" t-esc="soles(c.haber)"/>
+                                        <td class="mys_num" t-esc="soles(c.deudor)"/><td class="mys_num" t-esc="soles(c.acreedor)"/></tr></t>
+                                    <tr class="mys_total"><td/><td>Totales</td><td class="mys_num" t-esc="soles(d.debe)"/><td class="mys_num" t-esc="soles(d.haber)"/><td class="mys_num" t-esc="soles(d.deudor)"/><td class="mys_num" t-esc="soles(d.acreedor)"/></tr></tbody></table>
+                            <p class="text-muted small">Pulse una cuenta para ver su Libro Mayor.</p>
+                        </t>
+                        <!-- Mayor y Caja y Bancos: movimientos de una cuenta con saldo acumulado -->
+                        <t t-if="(d.libro === 'mayor' or d.libro === 'caja') and d.cuenta">
+                            <div class="mys_book_summary"><span>Cuenta <b t-esc="d.cuenta"/></span><span>Saldo inicial <b t-esc="soles(d.saldo_inicial) or '0.00'"/></span>
+                                <span>Saldo final <b t-esc="soles(d.saldo_final) or '0.00'"/></span><span><t t-esc="d.movimientos.length"/> movimientos</span></div>
+                            <table class="mys_book_table mys_card_table"><thead><tr><th>Fecha</th><th>Asiento</th><th>Glosa</th><th class="mys_num">Debe</th><th class="mys_num">Haber</th><th class="mys_num">Saldo</th></tr></thead>
+                                <tbody><tr t-foreach="d.movimientos" t-as="m" t-key="m_index"><td t-esc="m.fecha"/><td class="mys_code" t-esc="m.asiento"/><td><t t-esc="m.glosa"/><small t-if="m.tercero" t-esc="m.tercero"/></td>
+                                    <td class="mys_num" t-esc="soles(m.debe)"/><td class="mys_num" t-esc="soles(m.haber)"/><td class="mys_num" t-att-class="{'text-danger': m.saldo &lt; 0}" t-esc="soles(m.saldo) or '0.00'"/></tr></tbody></table>
+                        </t>
+                        <div t-if="(d.libro === 'mayor' or d.libro === 'caja') and !d.cuenta" class="mys_empty">Sin movimientos en este periodo.</div>
+                        <!-- Registros de ventas y compras -->
+                        <t t-if="d.libro === 'ventas' or d.libro === 'compras'">
+                            <div class="mys_book_summary"><span><b t-esc="d.registros.length"/> comprobantes</span><span>Base <b t-esc="soles(d.base)"/></span><span>IGV <b t-esc="soles(d.igv)"/></span>
+                                <span>Total <b t-esc="soles(d.total)"/></span><span>Pendiente <b t-esc="soles(d.pendiente) or '0.00'"/></span></div>
+                            <table class="mys_book_table mys_card_table"><thead><tr><th>Emisión</th><th>Vence</th><th>Tipo</th><th>Serie-número</th><th t-esc="d.libro === 'ventas' ? 'Cliente' : 'Proveedor'"/><th>RUC / DNI</th>
+                                <th class="mys_num">Base</th><th class="mys_num">IGV</th><th class="mys_num">Total</th><th>Estado</th></tr></thead>
+                                <tbody><tr t-foreach="d.registros" t-as="r" t-key="r.id" class="mys_click" t-on-click="() => this.abrirAsiento(r.id)">
+                                    <td t-esc="r.fecha"/><td t-esc="r.vence"/><td t-esc="r.tipo === '01' ? 'Factura' : r.tipo === '03' ? 'Boleta' : r.tipo"/><td class="mys_code" t-esc="r.comprobante"/>
+                                    <td t-esc="r.tercero"/><td t-esc="r.documento"/><td class="mys_num" t-esc="soles(r.base)"/><td class="mys_num" t-esc="soles(r.igv)"/><td class="mys_num" t-esc="soles(r.total)"/>
+                                    <td><span class="mys_pill" t-att-class="{'paid': r.estado === 'Pagado'}" t-esc="r.estado"/></td></tr></tbody></table>
+                        </t>
+                        <!-- Kardex -->
+                        <t t-if="d.libro === 'kardex'">
+                            <table class="mys_book_table mys_card_table"><thead><tr><th>Fecha</th><th>Operación</th><th class="mys_num">Entrada / salida</th><th class="mys_num">Costo unit.</th><th class="mys_num">Valor</th>
+                                <th class="mys_num">Saldo (u.)</th><th class="mys_num">Saldo valorizado</th></tr></thead>
+                                <tbody><tr t-foreach="d.movimientos or []" t-as="k" t-key="k_index"><td t-esc="k.fecha"/><td t-esc="k.operacion"/>
+                                    <td class="mys_num" t-att-class="{'text-success': k.tipo === 'entrada', 'text-danger': k.tipo === 'salida'}" t-esc="(k.cantidad > 0 ? '+' : '') + k.cantidad"/>
+                                    <td class="mys_num" t-esc="soles(k.costo)"/><td class="mys_num" t-esc="soles(k.valor)"/><td class="mys_num" t-esc="k.saldo_cantidad"/><td class="mys_num" t-esc="soles(k.saldo_valor)"/></tr></tbody></table>
+                        </t>
+                    </t>
+                </section>
+                <section t-if="state.page === 'agent' or state.page === 'agent_ops' or state.page === 'agent_ceo'" class="mys_chat">
                     <div class="mys_agent_status" t-att-class="{'enabled': state.data.agent.enabled}"><span class="mys_dot" t-att-class="{'enabled': state.data.agent.enabled}"/><b t-esc="state.data.agent.code === 'CUOTA_AGOTADA' ? 'Agente sin cuota' : state.data.agent.enabled ? 'Agente habilitado' : 'Agente deshabilitado'"/><span t-esc="state.data.agent.message"/></div>
                     <div class="mys_chat_messages" aria-live="polite">
-                        <div t-if="!state.messages.length" class="mys_chat_welcome"><i class="fa fa-commenting-o"/><h2>¿Qué necesitas consultar?</h2><p t-if="state.page === 'agent'">Prueba: «Busca radios con pantalla» o «Consulta el stock de RAD-7BT».</p><p t-else="">Prueba: «¿Qué debo reponer esta semana?» o «¿Cómo va la caja de las próximas semanas?».</p><small>El agente acompaña la gestión. Las aprobaciones se realizan en Decisiones del dueño.</small></div>
-                        <div t-foreach="state.messages" t-as="m" t-key="m.id" class="mys_bubble" t-att-class="m.role"><b t-esc="m.role === 'user' ? 'Tú' : state.page === 'agent_ops' ? 'Agente de operaciones' : 'Agente SIE'"/><div t-esc="m.text"/></div>
+                        <div t-if="!state.messages.length" class="mys_chat_welcome"><i class="fa fa-commenting-o"/><h2>¿Qué necesitas consultar?</h2><p t-if="state.page === 'agent'">Prueba: «Busca radios con pantalla» o «Consulta el stock de RAD-7BT».</p><p t-elif="state.page === 'agent_ceo'">Prueba: «Resume el caso CASO-2026-001 y dime qué decisión debo tomar».</p><p t-else="">Prueba: «¿Qué debo reponer esta semana?» o «¿En qué va el caso y quién tiene que actuar?».</p><small>El agente acompaña la gestión. Las aprobaciones se realizan en Decisiones del dueño.</small></div>
+                        <div t-foreach="state.messages" t-as="m" t-key="m.id" class="mys_bubble" t-att-class="m.role"><b t-esc="m.role === 'user' ? 'Tú' : state.page === 'agent_ops' ? 'Agente de operaciones' : state.page === 'agent_ceo' ? 'Agente CEO' : 'Agente SIE'"/><div t-esc="m.text"/></div>
                         <div t-if="state.sending" class="mys_bubble agent">Consultando…</div><div t-ref="chatEnd"/>
                     </div>
                     <form t-on-submit.prevent="send" class="mys_chat_input"><textarea t-model="state.message" t-on-keydown="keydown" t-att-disabled="!state.data.agent.enabled || state.sending" placeholder="Escribe tu consulta…" maxlength="4000" rows="2" aria-label="Mensaje al agente"/><button class="btn btn-primary" t-att-disabled="!state.data.agent.enabled || state.sending || !state.message.trim()">Enviar <i class="fa fa-arrow-up"/></button></form>
