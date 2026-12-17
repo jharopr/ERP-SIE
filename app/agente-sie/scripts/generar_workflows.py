@@ -102,7 +102,7 @@ def w1():
            "}")
     y = 520
     herramientas = [
-        herramienta_http("buscar_productos", "Busca productos del catálogo MYS por nombre, SKU o categoría. Devuelve precios verificados en Odoo. No infieras stock: consulta disponibilidad con el SKU retornado.",
+        herramienta_http("buscar_productos", "Busca productos del catálogo MYS por nombre, SKU o categoría. Devuelve en una sola llamada precio y stock disponible de cada uno, verificados en Odoo. No hace falta consultar la disponibilidad después.",
                          "GET", f"={COMPUERTA}/catalogo?q={{{{ encodeURIComponent({ia('consulta', 'Nombre, SKU o categoría del producto buscado')}) }}}}&limite=15",
                          [-180, y], pv),
         herramienta_http("consultar_cliente", "Estado del cliente (activo, identidad revisada, segmento). Sin datos personales.",
@@ -306,7 +306,14 @@ def w4():
     nodes.append(herramienta_http('escalar_al_dueno',
         'Solicita una decisión humana para una excepción. El dueño la atiende en Odoo, menú Decisiones del dueño. No aprueba ni rechaza.',
         'POST', COMPUERTA + '/escalamientos', [1440, 520], pv, escalation_body))
+    # En Odoo se habla con nombres: el stock se consulta por nombre y el cliente con perfil_cliente.
+    nodes = [n for n in nodes if n['name'] != 'consultar_cliente']
     for node in nodes:
+        if node['name'] == 'consultar_disponibilidad':
+            node['parameters'].update(
+                url=f"={COMPUERTA}/disponibilidad-buscar?producto={{{{ encodeURIComponent({ia('producto', 'Producto tal como lo dijo la persona: nombre, marca, medida o SKU')}) }}}}",
+                toolDescription='Físico, reservado y disponible de un producto, dicho con sus palabras. Si hay varios parecidos devuelve '
+                                'necesita_elegir con opciones: pregunte cuál. Un 503 significa que no se pudo verificar, NO que no haya stock.')
         if node['type'] == 'n8n-nodes-base.httpRequestTool':
             node['credentials'] = {'httpHeaderAuth': CRED['agente']}
             node['parameters']['headerParameters']['parameters'].append({
@@ -335,7 +342,7 @@ def w4():
         nodo('Responder a Odoo', 'n8n-nodes-base.respondToWebhook', 1.4, [700, -200],
              {'respondWith': 'json', 'responseBody': "={{ JSON.stringify($json.output ? {ok:true,output:$json.output} : {ok:false,code: /429|quota|too many|many requests|rate_limit/i.test(JSON.stringify($json)) ? 'CUOTA_AGOTADA' : /api.?key|401|403|unauthenticated|authentication_error|permission_error/i.test(JSON.stringify($json)) ? 'API_KEY_RECHAZADA' : 'MODELO_NO_DISPONIBLE'}) }}", 'options': {}}),
     ]
-    connections = {k: v for k, v in old['connections'].items() if k != 'Chat del vendedor'}
+    connections = {k: v for k, v in old['connections'].items() if k not in ('Chat del vendedor', 'consultar_cliente')}
     connections.update({'Entrada Odoo': main_('Contexto Odoo'), 'Contexto Odoo': main_('Agente SIE'),
                         'Agente SIE': main_('Responder a Odoo'), 'escalar_al_dueno': ai('Agente SIE', 'ai_tool')})
     result = flujo('W4', 'W4 · Agente SIE integrado en Odoo', nodes, connections)
@@ -367,7 +374,7 @@ def w7():
     """Agente CEO: lee el caso integrado y los indicadores y recomienda; la decisión es del gerente."""
     return agente_ops("W7", "W7 · Agente CEO (resumen ejecutivo y decisión)", "system_prompt_ceo.md", "mys-agente-ceo",
                       "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e07",
-                      {"caso_integrado", "indicadores_operacion", "flujo_caja", "excepciones_abiertas", "mantenimiento_equipos"})
+                      {"caso_integrado", "indicadores_operacion", "flujo_caja", "excepciones_abiertas", "mantenimiento_equipos", "hacer_encargo", "encargos_recientes", "entender"})
 
 
 def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
@@ -401,12 +408,13 @@ def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
                          "GET", f"={COMPUERTA}/ops/reposicion?producto=" + enc("producto", "SKU, nombre o categoría; vacío para ver los más urgentes")
                          + "&solo_pedir=" + q("solo_pedir", "true para ver solo lo que hay que pedir", "boolean") + "&limite=10", [0, y], pv),
         herramienta_http("ordenes_compra", "Órdenes de compra a proveedores: fecha confirmada y prometida, días de atraso, recibido vs pedido vs facturado por SKU, quién recibió y estado de sus comprobantes.",
-                         "GET", f"={COMPUERTA}/ops/compras?estado=" + q("estado", "abiertas, atrasadas, todas o borrador"), [180, y], pv),
+                         "GET", f"={COMPUERTA}/ops/compras?estado=" + q("estado", "abiertas, atrasadas, todas o borrador")
+                         + "&sobre=" + enc("sobre", "Proveedor, producto u orden tal como lo dijo la persona; vacío para todas"), [180, y], pv),
         herramienta_http("comprobantes_proveedor", "Comprobantes que subió o entregó el proveedor y su conciliación de 3 vías (orden de compra = recepción = comprobante), con lo facturado de más y la excepción si no coincide.",
                          "GET", f"={COMPUERTA}/ops/comprobantes?texto=" + enc("texto", "Número del comprobante, OC P000… o proveedor; vacío para los últimos"), [360, y], pv),
-        herramienta_http("ubicacion_producto", "Dónde está un producto en el almacén (código ZONA-RACK-NIVEL), su clase ABC, stock por ubicación, antigüedad y días estimados para venderse.",
-                         "GET", f"={COMPUERTA}/ops/ubicacion?producto=" + enc("producto", "SKU o nombre del producto"), [540, y], pv),
-        herramienta_http("rutas_reparto", "Hojas de ruta de la cuatrimoto de un día: paradas en orden, distrito, camino más corto, km, minutos, carga y uso de capacidad, y entregas listas sin ruta. No muestra datos personales.",
+        herramienta_http("ubicacion_producto", "Dónde está un producto en el almacén (piso, sala, código ZONA-RACK-NIVEL y metros desde despacho), su clase ABC, stock por ubicación, antigüedad y días estimados para venderse.",
+                         "GET", f"={COMPUERTA}/ops/ubicacion?producto=" + enc("producto", "Producto tal como lo dijo la persona, sin corregirlo"), [540, y], pv),
+        herramienta_http("rutas_reparto", "Hojas de ruta de la trimoto de un día: paradas en orden, distrito, camino más corto, km, minutos, carga y uso de capacidad, y entregas listas sin ruta. No muestra datos personales.",
                          "GET", f"={COMPUERTA}/ops/rutas?fecha=" + q("fecha", "Fecha AAAA-MM-DD; vacío para hoy"), [720, y], pv),
         herramienta_http("flujo_caja", "Flujo de caja proyectado por semana: saldo en caja y bancos, cobros y pagos esperados, compras comprometidas, montos vencidos y alerta si la caja quedaría negativa. Solo Finanzas y Gerencia.",
                          "GET", f"={COMPUERTA}/ops/caja?semanas=" + q("semanas", "Semanas a proyectar, de 1 a 12", "number"), [900, y], pv),
@@ -417,11 +425,18 @@ def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
         herramienta_http("escalar_excepcion", "Pide que una excepción ABIERTA (código EXC-…) se escale al gerente: Odoo le crea una tarea y le envía un correo. No aprueba, no rechaza ni cambia documentos.",
                          "POST", f"={COMPUERTA}/ops/escalamientos", [1440, y], pv, cuerpo),
         herramienta_http("caso_integrado", "Recorrido del caso integrado coordinado por el orquestador: etapa actual, a quién espera, cada paso con lo que recibió el agente, la regla aplicada, el resultado y el siguiente agente; excepciones con la decisión del gerente y el resumen del agente CEO.",
-                         "GET", f"={COMPUERTA}/ops/caso?codigo=" + q("codigo", "Código CASO-AAAA-NNN; vacío para el más reciente"), [0, y + 200], pv),
+                         "GET", f"={COMPUERTA}/ops/caso?codigo=" + enc("codigo", "Caso dicho con sus palabras: cliente, producto, venta o código; vacío para el más reciente"), [0, y + 200], pv),
         herramienta_http("mantenimiento_equipos", "Estado de mantenimiento de los equipos de la empresa (trimoto de reparto, fuentes de demostración, herramientas, servidor): días y km desde el último preventivo, intervalos, órdenes abiertas y si está disponible según la regla.",
-                         "GET", f"={COMPUERTA}/ops/mantenimiento?activo=" + enc("activo", "Código ACT-… o nombre del equipo; vacío para todos"), [180, y + 200], pv),
+                         "GET", f"={COMPUERTA}/ops/mantenimiento?activo=" + enc("activo", "Equipo tal como lo dijo la persona, p. ej. la moto; vacío para todos"), [180, y + 200], pv),
         herramienta_http("factura_lista", "Regla de facturación de una venta: LISTA PARA EMITIR si la entrega fue aceptada, BLOQUEADA si falta la constancia de entrega, o EMITIDA con su número. Solo Finanzas y Gerencia.",
-                         "GET", f"={COMPUERTA}/ops/factura?venta=" + q("venta", "Número de venta, p. ej. S00002"), [360, y + 200], pv),
+                         "GET", f"={COMPUERTA}/ops/factura?venta=" + enc("venta", "Venta dicha con sus palabras: cliente, producto o número"), [360, y + 200], pv),
+        herramienta_http("hacer_encargo", "Cumple un objetivo completo en una sola llamada: encadena varias consultas, cambia de plan según lo que encuentra y deja acciones listas para que la persona las apruebe con un botón. PREPARAR_ENTREGA: stock, recojo en el almacén, capacidad y estado de la trimoto, reparto. REPONER_PRODUCTO: demanda, stock, proveedor y caja. CERRAR_VENTA: factura y cobro. REVISAR_DIA: pendientes de todas las áreas del rol. Úsela siempre que pidan preparar, despachar, resolver, revisar o dejar listo algo.",
+                         "GET", f"={COMPUERTA}/encargos/ejecutar?objetivo=" + q("objetivo", "PREPARAR_ENTREGA, REPONER_PRODUCTO, CERRAR_VENTA o REVISAR_DIA")
+                         + "&sobre=" + enc("sobre", "Sobre qué, tal como lo dijo la persona: cliente, producto o número; vacío en REVISAR_DIA"), [540, y + 200], pv),
+        herramienta_http("encargos_recientes", "Encargos que los agentes ya hicieron, con su conclusión y si la persona aprobó las acciones. Memoria común: Gerencia ve los de todas las áreas.",
+                         "GET", f"={COMPUERTA}/encargos?limite=5", [720, y + 200], pv),
+        herramienta_http("entender", "Averigua a qué se refiere la persona cuando nombra algo y no está claro si es un producto, un cliente, un pedido, un equipo o una compra.",
+                         "GET", f"={COMPUERTA}/entender?texto=" + enc("texto", "Lo que dijo la persona"), [900, y + 200], pv),
     ]
     if solo:
         herramientas = [h for h in herramientas if h["name"] in solo]

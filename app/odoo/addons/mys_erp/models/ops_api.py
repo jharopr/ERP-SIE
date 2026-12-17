@@ -4,12 +4,14 @@ La llama la compuerta con el usuario técnico de solo lectura `sie-lectura`. Cad
 devuelve únicamente cifras y códigos de documentos: nunca DNI, RUC de personas, teléfonos ni direcciones
 (en rutas solo aparece el distrito). El agente no tiene ningún método que escriba.
 """
+from textwrap import shorten
 from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
 
 from .excepciones import TIPOS
+from .gemelo import metros, plano, rack_de
 
 
 def _xmlrpc(valor):
@@ -133,13 +135,100 @@ class OpsApi(models.AbstractModel):
             quants = self.env['stock.quant'].sudo().search([('product_id', '=', p.id), ('location_id.usage', '=', 'internal'),
                                                             ('quantity', '!=', 0)])
             salida.append({'sku': p.default_code, 'nombre': p.name, 'clase_abc': p.mys_clase_abc,
-                           'ubicacion_asignada': p.mys_codigo_ubicacion, 'zona': p.mys_ubicacion_id.mys_zona,
+                           'ubicacion_asignada': p.mys_codigo_ubicacion, 'zona': p.mys_ubicacion_id.mys_zona, **self._lugar(p.mys_codigo_ubicacion),
                            'stock_por_ubicacion': [{'ubicacion': q.location_id.mys_codigo or q.location_id.complete_name,
                                                     'fisico': q.quantity, 'reservado': q.reserved_quantity} for q in quants],
                            'ultimo_ingreso': fields.Date.to_string(p.mys_ultimo_ingreso) if p.mys_ultimo_ingreso else None,
                            'antiguedad_dias': p.mys_antiguedad_dias, 'dias_estimados_para_venderse': p.mys_dias_salida or None,
                            'peso_kg': p.weight, 'volumen_m3': p.volume})
         return {'productos': salida}
+
+    @staticmethod
+    def _lugar(codigo):
+        rack = rack_de(codigo)
+        bloque = plano()['bloques'][rack]
+        return {'piso': bloque['piso'], 'sala': bloque['sala'], 'metros_desde_despacho': round(metros('DESPACHO', rack), 1)}
+
+    @api.model
+    @_salida
+    def agente_indice(self):
+        """Nombres y códigos para reconocer lo que la persona dice. Sin documentos, teléfonos ni direcciones."""
+        self._permitir()
+        hoy = fields.Date.context_today(self)
+        salida = []
+
+        def agregar(tipo, clave, nombre, detalle='', pistas='', **marcas):
+            if clave and nombre:
+                salida.append({'tipo': tipo, 'clave': clave, 'nombre': nombre, 'detalle': detalle or '', 'pistas': pistas or '', **marcas})
+        for p in self.env['product.product'].sudo().search_read([('default_code', '!=', False), ('sale_ok', '=', True)],
+                                                                ['default_code', 'name', 'categ_id'], load=None):
+            agregar('producto', p['default_code'], p['name'])
+        for p in self.env['res.partner'].sudo().search_read(
+                [('customer_rank', '>', 0), ('ref', '!=', False), ('ref', 'not like', 'CARGA-%')], ['ref', 'name']):
+            agregar('cliente', p['ref'], p['name'])
+        for p in self.env['product.supplierinfo'].sudo().search([]).partner_id:
+            agregar('proveedor', str(p.id), p.name)
+        for e in self.env['maintenance.equipment'].sudo().search([('mys_codigo', '!=', False)]):
+            agregar('equipo', e.mys_codigo, e.name)
+        ventas = self.env['sale.order'].sudo().search([('state', '=', 'sale'), ('date_order', '>=', hoy - timedelta(days=180)),
+                                                       ('partner_id.ref', 'not like', 'CARGA-%')], order='date_order desc', limit=400)
+        for so in ventas:
+            lineas = so.order_line.filtered(lambda l: not l.display_type)
+            agregar('venta', so.name, so.partner_id.name, '%s · S/ %.2f' % (
+                ', '.join('%g × %s' % (l.product_uom_qty, shorten(l.product_id.name, 42, placeholder='…')) for l in lineas[:3]), so.amount_total),
+                ' '.join(l.product_id.name for l in lineas[:3]),
+                por_entregar=any(p.picking_type_code == 'outgoing' and p.state not in ('done', 'cancel') for p in so.picking_ids),
+                por_cobrar=so.invoice_status == 'to invoice' or any(f.state == 'posted' and f.amount_residual > 0.005 for f in so.invoice_ids))
+        for po in self.env['purchase.order'].sudo().search([], order='id desc', limit=200):
+            agregar('compra', po.name, po.partner_id.name, 'S/ %.2f' % po.amount_total,
+                    ' '.join(po.order_line.mapped('product_id.default_code')[:4]))
+        for c in self.env['mys.caso'].sudo().search([]):
+            agregar('caso', c.codigo, c.nombre, '%s · %s' % (c.sale_id.name, c.sale_id.partner_id.name), '%s %s' % (c.sale_id.name, c.sale_id.partner_id.name))
+        return {'entidades': salida}
+
+    @api.model
+    @_salida
+    def agente_entrega(self, venta=''):
+        """Todo lo que hace falta para despachar una venta: stock reservado, recojo en el almacén, reparto y factura."""
+        self._permitir()
+        so = self.env['sale.order'].sudo().search([('name', '=', (venta or '').strip().upper()), ('state', '=', 'sale')], limit=1)
+        if not so:
+            return {'error': _('No hay una venta confirmada con ese número.')}
+        salidas = so.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
+        pendientes = salidas.filtered(lambda p: p.state != 'done')
+        datos = {'venta': so.name, 'cliente': so.partner_id.name, 'total': so.amount_total,
+                 'modalidad': so.mys_modalidad_entrega or 'recojo', 'distrito': so.mys_zona_id.name or None,
+                 'entregada': bool(salidas) and not pendientes, 'entregas': [], 'recorrido': None}
+        for p in pendientes:
+            parada = self.env['mys.hoja.ruta.parada'].sudo().search([('picking_id', '=', p.id), ('estado', '=', 'pendiente')], limit=1)
+            datos['entregas'].append({
+                'id': p.id, 'entrega': p.name, 'reservada': p.state == 'assigned', 'en_ruta': parada.hoja_id.name or None, 'ruta_id': parada.hoja_id.id or None,
+                'ruta_fecha': fields.Date.to_string(parada.hoja_id.fecha) if parada else None,
+                'ruta_atrasada': bool(parada) and parada.hoja_id.fecha < fields.Date.context_today(self),
+                'peso_kg': round(sum(m.product_id.weight * m.product_uom_qty for m in p.move_ids), 1),
+                'volumen_m3': round(sum(m.product_id.volume * m.product_uom_qty for m in p.move_ids), 3),
+                'lineas': [{'sku': m.product_id.default_code, 'nombre': m.product_id.name, 'pedido': m.product_uom_qty, 'reservado': m.quantity,
+                            'disponible_libre': m.product_id.free_qty} for m in p.move_ids]})
+        if pendientes:
+            datos['recorrido'] = self.env['mys.gemelo'].sudo().recorrido(pendientes.ids)
+            v = self.env['mys.vehiculo'].sudo().search([], limit=1)
+            datos['vehiculo'] = {'nombre': v.name, 'capacidad_kg': v.capacidad_kg, 'capacidad_m3': v.capacidad_m3}
+        return datos
+
+    @api.model
+    @_salida
+    def agente_cobro(self, venta=''):
+        """Factura y saldo de una venta (Finanzas y Gerencia)."""
+        self._permitir()
+        so = self.env['sale.order'].sudo().search([('name', '=', (venta or '').strip().upper()), ('state', '=', 'sale')], limit=1)
+        if not so:
+            return {'error': _('No hay una venta confirmada con ese número.')}
+        hoy = fields.Date.context_today(self)
+        return {'venta': so.name, 'id': so.id, 'cliente': so.partner_id.name, 'total': so.amount_total, 'facturas': [{
+            'id': f.id, 'numero': f.mys_serie_numero or f.name, 'total': f.amount_total, 'saldo': f.amount_residual,
+            'vence': fields.Date.to_string(f.invoice_date_due), 'dias_vencida': max(0, (hoy - f.invoice_date_due).days) if f.invoice_date_due and f.amount_residual else 0,
+            'pagada': f.payment_state in ('paid', 'in_payment')}
+            for f in so.invoice_ids.filtered(lambda m: m.move_type == 'out_invoice' and m.state == 'posted')]}
 
     @api.model
     @_salida
@@ -148,7 +237,8 @@ class OpsApi(models.AbstractModel):
         dia = fields.Date.to_date(fecha) if fecha else fields.Date.context_today(self)
         hojas = self.env['mys.hoja.ruta'].sudo().search([('fecha', '=', dia)])
         pendientes = self.env['mys.hoja.ruta'].sudo()._pendientes()
-        return {'fecha': fields.Date.to_string(dia), 'entregas_listas_sin_ruta': len(pendientes),
+        atrasadas = self.env['mys.hoja.ruta.parada'].sudo().search([('estado', '=', 'pendiente'), ('hoja_id.fecha', '<', dia)]).hoja_id
+        return {'fecha': fields.Date.to_string(dia), 'entregas_listas_sin_ruta': len(pendientes), 'hojas_atrasadas': atrasadas.mapped('name'),
                 'hojas': [{'hoja': h.name, 'viaje': h.viaje, 'vehiculo': h.vehiculo_id.name, 'estado': h.estado,
                            'km': round(h.km_total, 1), 'minutos': h.minutos_total, 'carga_kg': round(h.carga_kg, 1),
                            'uso_capacidad_pct': h.uso_capacidad, 'costo_estimado': h.costo_estimado,

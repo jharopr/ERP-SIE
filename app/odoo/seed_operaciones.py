@@ -157,10 +157,11 @@ def ubicaciones():
                     Loc.create({'name': codigo, 'location_id': stock.id, 'usage': 'internal', 'mys_zona': zona,
                                 'mys_codigo': codigo, 'barcode': 'MYS-' + codigo,
                                 'mys_distancia_m': metros + (rack - desde) * 4 + nivel})
+    Loc.mys_aplicar_plano()      # metros reales del plano del gemelo digital
     log('Ubicaciones codificadas creadas en %s.' % stock.complete_name)
 
 
-# ------------------------------------------------------------------ 5. Mapa de reparto de Lima y cuatrimoto
+# ------------------------------------------------------------------ 5. Mapa de reparto de Lima y trimoto
 ZONAS = [('La Victoria', 'La Victoria', -12.0730, -77.0170, False), ('Cercado de Lima', 'Lima', -12.0464, -77.0428, False),
          ('Rímac', 'Rímac', -12.0290, -77.0280, False), ('Breña', 'Breña', -12.0590, -77.0520, False),
          ('Jesús María', 'Jesús María', -12.0770, -77.0480, False), ('Lince', 'Lince', -12.0840, -77.0350, False),

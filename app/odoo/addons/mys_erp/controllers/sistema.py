@@ -4,6 +4,7 @@ import os
 import uuid
 import hashlib
 import hmac
+import threading
 import time
 import requests
 from odoo import fields, http
@@ -12,6 +13,7 @@ from odoo.exceptions import AccessError, UserError
 from werkzeug.exceptions import Forbidden, BadRequest
 
 _AGENT_CACHE = {}
+_VERIFICANDO = threading.Lock()
 _PROVIDER_MESSAGES = {
     'CUOTA_AGOTADA': 'Sin cuota: el proveedor del modelo ({p}) agotó el límite de la cuenta. La clave es válida. '
                     'Reintente más tarde; las reglas y módulos de Odoo siguen disponibles.',
@@ -35,6 +37,43 @@ def _provider_failure(code):
     ttl = 3600 if code == 'CUOTA_AGOTADA' and name == 'Gemini' else 60
     _AGENT_CACHE[cache_key] = (time.monotonic() + ttl, failure)
     return failure
+
+
+def _verificar_gemini(key, model):
+    result = {'configured': True, 'enabled': False, 'model': model}
+    try:
+        response = requests.get('https://generativelanguage.googleapis.com/v1beta/models',
+                                headers={'x-goog-api-key': key}, timeout=8)
+        if response.ok:
+            models = response.json().get('models', [])
+            available = any(m['name'] == model and 'generateContent' in m.get('supportedGenerationMethods', []) for m in models)
+            result.update(enabled=available, code='HABILITADO' if available else 'MODELO_NO_DISPONIBLE',
+                message='API key verificada. Agente disponible.' if available else 'API key válida; el modelo configurado no está disponible para esta cuenta.')
+        elif response.status_code in (400, 401, 403):
+            result.update(code='API_KEY_RECHAZADA', message='Deshabilitado: Gemini rechazó la API key o sus permisos. Actualice GEMINI_API_KEY en app/.env.')
+        elif response.status_code == 429:
+            result.update(code='CUOTA_AGOTADA', message='Gemini no tiene cuota disponible. Reintente después o revise la cuota de la cuenta.')
+        else:
+            result.update(code='SIN_CONEXION', message='No se pudo verificar Gemini. Reintente en un minuto.')
+    except (requests.RequestException, ValueError):
+        result.update(code='SIN_CONEXION', message='No se pudo conectar con Gemini. Reintente en un minuto.')
+    return result
+
+
+def _verificar_en_segundo_plano(key, model, cache_key):
+    if not _VERIFICANDO.acquire(blocking=False):
+        return      # ya hay una verificación en curso
+
+    def tarea():
+        try:
+            antes = _AGENT_CACHE.get(cache_key)
+            result = _verificar_gemini(key, model)
+            # Un fallo avisado por n8n mientras se verificaba es más reciente que esta consulta: no se pisa.
+            if _AGENT_CACHE.get(cache_key) is antes:
+                _AGENT_CACHE[cache_key] = (time.monotonic() + (300 if result['enabled'] else 60), result)
+        finally:
+            _VERIFICANDO.release()
+    threading.Thread(target=tarea, daemon=True).start()
 
 
 class Sistema(http.Controller):
@@ -72,25 +111,11 @@ class Sistema(http.Controller):
             # y este estado se actualiza solo.
             result.update(enabled=True, code='HABILITADO', message='Agente disponible (Claude, %s).' % model)
             return result
-        try:
-            response = requests.get('https://generativelanguage.googleapis.com/v1beta/models',
-                                    headers={'x-goog-api-key': key}, timeout=8)
-            if response.ok:
-                models = response.json().get('models', [])
-                available = any(m['name'] == model and 'generateContent' in m.get('supportedGenerationMethods', []) for m in models)
-                result.update(enabled=available, code='HABILITADO' if available else 'MODELO_NO_DISPONIBLE',
-                    message='API key verificada. Agente disponible.' if available else 'API key válida; el modelo configurado no está disponible para esta cuenta.')
-            elif response.status_code in (400, 401, 403):
-                result.update(code='API_KEY_RECHAZADA', message='Deshabilitado: Gemini rechazó la API key o sus permisos. Actualice GEMINI_API_KEY en app/.env.')
-            elif response.status_code == 429:
-                result.update(code='CUOTA_AGOTADA', message='Gemini no tiene cuota disponible. Reintente después o revise la cuota de la cuenta.')
-            else:
-                result.update(code='SIN_CONEXION', message='No se pudo verificar Gemini. Reintente en un minuto.')
-        except (requests.RequestException, ValueError):
-            result.update(code='SIN_CONEXION', message='No se pudo conectar con Gemini. Reintente en un minuto.')
-        _AGENT_CACHE.clear()
-        _AGENT_CACHE[cache_key] = (time.monotonic() + 60, result)
-        return result
+        # Nadie espera a Gemini para ver una pantalla o enviar un mensaje: se responde con el último estado
+        # conocido y la verificación corre aparte. Si la clave o la cuota fallan, el chat pasa al modo sin IA.
+        result.update(enabled=True, code='HABILITADO', message='Agente disponible.')
+        _verificar_en_segundo_plano(key, model, cache_key)
+        return cached[1] if cached else result
 
     def _sync(self, data):
         """Refleja también evaluaciones/escalamientos creados con las herramientas del chat."""
@@ -157,7 +182,7 @@ class Sistema(http.Controller):
                            'opportunities': env['crm.lead'].search_count([('type', '=', 'opportunity')]),
                            'products': env['product.template'].search_count([('mys_catalogo', '=', True)]),
                            'quotes': env['sale.order'].search_count(['|', ('client_order_ref', '=like', 'COT-%'), ('client_order_ref', '=', False), ('state', '!=', 'sale'), ('mys_confirmed_at', '=', False)]),
-                           'sales': env['sale.order'].search_count([('client_order_ref', '=like', 'COT-%'), '|', ('state', '=', 'sale'), ('mys_confirmed_at', '!=', False)]),
+                           'sales': env['sale.order'].search_count(['|', ('state', '=', 'sale'), ('mys_confirmed_at', '!=', False)]),
                            'evaluations': env['mys.evaluation'].search_count([]),
                            'decisions': env['mys.decision'].search_count([('state', '=', 'ESPERANDO_DECISION')])},
                 'policy': data['politica'],
@@ -193,11 +218,12 @@ class Sistema(http.Controller):
             if role not in ('VENTAS', 'GERENCIA'):
                 raise AccessError('El agente comercial es para Ventas y Gerencia. Use el agente de operaciones.')
             ruta = '/webhook/mys-agente-integrado'
-        status = self._agent_status()
-        if not status['enabled']:
-            return {'ok': False, 'code': status['code'], 'message': status['message']}
         if not isinstance(message, str) or not message.strip() or len(message) > 4000:
             raise UserError('Escriba un mensaje de 1 a 4000 caracteres.')
+        inicio = time.time()
+        status = self._agent_status()
+        if not status['enabled']:
+            return self._sin_ia(gateway, message, status, inicio)
         import re
         if not isinstance(conversation, str) or not re.fullmatch(r'[a-f0-9]{32}', conversation):
             conversation = uuid.uuid4().hex
@@ -221,11 +247,10 @@ class Sistema(http.Controller):
                         self._sync(gateway._request('GET', '/integracion/resumen'))
                 except UserError:
                     pass
-                return {'ok': True, 'message': str(output), 'conversation': conversation}
+                return {'ok': True, 'message': str(output), 'conversation': conversation, **self._botones(gateway, inicio)}
             code = data.get('code')
             if code in _PROVIDER_MESSAGES:
-                failure = _provider_failure(code)
-                return {'ok': False, 'code': code, 'message': failure['message'], 'conversation': conversation}
+                return self._sin_ia(gateway, message, _provider_failure(code), inicio, conversation)
         except (requests.RequestException, ValueError):
             pass
         # El workflow de error de n8n publica el estado con cabecera privada, sin
@@ -233,12 +258,81 @@ class Sistema(http.Controller):
         for attempt in range(4):
             status = self._agent_status()
             if not status['enabled']:
-                return {'ok': False, 'code': status['code'], 'message': status['message'], 'conversation': conversation}
+                return self._sin_ia(gateway, message, status, inicio, conversation)
             if attempt < 3:
                 time.sleep(0.2)
-        return {'ok': False, 'code': 'MODELO_NO_DISPONIBLE', 'conversation': conversation,
-                'message': 'La API key está configurada, pero el agente no pudo responder. Revise validez de la clave, '
-                           'cuota, modelo y servicio n8n. Las reglas comerciales siguen disponibles en Odoo.'}
+        # n8n caído, reiniciándose o sin responder: la persona igual recibe una respuesta, por reglas.
+        return self._sin_ia(gateway, message, {'code': 'AGENTE_NO_RESPONDE',
+            'message': 'El agente con IA no respondió (n8n o el modelo). Reintente en un minuto.'}, inicio, conversation)
+
+    @staticmethod
+    def _botones(gateway, desde):
+        """Opciones («¿es esta o esta?») y acciones del encargo que se muestran como botones bajo la respuesta."""
+        try:
+            return gateway._request('GET', '/interaccion?desde=%.3f' % desde)
+        except UserError:
+            return {'opciones': [], 'encargo': None}
+
+    def _sin_ia(self, gateway, message, status, inicio, conversation=None):
+        """El proveedor del modelo no responde: las preguntas frecuentes se resuelven con reglas, sin IA."""
+        base = {'code': status['code'], 'aviso': status['message'], 'conversation': conversation}
+        try:
+            r = gateway._request('POST', '/sin-ia', {'texto': message.strip()[:400]})
+        except UserError as exc:
+            return {'ok': False, 'message': str(exc), **base}
+        return {'ok': True, 'sin_ia': True, 'message': r['texto'], **base, **self._botones(gateway, inicio)}
+
+    @http.route('/mys/encargo/aprobar', type='json', auth='user')
+    def aprobar(self, encargo, numero):
+        """La persona aprueba una acción que el agente propuso. Se ejecuta con los permisos de ESA persona."""
+        gateway, env = request.env['mys.gateway'], request.env
+        ruta = '/encargos/%d/acciones/%d' % (int(encargo), int(numero))
+        accion = gateway._request('GET', ruta)
+        datos, nombre = accion['datos'], accion['accion']
+        if accion.get('hecha'):
+            raise UserError('Esa acción ya se realizó.')
+
+        def ventana(modelo, id_):
+            return {'type': 'ir.actions.act_window', 'res_model': modelo, 'res_id': id_, 'views': [[False, 'form']]}
+        detalle, abrir = '', False
+        if nombre == 'planificar_reparto':
+            abrir = env['mys.hoja.ruta'].action_planificar_hoy()
+            detalle = '%s hoja(s) de ruta planificada(s).' % len(abrir['domain'][0][2])
+        elif nombre == 'reservar_stock':
+            picking = env['stock.picking'].browse(int(datos['entrega_id'])).exists()
+            if not picking:
+                raise UserError('Esa entrega ya no existe.')
+            picking.action_assign()
+            detalle = '%s: %s.' % (picking.name, 'stock reservado' if picking.state == 'assigned' else 'todavía falta stock')
+        elif nombre == 'crear_compra':
+            linea = env['mys.reposicion.linea'].search([('sku', '=', datos['sku'])], limit=1)
+            if not linea:
+                raise UserError('%s no está en el cálculo de reposición. Pulse «Recalcular» en Reposición inteligente.' % datos['sku'])
+            abrir = linea.action_crear_compras()
+            detalle = 'Compra en borrador creada para %s.' % datos['sku']
+        elif nombre == 'escalar_excepcion':
+            exc = env['mys.excepcion.operativa'].search([('codigo', '=', datos['codigo']), ('estado', '=', 'abierta')], limit=1)
+            if not exc:
+                raise UserError('Esa excepción ya fue escalada o resuelta.')
+            exc.action_escalar()
+            detalle = '%s: se avisó al gerente.' % exc.codigo
+        elif nombre == 'abrir_venta':
+            venta = env['sale.order'].search([('name', '=', datos['venta'])], limit=1)
+            abrir = ventana('sale.order', venta.id)
+        elif nombre == 'abrir_factura':
+            abrir = ventana('account.move', int(datos['factura_id']))
+        elif nombre == 'abrir_ruta':
+            abrir = ventana('mys.hoja.ruta', int(datos['ruta_id']))
+        elif nombre == 'abrir_excepciones':
+            abrir = 'mys_erp.action_excepciones'
+        elif nombre == 'ver_gemelo':
+            abrir = {'type': 'ir.actions.client', 'tag': 'mys.gemelo', 'name': 'Gemelo digital', 'params': {'entregas': datos['entregas']}}
+        else:
+            raise UserError('Acción desconocida.')
+        if detalle:      # abrir una pantalla no es un cambio: no se marca como hecha
+            env.flush_all()
+            gateway._request('POST', ruta + '/resultado', {'ok': True, 'detalle': detalle})
+        return {'detalle': detalle, 'abrir': abrir}
 
     # ------------------------------------------------------------------ PC4 · operaciones
     def _sync_escalamientos_ops(self, gateway):

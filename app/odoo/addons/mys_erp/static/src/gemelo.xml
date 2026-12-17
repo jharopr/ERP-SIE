@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="mys.Gemelo">
+        <div class="mys_twin">
+            <header class="mys_twin_head">
+                <div><h1>Gemelo digital del local</h1>
+                    <p t-if="state.datos">Stock de Odoo leído a las <t t-esc="hora"/>. Se actualiza cada 30 segundos.</p></div>
+                <label class="mys_twin_search"><i class="fa fa-search"/><input type="search" t-model="state.buscar" placeholder="¿Dónde está…? Ej.: subwoofer jbl" aria-label="Buscar un producto en el local"/>
+                    <ul t-if="state.buscar.trim()">
+                        <li t-foreach="encontrados" t-as="p" t-key="p.codigo + p.id"><button type="button" t-on-click="() => { state.buscar = ''; this.elegir(p.codigo, true); }">
+                            <b t-esc="p.nombre"/><small><t t-esc="p.codigo"/> · <t t-esc="num(p.cantidad)"/> unidades</small></button></li>
+                        <li t-if="!encontrados.length" class="vacio">No hay stock con ese nombre.</li>
+                    </ul></label>
+            </header>
+            <p t-if="state.error" class="alert alert-warning mys_twin_error" role="alert" t-esc="state.error"/>
+            <div t-if="state.datos" class="mys_twin_body">
+                <section class="mys_twin_stage">
+                    <div class="mys_twin_canvas"><canvas t-ref="lienzo" aria-label="Modelo 3D del local. Arrastre para girar, use la rueda para acercar y haga clic en una pila para ver su contenido."/></div>
+                    <div t-if="state.cargando" class="mys_twin_loading">Cargando el local…</div>
+                    <div class="mys_twin_views" role="group" aria-label="Vista">
+                        <button type="button" t-foreach="Object.keys(VISTAS)" t-as="v" t-key="v" t-att-class="{'active': state.vista === v}" t-att-disabled="state.cargando" t-on-click="() => this.cambiarVista(v)" t-esc="VISTAS[v].nombre"/>
+                    </div>
+                    <div class="mys_twin_layers">
+                        <div role="group" aria-label="Color de las cajas"><button type="button" t-foreach="Object.keys(CAPAS)" t-as="c" t-key="c" t-att-class="{'active': state.capa === c}" t-att-disabled="state.cargando" t-on-click="() => this.cambiarCapa(c)" t-esc="CAPAS[c].nombre"/></div>
+                        <ul t-if="CAPAS[state.capa].leyenda.length"><li t-foreach="CAPAS[state.capa].leyenda" t-as="l" t-key="l[1]"><i t-attf-style="background: #{l[0]}"/><t t-esc="l[1]"/></li></ul>
+                    </div>
+                </section>
+                <aside class="mys_twin_side">
+                    <nav role="tablist">
+                        <button type="button" role="tab" t-att-aria-selected="state.tab === 'estado' ? 'true' : 'false'" t-att-class="{'active': state.tab === 'estado'}" t-on-click="() => state.tab = 'estado'">Estado</button>
+                        <button type="button" role="tab" t-att-aria-selected="state.tab === 'recojo' ? 'true' : 'false'" t-att-class="{'active': state.tab === 'recojo'}" t-on-click="() => state.tab = 'recojo'">Recojo</button>
+                        <button type="button" role="tab" t-att-aria-selected="state.tab === 'mejora' ? 'true' : 'false'" t-att-class="{'active': state.tab === 'mejora'}" t-on-click="() => state.tab = 'mejora'">Mejora</button>
+                    </nav>
+
+                    <div t-if="state.tab === 'estado' and !detalle" class="mys_twin_panel">
+                        <div class="mys_twin_total"><b><t t-esc="num(state.datos.resumen.ocupacion, 0)"/> %</b><span>del espacio ocupado<br/><t t-esc="num(state.datos.resumen.m3)"/> de <t t-esc="num(state.datos.resumen.capacidad_m3)"/> m³</span></div>
+                        <div class="mys_twin_floor" t-foreach="[1, 2]" t-as="p" t-key="p"><span>Piso <t t-esc="p"/></span>
+                            <div class="barra"><i t-att-class="nivelAlerta(state.datos.resumen.por_piso[p])" t-attf-style="width: #{Math.min(100, state.datos.resumen.por_piso[p])}%"/></div><b><t t-esc="num(state.datos.resumen.por_piso[p], 0)"/> %</b></div>
+                        <h2>Requiere atención</h2>
+                        <p t-if="!state.datos.alertas.length" class="mys_twin_note">Nada por ahora.</p>
+                        <button type="button" t-foreach="state.datos.alertas" t-as="a" t-key="a_index" class="mys_twin_alert" t-att-class="a.nivel" t-att-disabled="!a.codigo or state.cargando" t-on-click="() => this.verAlerta(a)" t-esc="a.texto"/>
+                        <p class="mys_twin_note">Haga clic en una pila de cajas para ver qué contiene.</p>
+                        <button type="button" class="mys_twin_link" t-on-click="() => state.supuestos = !state.supuestos">¿Qué es real y qué es estimado?</button>
+                        <ul t-if="state.supuestos" class="mys_twin_assume"><li t-foreach="plano.supuestos" t-as="s" t-key="s" t-esc="s"/></ul>
+                    </div>
+
+                    <div t-if="state.tab === 'estado' and detalle" class="mys_twin_panel">
+                        <button type="button" class="mys_twin_link" t-on-click="() => this.elegir(null)"><i class="fa fa-arrow-left"/> Todo el local</button>
+                        <h2 class="grande" t-esc="detalle.codigo === 'RECEPCION' ? 'Por ubicar' : detalle.codigo"/>
+                        <p class="mys_twin_note">Piso <t t-esc="detalle.piso"/>, <t t-esc="detalle.sala.toLowerCase()"/>. Basado en <t t-esc="detalle.origen"/>.</p>
+                        <div t-if="niveles.length > 1" class="mys_twin_levels" role="group" aria-label="Nivel de la pila"><button type="button" t-foreach="niveles" t-as="c" t-key="c" t-att-class="{'active': c === state.elegida}" t-on-click="() => this.elegir(c)">Nivel <t t-esc="plano.ubicaciones[c].nivel"/></button></div>
+                        <div class="mys_twin_floor"><span>Ocupado</span><div class="barra"><i t-att-class="nivelAlerta(detalle.ocupacion)" t-attf-style="width: #{Math.min(100, detalle.ocupacion)}%"/></div><b><t t-esc="num(detalle.ocupacion, 0)"/> %</b></div>
+                        <p class="mys_twin_note"><t t-esc="num(detalle.m3, 2)"/> de <t t-esc="num(detalle.capacidad_m3, 2)"/> m³. <t t-if="detalle.ocupacion > 100">Odoo registra más de lo que cabe aquí.</t></p>
+                        <p t-if="!detalle.productos.length" class="mys_twin_note">No hay stock en esta ubicación.</p>
+                        <ul class="mys_twin_products"><li t-foreach="detalle.productos" t-as="p" t-key="p.id">
+                            <div><b t-esc="p.nombre"/><small><t t-esc="p.sku"/> · clase <t t-esc="p.clase"/> · <t t-esc="num(p.m3, 2)"/> m³<t t-if="p.fuera_de_zona"> · fuera de su zona</t></small></div>
+                            <span><t t-esc="num(p.cantidad)"/><small t-if="p.reservado"><t t-esc="num(p.reservado)"/> reservadas</small></span>
+                            <button type="button" t-on-click="() => { state.mover = p; state.simulacion = null; }">Simular cambio</button></li></ul>
+                        <form t-if="state.mover" class="mys_twin_sim" t-on-submit.prevent="simular">
+                            <b>¿Y si movemos <t t-esc="state.mover.sku"/>?</b>
+                            <label>A la ubicación <select t-model="state.destino" required="1"><option value="">Elegir</option><option t-foreach="codigos" t-as="c" t-key="c" t-att-value="c" t-esc="c"/></select></label>
+                            <button class="btn btn-primary btn-sm" t-att-disabled="!state.destino">Simular</button>
+                            <p t-if="state.simulacion" t-att-class="state.simulacion.cabe ? 'bueno' : 'malo'">
+                                <t t-if="state.simulacion.cabe">Cabe: <t t-esc="state.simulacion.hacia"/> quedaría al <t t-esc="num(state.simulacion.ocupacion_final, 0)"/> %.</t>
+                                <t t-else="">No cabe: <t t-esc="state.simulacion.hacia"/> llegaría al <t t-esc="num(state.simulacion.ocupacion_final, 0)"/> %.</t>
+                                Cada viaje pasaría de <t t-esc="num(state.simulacion.metros_antes)"/> a <t t-esc="num(state.simulacion.metros_despues)"/> m. Con <t t-esc="state.simulacion.visitas_90d"/> salidas en 90 días, la diferencia es de <t t-esc="num(Math.abs(state.simulacion.ahorro_90d), 0)"/> m <t t-esc="state.simulacion.ahorro_90d >= 0 ? 'menos' : 'más'"/>.</p>
+                            <small>Es una simulación: no mueve nada.</small></form>
+                    </div>
+
+                    <div t-if="state.tab === 'recojo'" class="mys_twin_panel">
+                        <p class="mys_twin_note">Marque una o varias entregas. El camino sale de la mesa de despacho y vuelve a ella.</p>
+                        <t t-if="state.ruta"><div class="mys_twin_total"><b><t t-esc="num(state.ruta.metros, 0)"/> m</b><span>de caminata<br/>unos <t t-esc="num(state.ruta.minutos, 0)"/> minutos</span></div>
+                            <ol class="mys_twin_stops"><li t-foreach="state.ruta.paradas" t-as="p" t-key="p.n"><b>Piso <t t-esc="p.piso"/>, <t t-esc="p.sala.toLowerCase()"/></b>
+                                <span t-foreach="p.items" t-as="i" t-key="i_index"><t t-esc="num(i.cantidad)"/> × <t t-esc="i.sku"/> en <t t-esc="i.ubicacion === 'RECEPCION' ? 'recepción (sin ubicar)' : i.ubicacion"/></span></li></ol>
+                            <p t-if="!state.ruta.paradas.length" class="mys_twin_note">No hay nada reservado que recoger.</p>
+                            <p t-foreach="state.ruta.faltantes" t-as="f" t-key="f_index" class="mys_twin_alert alta">Faltan <t t-esc="num(f.falta)"/> de <t t-esc="f.sku"/>.</p></t>
+                        <p t-if="!state.datos.entregas.length" class="mys_twin_note">No hay entregas pendientes.</p>
+                        <label t-foreach="state.datos.entregas" t-as="e" t-key="e.id" class="mys_twin_pick"><input type="checkbox" t-att-checked="state.entregas.includes(e.id)" t-att-disabled="state.cargando" t-on-change="() => this.marcar(e.id)"/>
+                            <span><b t-esc="e.cliente"/><small><t t-esc="e.venta"/> · <t t-esc="e.domicilio ? 'a domicilio' : 'recoge en tienda'"/><t t-if="!e.lista"> · falta stock</t></small></span></label>
+                    </div>
+
+                    <div t-if="state.tab === 'mejora'" class="mys_twin_panel">
+                        <p class="mys_twin_note">Compara cómo está guardada la mercadería con un reacomodo que pone cerca lo que más sale y respeta lo que cabe en cada pila.</p>
+                        <button type="button" class="btn btn-primary" t-on-click="proponer">Calcular reacomodo</button>
+                        <t t-if="state.propuesta"><table class="mys_twin_compare"><thead><tr><th/><th>Hoy</th><th>Propuesto</th></tr></thead><tbody>
+                            <tr><th>Ubicaciones excedidas</th><td t-esc="state.propuesta.actual.excedidas"/><td t-esc="state.propuesta.propuesto.excedidas"/></tr>
+                            <tr><th>Caminata en 90 días (m)</th><td t-esc="num(state.propuesta.actual.metros_90d, 0)"/><td t-esc="num(state.propuesta.propuesto.metros_90d, 0)"/></tr></tbody></table>
+                            <p class="mys_twin_note">Habría que mover <t t-esc="state.propuesta.movimientos"/> de <t t-esc="state.propuesta.productos"/> productos. Almacén decide y valida el traslado en «Almacén y ubicaciones».</p>
+                            <button type="button" class="mys_twin_link" t-on-click="abrirUbicaciones">Ir a Almacén y ubicaciones</button></t>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </t>
+</templates>

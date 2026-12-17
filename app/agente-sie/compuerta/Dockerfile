@@ -7,5 +7,5 @@ COPY app ./app
 RUN useradd --create-home compuerta && mkdir -p /data && chown compuerta /data
 USER compuerta
 EXPOSE 8000
-HEALTHCHECK --interval=15s --timeout=5s --retries=5 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vivo', timeout=4)"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=5 CMD python -I -S -c "import socket; s=socket.create_connection(('127.0.0.1',8000),4); s.sendall(b'GET /vivo HTTP/1.0\\r\\n\\r\\n'); assert b' 200 ' in s.recv(64)"
 CMD ["uvicorn", "app.main:app_desde_entorno", "--factory", "--host", "0.0.0.0", "--port", "8000"]

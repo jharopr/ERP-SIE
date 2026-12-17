@@ -67,7 +67,7 @@ def cargar_catalogo(path=None):
     return guardado[1]
 
 
-def registrar_catalogo(app, exigir, fuente, huella_agente=None):
+def registrar_catalogo(app, exigir, fuente, huella_agente=None, stock_de=None):
     @app.get('/catalogo')
     def buscar(request: Request, q: str = Query(default='', max_length=100), limite: int = Query(default=15, ge=1, le=50),
                quien=Depends(exigir('VENTAS', 'GERENCIA'))):
@@ -82,9 +82,16 @@ def registrar_catalogo(app, exigir, fuente, huella_agente=None):
             current = fuente.productos([p['sku'] for p in matches[:limite]])
         except DependenciaNoDisponible:
             raise HTTPException(503, 'Odoo no responde; no se pueden verificar precios.')
+        # El stock va en la misma respuesta: cada consulta extra del agente es otra vuelta al modelo (3 a 9 s).
+        # Si no se puede leer, se omite y lo dice la nota; nunca se muestra como cero.
+        try:
+            stock = stock_de(list(current)) if stock_de and current else {}
+        except DependenciaNoDisponible:
+            stock = {}
         if huella_agente:
             huella_agente(request, quien, q.encode(), None)
         return {'coincidencias':len(matches), 'productos':[{'sku':p['sku'], 'nombre': current[p['sku']].get('name', p['nombre']),
-                'categoria':p['categoria'], 'precio':dinero(current[p['sku']]['list_price']), 'moneda':current[p['sku']]['currency']}
+                'categoria':p['categoria'], 'precio':dinero(current[p['sku']]['list_price']), 'moneda':current[p['sku']]['currency'],
+                **({'disponible': round(stock[p['sku']]['fisico'] - stock[p['sku']]['reservado'], 2)} if p['sku'] in stock else {})}
                 for p in matches[:limite] if p['sku'] in current and current[p['sku']]['active']],
-                'nota':'Precios leídos de Odoo. Para disponibilidad use la herramienta específica. No se reserva stock.'}
+                'nota':'Precios y stock disponible leídos de Odoo ahora.' if stock else 'Precios leídos de Odoo. El stock no se pudo leer: no significa que no haya.'}

@@ -37,13 +37,13 @@ El menú lateral y las reglas de registro filtran por rol. Los libros (que muest
 - **Antigüedad del stock**: días desde el último ingreso.
 - **Tiempo estimado de salida**: el disponible dividido entre las ventas diarias de los últimos 90 días.
 
-## 4. Despacho a domicilio en cuatrimoto
+## 4. Despacho a domicilio en trimoto
 
 - **Dónde se registra el lugar de entrega:** en la **cotización**, porque ahí el cliente acepta las condiciones. Se elige «Recojo en tienda» o «Envío a domicilio». Si es envío, se completan la dirección, el distrito, una referencia y la entrega prometida. El distrito se propone desde la ficha del cliente.
   - No se puede presentar la cotización (botón 1) sin dirección y distrito si es envío a domicilio.
   - El lead puede traer la dirección, pero **la confirmación es en la cotización**.
 - **Planificar rutas de hoy** (`Rutas de reparto`) hace tres cosas:
-  1. **Qué entra en la cuatrimoto**: una mochila 0/1 por programación dinámica, con 180 kg y 0,40 m³ de capacidad. Prioriza lo comprometido para hoy y lo atrasado, y si sobran entregas arma otro viaje.
+  1. **Qué entra en la trimoto**: una mochila 0/1 por programación dinámica, con 180 kg y 0,40 m³ de capacidad. Prioriza lo comprometido para hoy y lo atrasado, y si sobran entregas arma otro viaje.
   2. **Camino más corto**: **Dijkstra** sobre el grafo de distritos de Lima (23 zonas y 49 tramos).
   3. **Orden de visita**: vecino más cercano y mejora **2-opt**. Sale de la tienda y vuelve a la tienda.
 - **Hoja de ruta en PDF.** En cada parada el repartidor marca «Entregado», lo que valida la salida y registra quién y cuándo. Si marca «No entregado», nace la excepción ENTREGA_NO_REALIZADA.
@@ -211,7 +211,7 @@ Odoo (chat «Agente de operaciones») ─► webhook n8n /mys-agente-operaciones
 | Historial para aprender (360 cotizaciones) | **Sintético**, semilla 2026, efectos documentados en `scm_reposicion.py` | Tasa de concreción de aproximadamente 40 % |
 | Cotizaciones reales cerradas (15) | Odoo (demo) | Se suman al historial |
 | Coordenadas de distritos de Lima | **Aproximadas**, de referencia pública general | Km = distancia en línea recta × 1,3 |
-| Cuatrimoto | **Sintético** | 180 kg; 0,40 m³; 22 km/h; S/ 0,45 por km |
+| Trimoto | **Sintético** | 180 kg; 0,40 m³; 22 km/h; S/ 0,45 por km |
 | Costo de pedido S/ 60 y costo de mantener 25 % anual | **Supuesto** configurable en la compañía | — |
 | Plan de cuentas PCGE, IGV 18 % y tipos de comprobante | Localización oficial `l10n_pe` de Odoo | — |
 

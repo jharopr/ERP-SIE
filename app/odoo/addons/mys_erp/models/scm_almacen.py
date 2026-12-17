@@ -1,7 +1,8 @@
 """Almacén: ubicaciones codificadas, clasificación ABC y ubicación según rotación (slotting).
 
 Código de ubicación ZONA-RACK-NIVEL (p. ej. A-01-2), con código de barras igual al código. La zona A está
-junto a la puerta de despacho y guarda lo que más se vende; la C, al fondo, lo que casi no rota.
+en el primer piso, junto a la puerta de despacho, y guarda lo que más se vende; la B y la C están en el segundo piso
+y la C, al fondo, guarda lo que casi no rota. El plano y la capacidad de cada bloque salen de static/gemelo/plano.json.
 """
 from datetime import timedelta
 
@@ -9,8 +10,9 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
 from .algoritmos import clasificar_abc
+from .gemelo import VOLUMEN_SIN_DATO
 
-ZONAS = [('A', 'A · alta rotación (junto a despacho)'), ('B', 'B · rotación media'), ('C', 'C · baja rotación (fondo)')]
+ZONAS = [('A', 'A · alta rotación (1.er piso, junto a despacho)'), ('B', 'B · rotación media (2.º piso)'), ('C', 'C · baja rotación (2.º piso, fondo)')]
 
 
 class StockLocation(models.Model):
@@ -45,24 +47,27 @@ class ProductProduct(models.Model):
         por_sku = {p.default_code: p for p in productos}
         clases = clasificar_abc({p['sku']: p['vendidas'] * p['precio'] for p in datos['productos']})
         almacen = self.env['stock.warehouse'].sudo().search([('company_id', '=', self.env.company.id)], limit=1)
-        racks = {z: self.env['stock.location'].sudo().search([('mys_zona', '=', z), ('location_id', 'child_of', almacen.lot_stock_id.id)],
-                                                             order='mys_distancia_m, mys_codigo') for z, _n in ZONAS}
+        ubicaciones = {l.mys_codigo: l for l in self.env['stock.location'].sudo().search([
+            ('mys_zona', '!=', False), ('location_id', 'child_of', almacen.lot_stock_id.id)])}
         ingresos = {}
         for move in self.env['stock.move'].sudo().search([('state', '=', 'done'), ('picking_code', '=', 'incoming'),
                                                           ('product_id', 'in', productos.ids)], order='date desc'):
             ingresos.setdefault(move.product_id.id, move.date.date())
         hoy = fields.Date.context_today(self)
-        contador = {z: 0 for z, _n in ZONAS}
         reubicar = []
         Putaway = self.env['stock.putaway.rule'].sudo()
-        for fila in sorted(datos['productos'], key=lambda p: -p['vendidas'] * p['precio']):
+        filas = sorted(datos['productos'], key=lambda p: (-p['vendidas'] * p['precio'],
+                                                          -por_sku[p['sku']].qty_available * por_sku[p['sku']].volume if p['sku'] in por_sku else 0))
+        # Cada producto va a la ubicación más cercana de su zona donde cabe (capacidad medida en el plano del local).
+        destinos = self.env['mys.gemelo'].asignar([
+            (f['sku'], clases[f['sku']], por_sku[f['sku']].qty_available * (por_sku[f['sku']].volume or VOLUMEN_SIN_DATO))
+            for f in filas if f['sku'] in por_sku])
+        for fila in filas:
             prod = por_sku.get(fila['sku'])
             if not prod:
                 continue
             clase = clases[fila['sku']]
-            lista = racks[clase] or racks['C']
-            destino = lista[contador[clase] % len(lista)] if lista else almacen.lot_stock_id
-            contador[clase] += 1
+            destino = ubicaciones.get(destinos[fila['sku']]) or almacen.lot_stock_id
             ingreso = ingresos.get(prod.id)
             ritmo = fila['vendidas'] / float(datos['dias'])
             prod.write({'mys_clase_abc': clase, 'mys_valor_vendido_90': fila['vendidas'] * fila['precio'],

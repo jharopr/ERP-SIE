@@ -8,6 +8,9 @@ from odoo.exceptions import UserError
 from odoo.osv import expression
 
 
+FAMILIAS_CON_DETALLE = 15
+
+
 class Gateway(models.AbstractModel):
     _inherit = 'mys.gateway'
 
@@ -89,8 +92,12 @@ class Gateway(models.AbstractModel):
                    decision.decision, decision.approver_id.display_name or _('Dueño'), detail=detail)
         remote_requests = set()
         by_request = {e.request_id: e.order_id for e in evaluations}
-        families = set(orders.mapped('mys_quotation_id')) - {False, ''}
-        for family in sorted(families):
+        # Cada cotización es una consulta a la compuerta: pedir las ~300 al abrir la pantalla tardaba más de un minuto.
+        families = list(dict.fromkeys(f for f in orders.sorted('id', reverse=True).mapped('mys_quotation_id') if f))
+        if len(families) > FAMILIAS_CON_DETALLE:
+            families = families[:FAMILIAS_CON_DETALLE]
+            warning = _('Se muestra el detalle de reglas de las %s cotizaciones más recientes. Busque un cliente o un número para ver el de otras.', FAMILIAS_CON_DETALLE)
+        for family in families:
             try:
                 remote = self._request('GET', '/bitacora?quotation_id=' + family)['eventos']
             except UserError:

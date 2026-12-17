@@ -10,11 +10,11 @@ import zipfile
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 SALIDA = RAIZ / 'documentos' / 'ef' / 'entregables' / 'GE703_EF_Agentes_G7_MYS.zip'
-INCLUIR = ['app/odoo/addons/mys_erp', 'app/odoo/seed_operaciones.py', 'app/odoo/seed_caso_final.py', 'app/odoo/seed_sistema.py',
+INCLUIR = ['app/odoo/addons/mys_erp', 'app/odoo/seed_operaciones.py', 'app/odoo/seed_caso_final.py', 'app/odoo/seed_practica.py', 'app/odoo/seed_sistema.py',
            'app/odoo/iniciar_odoo.sh', 'app/odoo/pruebas', 'app/agente-sie', 'app/scripts', 'app/nginx', 'app/datos',
-           'app/docs', 'app/compose.yaml', 'app/README.md', 'documentos/ef/GUIA_CARPETA_AGENTES.md',
-           'documentos/ef/GUION_VIDEO_5MIN.md', 'documentos/ef/DEMO_S15.md', 'documentos/ef/evidencias', 'app/evidencias/pc4']
-EXCLUIR = re.compile(r'(^|/)(\.env$|\.env\.|backups/|__pycache__/|node_modules/|\.pytest_cache/|.*\.pyc$|.*\.sqlite3)')
+           'app/docs', 'app/gemelo', 'app/compose.yaml', 'app/README.md', 'documentos/ef/GUIA_CARPETA_AGENTES.md',
+           'documentos/ef/GUION_VIDEO_5MIN.md', 'documentos/ef/DEMO_S15.md', 'documentos/ef/GUIA_ESTUDIO_AGENTES.md', 'documentos/ef/GE703_EF_Sistema_y_Agentes_G7_MYS.docx', 'documentos/ef/evidencias', 'app/evidencias/pc4']
+EXCLUIR = re.compile(r'(^|/)(\.env$|\.env\.|backups/|__pycache__/|node_modules/|\.pytest_cache/|.*\.pyc$|.*\.sqlite3|.*\.blend1$)')
 SECRETO = re.compile(rb'(AIza[0-9A-Za-z_\-]{30,}|sk-ant-[0-9A-Za-z_\-]{20,})')
 
 

@@ -3,7 +3,7 @@
 Se prueban por separado con pytest (tests/test_algoritmos.py) y los usan los modelos de Odoo:
 - dijkstra / matriz_distancias: camino más corto entre zonas de reparto sobre un grafo de tramos.
 - ordenar_paradas: orden de visita (vecino más cercano + mejora 2-opt) que sale y vuelve a la tienda.
-- mochila: qué entregas caben en la cuatrimoto (programación dinámica 0/1 por peso, con control de volumen).
+- mochila: qué entregas caben en la trimoto (programación dinámica 0/1 por peso, con control de volumen).
 - RegresionLogistica: probabilidad de que una cotización termine en venta.
 - politica_reposicion: punto de pedido, stock de seguridad, lote económico (EOQ) y cantidad sugerida.
 """

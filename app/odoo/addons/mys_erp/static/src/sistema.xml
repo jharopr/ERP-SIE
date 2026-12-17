@@ -4,13 +4,31 @@
         <xpath expr="//ActionContainer" position="before"><MysSidebar/></xpath>
         <xpath expr="//ActionContainer" position="after"><MysAgentBubble/></xpath>
     </t>
+    <!-- Debajo de una respuesta: opciones para elegir, pasos que hizo el agente y acciones que la persona aprueba. -->
+    <t t-name="mys.AgentExtras">
+        <span t-if="m.sinIa" class="mys_sin_ia"><i class="fa fa-bolt"/> Respuesta sin IA: solo reglas</span>
+        <div t-if="m.opciones and m.opciones.length" class="mys_options">
+            <button type="button" t-foreach="m.opciones" t-as="o" t-key="o_index" t-att-disabled="m.elegida or ocupado" t-att-class="{'elegida': m.elegida === o.etiqueta}"
+                t-on-click="() => { m.elegida = o.etiqueta; this.send(o.etiqueta); }"><b t-esc="o.nombre"/><small t-if="o.detalle" t-esc="o.detalle"/></button>
+        </div>
+        <div t-if="m.encargo" class="mys_task">
+            <button type="button" class="mys_task_toggle" t-on-click="() => { m.verPasos = !m.verPasos; }" t-att-aria-expanded="m.verPasos ? 'true' : 'false'">
+                <i t-att-class="'fa ' + (m.verPasos ? 'fa-chevron-down' : 'fa-chevron-right')"/> <t t-esc="m.encargo.pasos.length"/> pasos revisados en <t t-esc="(m.encargo.duracion_ms / 1000).toFixed(1)"/> s</button>
+            <ol t-if="m.verPasos"><li t-foreach="m.encargo.pasos" t-as="p" t-key="p.n" t-att-class="p.estado"><b t-esc="p.que"/><span t-esc="p.resultado"/></li></ol>
+            <div class="mys_task_actions"><t t-foreach="m.encargo.acciones" t-as="a" t-key="a_index">
+                <span t-if="a.hecha" class="mys_task_done"><i class="fa fa-check"/> <t t-esc="a.resultado"/></span>
+                <button t-else="" type="button" t-att-disabled="a.ocupada" t-on-click="() => this.aprobar(m.encargo, a_index)"><t t-esc="a.texto"/><small t-if="a.detalle" t-esc="a.detalle"/></button>
+                <span t-if="a.error" class="mys_task_error" t-esc="a.error"/>
+            </t></div>
+        </div>
+    </t>
     <t t-name="mys.AgentBubble">
         <div t-if="state.session and visible" class="mys_agent_float" t-att-class="{'open': state.open}">
             <section t-if="state.open" class="mys_agent_panel" role="dialog" t-att-aria-label="agente.nombre">
                 <header>
                     <span class="mys_agent_avatar"><i t-att-class="'fa ' + agente.icono"/></span>
                     <div class="mys_agent_who"><b t-esc="agente.nombre"/>
-                        <small><span class="mys_dot" t-att-class="{'enabled': habilitado}"/><t t-esc="habilitado ? 'En línea · solo consulta, decides tú' : 'No disponible ahora'"/></small></div>
+                        <small><span class="mys_dot" t-att-class="{'enabled': habilitado}"/><t t-esc="habilitado ? 'En línea · propone, tú decides' : 'Modo sin IA: preguntas frecuentes'"/></small></div>
                     <button type="button" title="Abrir en pantalla completa" aria-label="Abrir en pantalla completa" t-on-click="expandir"><i class="fa fa-expand"/></button>
                     <button type="button" title="Cerrar" aria-label="Cerrar" t-on-click="toggle"><i class="fa fa-times"/></button>
                 </header>
@@ -25,20 +43,20 @@
                         <p><b>Hola, soy el <t t-esc="agente.nombre"/>.</b><br/><t t-esc="agente.lema"/>.</p>
                         <p t-if="!habilitado" class="mys_agent_off" t-esc="state.session.agent.message"/>
                         <small>Prueba con:</small>
-                        <button type="button" t-foreach="agente.sugerencias" t-as="s" t-key="s" t-att-disabled="!habilitado" t-on-click="() => this.send(s)" t-esc="s"/>
+                        <button type="button" t-foreach="agente.sugerencias" t-as="s" t-key="s" t-on-click="() => this.send(s)" t-esc="s"/>
                     </div>
-                    <div t-foreach="chat.messages" t-as="m" t-key="m.id" class="mys_agent_msg" t-att-class="m.role"><div t-esc="m.text"/></div>
+                    <div t-foreach="chat.messages" t-as="m" t-key="m.id" class="mys_agent_msg" t-att-class="m.role"><div t-esc="m.text"/><t t-call="mys.AgentExtras"><t t-set="ocupado" t-value="chat.sending"/></t></div>
                     <div t-if="chat.sending" class="mys_agent_msg agent mys_typing" aria-label="El agente está escribiendo"><span/><span/><span/></div>
                     <div t-ref="fin"/>
                 </div>
                 <form t-on-submit.prevent="() => this.send()" class="mys_agent_input">
-                    <textarea t-model="chat.message" t-on-keydown="keydown" rows="1" maxlength="4000" placeholder="Escribe tu consulta…" t-att-disabled="!habilitado or chat.sending" aria-label="Mensaje al agente"/>
-                    <button type="submit" class="btn btn-primary" aria-label="Enviar" t-att-disabled="!habilitado or chat.sending or !chat.message.trim()"><i class="fa fa-arrow-up"/></button>
+                    <textarea t-model="chat.message" t-on-keydown="keydown" rows="1" maxlength="4000" placeholder="Escribe tu consulta…" t-att-disabled="chat.sending" aria-label="Mensaje al agente"/>
+                    <button type="submit" class="btn btn-primary" aria-label="Enviar" t-att-disabled="chat.sending or !chat.message.trim()"><i class="fa fa-arrow-up"/></button>
                 </form>
             </section>
             <button type="button" class="mys_agent_fab" t-on-click="toggle" t-att-aria-label="state.open ? 'Cerrar agente' : 'Abrir ' + agente.nombre">
                 <i t-att-class="'fa ' + (state.open ? 'fa-times' : agente.icono)"/>
-                <span t-if="!state.open" class="mys_agent_fab_label"><t t-esc="agente.nombre"/><small t-esc="habilitado ? '¿En qué te ayudo?' : 'No disponible'"/></span>
+                <span t-if="!state.open" class="mys_agent_fab_label"><t t-esc="agente.nombre"/><small t-esc="habilitado ? '¿En qué te ayudo?' : 'Modo sin IA'"/></span>
                 <span t-if="!state.open and hayNuevo" class="mys_agent_new"/>
             </button>
         </div>
@@ -256,10 +274,10 @@
                     <div class="mys_agent_status" t-att-class="{'enabled': state.data.agent.enabled}"><span class="mys_dot" t-att-class="{'enabled': state.data.agent.enabled}"/><b t-esc="state.data.agent.code === 'CUOTA_AGOTADA' ? 'Agente sin cuota' : state.data.agent.enabled ? 'Agente habilitado' : 'Agente deshabilitado'"/><span t-esc="state.data.agent.message"/></div>
                     <div class="mys_chat_messages" aria-live="polite">
                         <div t-if="!state.messages.length" class="mys_chat_welcome"><i class="fa fa-commenting-o"/><h2>¿Qué necesitas consultar?</h2><p t-if="state.page === 'agent'">Prueba: «Busca radios con pantalla» o «Consulta el stock de RAD-7BT».</p><p t-elif="state.page === 'agent_ceo'">Prueba: «Resume el caso CASO-2026-001 y dime qué decisión debo tomar».</p><p t-else="">Prueba: «¿Qué debo reponer esta semana?» o «¿En qué va el caso y quién tiene que actuar?».</p><small>El agente acompaña la gestión. Las aprobaciones se realizan en Decisiones del dueño.</small></div>
-                        <div t-foreach="state.messages" t-as="m" t-key="m.id" class="mys_bubble" t-att-class="m.role"><b t-esc="m.role === 'user' ? 'Tú' : state.page === 'agent_ops' ? 'Agente de operaciones' : state.page === 'agent_ceo' ? 'Agente CEO' : 'Agente SIE'"/><div t-esc="m.text"/></div>
+                        <div t-foreach="state.messages" t-as="m" t-key="m.id" class="mys_bubble" t-att-class="m.role"><b t-esc="m.role === 'user' ? 'Tú' : state.page === 'agent_ops' ? 'Agente de operaciones' : state.page === 'agent_ceo' ? 'Agente CEO' : 'Agente SIE'"/><div t-esc="m.text"/><t t-call="mys.AgentExtras"><t t-set="ocupado" t-value="state.sending"/></t></div>
                         <div t-if="state.sending" class="mys_bubble agent">Consultando…</div><div t-ref="chatEnd"/>
                     </div>
-                    <form t-on-submit.prevent="send" class="mys_chat_input"><textarea t-model="state.message" t-on-keydown="keydown" t-att-disabled="!state.data.agent.enabled || state.sending" placeholder="Escribe tu consulta…" maxlength="4000" rows="2" aria-label="Mensaje al agente"/><button class="btn btn-primary" t-att-disabled="!state.data.agent.enabled || state.sending || !state.message.trim()">Enviar <i class="fa fa-arrow-up"/></button></form>
+                    <form t-on-submit.prevent="() => this.send()" class="mys_chat_input"><textarea t-model="state.message" t-on-keydown="keydown" t-att-disabled="state.sending" placeholder="Escribe tu consulta…" maxlength="4000" rows="2" aria-label="Mensaje al agente"/><button class="btn btn-primary" t-att-disabled="state.sending || !state.message.trim()">Enviar <i class="fa fa-arrow-up"/></button></form>
                 </section>
             </t>
             <footer class="mys_footer">MS Power Audio · Importaciones MYS Hermanos <span>Odoo Community · Agente SIE · GE703 / G7</span></footer>

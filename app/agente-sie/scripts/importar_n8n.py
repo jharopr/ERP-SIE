@@ -18,6 +18,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "scripts"))
@@ -27,6 +28,11 @@ from ejecutar_casos import leer_env  # noqa: E402
 
 def compose(*args, entrada=None, check=True):
     r = subprocess.run(["docker", "compose", *args], cwd=RAIZ.parent, input=entrada, capture_output=True, text=True)
+    for _ in range(3):      # n8n está en marcha y a veces tiene su SQLite ocupada unos segundos
+        if not r.returncode or "SQLITE_BUSY" not in r.stdout + r.stderr:
+            break
+        time.sleep(6)
+        r = subprocess.run(["docker", "compose", *args], cwd=RAIZ.parent, input=entrada, capture_output=True, text=True)
     if check and r.returncode:
         print(r.stdout, r.stderr)
         raise SystemExit(f"Falló: docker compose {' '.join(args[:4])}…")

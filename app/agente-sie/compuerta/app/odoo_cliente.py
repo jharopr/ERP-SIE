@@ -8,12 +8,16 @@ Cualquier falla de red, autenticación o tiempo (> timeout) se traduce en
 from __future__ import annotations
 
 import http.client
+import logging
 import re
 import socket
 import threading
 import time
 import unicodedata
 import xmlrpc.client
+
+
+registro = logging.getLogger("uvicorn.error")
 
 
 def _normalizar(texto: str) -> str:
@@ -61,11 +65,25 @@ class OdooCliente:
                                          transport=_TransporteConTimeout(self.timeout, self.url.startswith("https")))
 
     def _call(self, fn):
-        try:
-            return fn()
-        except (OSError, socket.timeout, http.client.HTTPException, xmlrpc.client.ProtocolError, xmlrpc.client.Fault) as exc:
-            self._uid = None
-            raise DependenciaNoDisponible(type(exc).__name__) from exc
+        """Solo hay lecturas, así que repetir es seguro: si la conexión se corta se reintenta una vez. Un tiempo agotado
+        no se repite (haría esperar el doble a la persona)."""
+        for intento in (1, 2):
+            try:
+                return fn()
+            except xmlrpc.client.Fault as exc:
+                # Odoo sí respondió, con un error. Volver a entrar cuesta ~2 s: solo se hace si rechazó la sesión.
+                if "AccessDenied" in str(exc.faultString) or "Access Denied" in str(exc.faultString):
+                    self._uid = None
+                registro.error("Odoo devolvió un error: %s", str(exc.faultString).strip().splitlines()[-1][:300])
+                raise DependenciaNoDisponible("Fault") from exc
+            except (TimeoutError, socket.timeout) as exc:
+                registro.warning("Odoo no respondió en %s s", self.timeout)
+                raise DependenciaNoDisponible(type(exc).__name__) from exc
+            except (OSError, http.client.HTTPException, xmlrpc.client.ProtocolError) as exc:
+                if intento == 2:
+                    self._uid = None
+                    raise DependenciaNoDisponible(type(exc).__name__) from exc
+                time.sleep(.3)
 
     def _uid_actual(self):
         if self._uid is None:

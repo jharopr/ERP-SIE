@@ -19,8 +19,11 @@
 | Agente de operaciones (chat) | `app/agente-sie/n8n/workflows/W6_agente_operaciones.json` | Consulta en lenguaje natural reposición, compras, mantenimiento, rutas, caja, factura y caso |
 | Prompts de los agentes de IA | `app/agente-sie/n8n/prompts/` | `system_prompt_agente.md` (comercial), `system_prompt_operaciones.md`, `system_prompt_ceo.md` |
 | Compuerta (API de solo lectura) | `app/agente-sie/compuerta/app/operaciones.py` | Endpoints `/ops/*` que usan los agentes de IA; nunca escriben en Odoo |
+| Encargos y reconocimiento de nombres | `app/agente-sie/compuerta/app/encargos.py`, `entender.py`, `sin_ia.py` | Un objetivo en varios pasos, hablar sin códigos y respaldo por reglas si falla la IA |
+| Gemelo digital 3D | `app/gemelo/`, `models/gemelo.py`, `static/src/gemelo.js` | Local de dos pisos con el stock de Odoo, recorridos y simulación. Ver `app/docs/GEMELO_DIGITAL.md` |
+| Análisis del sistema | `app/docs/ANALISIS_SISTEMA.md` | Chatbot y agente, arquitectura, rapidez, puntos débiles y crecimiento |
 | Datos de prueba | `app/odoo/seed_operaciones.py`, `app/odoo/seed_caso_final.py` | Escenario sintético reproducible: proveedores, compras, ventas, equipos de la PC3 y casos |
-| Pruebas | `app/odoo/pruebas/`, `app/agente-sie/compuerta/tests/` | 7 pruebas de algoritmos y 73 de la compuerta |
+| Pruebas | `app/odoo/pruebas/`, `app/agente-sie/compuerta/tests/` | 7 pruebas de algoritmos y 86 de la compuerta |
 | Evidencias | `documentos/ef/evidencias/` | Recorrido completo del caso de referencia (`recorrido_CASO-2026-001.txt`), factura en PDF y capturas |
 | Documentación | `app/docs/PC4_OPERACIONES_FINANZAS.md`, `documentos/ef/` | Procesos, reglas, datos sintéticos, guion del video y de la demo |
 
@@ -32,6 +35,8 @@
 - **Caso de contraste: CASO-2026-002.** Venta S00001 con recojo en tienda. Sirve para mostrar una factura **bloqueada** por falta de entrega aceptada.
 - **Datos sintéticos:** proveedores y sus RUC, compras, extracto bancario, kilometraje, fechas y costos de mantenimiento, costo del transporte tercero (S/ 25) e historial para aprender. Ver la sección 7 del informe.
 - **Hechos declarados por el propietario (PC3):** las sedes en La 50 y Carabayllo, la trimoto sin preventivo en un año y las fuentes 7POWER.
+- **Escenarios de práctica (opcionales, sintéticos):** `python scripts/seed_practica.py` respalda la base y agrega cuatro ventas a domicilio para ver la capacidad de la trimoto y las rutas, un equipo por vencer y otro en reparación. Se vuelve al estado del caso con `python scripts/restaurar.py backups/<carpeta>`. Casos y preguntas por agente: `GUIA_ESTUDIO_AGENTES.md`.
+- **Chats de los agentes:** aparecen como burbuja abajo a la derecha de cada pantalla, con el agente que corresponde a esa pantalla y al rol.
 
 ## 3. Cómo revisar el caso (unos 10 minutos)
 

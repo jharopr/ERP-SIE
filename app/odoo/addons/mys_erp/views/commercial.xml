@@ -146,7 +146,7 @@
         <field name="view_mode">list,form</field>
         <field name="view_id" ref="view_sales_list" />
         <field name="search_view_id" ref="view_sales_search" />
-        <field name="domain">[('client_order_ref', '=like', 'COT-%'), '|', ('state', '=', 'sale'), ('mys_confirmed_at', '!=', False)]</field>
+        <field name="domain">['|', ('state', '=', 'sale'), ('mys_confirmed_at', '!=', False)]</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Todavía no hay ventas confirmadas</p>
             <p>Confirma una cotización vigente, aceptada y validada para generar la venta.</p>

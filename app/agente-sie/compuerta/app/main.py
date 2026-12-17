@@ -12,7 +12,7 @@ import json
 import re
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -233,6 +233,25 @@ def crear_app(config: Config | None = None, fuente=None, reloj=ahora_lima) -> Fa
         return {"sku": sku, "fisico": e(float(stock["fisico"])), "reservado": e(float(stock["reservado"])),
                 "disponible": e(float(stock["fisico"] - stock["reservado"])), "ubicacion": config.ubicacion_id,
                 "observed_at": reloj().isoformat()}
+
+    def stock_de(sku):
+        """Un SKU → su stock; una lista → {sku: stock} en una sola lectura."""
+        ubicacion = repo.mapa("ubicacion", config.ubicacion_id)
+        if repo.simular_caida() or not ubicacion:
+            raise DependenciaNoDisponible("simulada o sin ubicación")
+        if isinstance(sku, list):
+            return fuente.stock(sku, int(ubicacion))
+        return fuente.stock([sku], int(ubicacion))[sku]
+
+    @app.get("/disponibilidad-buscar")
+    def disponibilidad_buscar(request: Request, producto: str = Query(min_length=2, max_length=100),
+                              quien: Identidad = Depends(exigir("VENTAS", "GERENCIA"))):
+        """Stock por nombre: reconoce el producto y, si hay varios parecidos, devuelve opciones."""
+        elegido, duda = app.state.identificar_uno(quien, producto, "producto")
+        if duda:
+            return duda
+        r = disponibilidad(elegido["clave"], request, quien)
+        return {**r, "nombre": elegido["nombre"]} if isinstance(r, dict) else r
 
     @app.post("/solicitudes")
     async def solicitudes(request: Request, quien: Identidad = Depends(exigir("VENTAS"))):
@@ -552,17 +571,21 @@ def crear_app(config: Config | None = None, fuente=None, reloj=ahora_lima) -> Fa
         from .panel import registrar_panel
         registrar_panel(app, config, repo, fuente, ejecutar, escalar, decidir_escalamiento, reloj)
     from .catalogo import registrar_catalogo
-    registrar_catalogo(app, exigir, fuente, huella_agente)
+    registrar_catalogo(app, exigir, fuente, huella_agente, stock_de)
     from .lenguaje_natural import registrar_lenguaje_natural
     registrar_lenguaje_natural(app, config, repo, exigir, fuente, ejecutar, con_senales, huella_agente, reloj)
     from .aprendizaje import registrar_aprendizaje
     aprendizaje = registrar_aprendizaje(app, config, repo, exigir, fuente, reloj)
     from .analisis import registrar_analisis
     registrar_analisis(app, config, repo, exigir, fuente, huella_agente)
+    from .encargos import registrar_encargos
+    registrar_encargos(app, config, repo, exigir, fuente, huella_agente, reloj)
     from .operaciones import registrar_operaciones
     registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, reloj)
     from .propuestas import registrar_propuestas
     registrar_propuestas(app, config, repo, exigir, fuente, huella_agente, reloj, aprendizaje)
+    from .sin_ia import registrar_sin_ia
+    registrar_sin_ia(app, exigir, fuente, stock_de)
     return app
 
 

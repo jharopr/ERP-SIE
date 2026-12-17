@@ -53,8 +53,17 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
 
     @app.get("/ops/compras")
     def compras(request: Request, estado: str = Query(default="abiertas", pattern="^(abiertas|atrasadas|todas|borrador)$"),
-                quien=Depends(exigir(*OPS))):
-        return leer(request, quien, "agente_compras", estado, estado=estado)
+                sobre: str = Query(default="", max_length=80), quien=Depends(exigir(*OPS))):
+        if not sobre.strip():
+            return leer(request, quien, "agente_compras", estado, estado=estado)
+        elegido, duda = app.state.identificar_uno(quien, sobre, "compra", "proveedor", "producto")
+        if duda:
+            return duda
+        # Se busca en todas: quien pregunta por una compra concreta la quiere ver aunque ya esté cerrada.
+        ordenes = leer(request, quien, "agente_compras", sobre, estado="todas", limite=40)["ordenes"]
+        calza = {"compra": lambda o: o["oc"] == elegido["clave"], "proveedor": lambda o: o["proveedor"] == elegido["nombre"],
+                 "producto": lambda o: any(l["sku"] == elegido["clave"] for l in o["lineas"])}[elegido["tipo"]]
+        return {"sobre": elegido["nombre"], "ordenes": [o for o in ordenes if calza(o)]}
 
     @app.get("/ops/comprobantes")
     def comprobantes(request: Request, texto: str = Query(default="", max_length=80),
@@ -64,7 +73,11 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
     @app.get("/ops/ubicacion")
     def ubicacion(request: Request, producto: str = Query(min_length=2, max_length=80),
                   quien=Depends(exigir("ALMACEN", "COMPRAS", "GERENCIA"))):
-        return leer(request, quien, "agente_ubicacion", producto, producto=producto)
+        elegido, duda = app.state.identificar_uno(quien, producto, "producto")
+        if duda:
+            return duda
+        datos = leer(request, quien, "agente_ubicacion", elegido["clave"], producto=elegido["clave"])
+        return {**datos, "productos": [p for p in datos.get("productos", []) if p["sku"] == elegido["clave"]]}
 
     @app.get("/ops/rutas")
     def rutas(request: Request, fecha: str = Query(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$"),
@@ -89,16 +102,30 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
         return leer(request, quien, "agente_excepciones", estado, estado=estado)
 
     @app.get("/ops/caso")
-    def caso(request: Request, codigo: str = Query(default="", pattern=r"^(CASO-\d{4}-\d{3})?$"), quien=Depends(exigir(*OPS))):
+    def caso(request: Request, codigo: str = Query(default="", max_length=80), quien=Depends(exigir(*OPS))):
+        if codigo.strip():
+            elegido, duda = app.state.identificar_uno(quien, codigo, "caso")
+            if duda:
+                return duda
+            codigo = elegido["clave"]
         return leer(request, quien, "agente_caso", codigo, codigo=codigo)
 
     @app.get("/ops/mantenimiento")
     def mantenimiento(request: Request, activo: str = Query(default="", max_length=60),
                       quien=Depends(exigir("ALMACEN", "GERENCIA", "COMPRAS"))):
+        if activo.strip():
+            elegido, duda = app.state.identificar_uno(quien, activo, "equipo")
+            if duda:
+                return duda
+            activo = elegido["clave"]
         return leer(request, quien, "agente_mantenimiento", activo, activo=activo)
 
     @app.get("/ops/factura")
-    def factura(request: Request, venta: str = Query(pattern=r"^[Ss]\d{5}$"), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+    def factura(request: Request, venta: str = Query(min_length=2, max_length=80), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        elegido, duda = app.state.identificar_uno(quien, venta, "venta")
+        if duda:
+            return duda
+        venta = elegido["clave"]
         return leer(request, quien, "agente_factura", venta, venta=venta)
 
     @app.post("/ops/escalamientos")

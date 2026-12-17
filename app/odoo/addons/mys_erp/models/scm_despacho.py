@@ -1,9 +1,9 @@
-"""Despacho a domicilio en cuatrimoto: dónde entregar, qué cabe y en qué orden.
+"""Despacho a domicilio en trimoto: dónde entregar, qué cabe y en qué orden.
 
 - La modalidad (recojo en tienda o envío a domicilio) y el distrito se registran en la COTIZACIÓN, porque ahí el
   cliente acepta condiciones; se proponen desde la dirección del cliente (contacto o lead) y deben estar antes
   de «1. Preparar / enviar».
-- Planificar: elige las entregas que caben en la cuatrimoto (mochila 0/1 por peso y control de volumen,
+- Planificar: elige las entregas que caben en la trimoto (mochila 0/1 por peso y control de volumen,
   priorizando lo comprometido para hoy), calcula los caminos más cortos entre distritos con Dijkstra y ordena
   las paradas (vecino más cercano + 2-opt). Si no cabe todo, arma un segundo viaje.
 """
@@ -198,10 +198,10 @@ class HojaRuta(models.Model):
             restantes -= elegidas
         if excedidas and hojas:
             hojas[-1:].nota = (hojas[-1:].nota or '') + '\n' + _(
-                '%s entrega(s) superan la capacidad de la cuatrimoto (%s): dividir el despacho o usar otro vehículo.',
+                '%s entrega(s) superan la capacidad de la trimoto (%s): dividir el despacho o usar otro vehículo.',
                 len(excedidas), ', '.join(excedidas.mapped('name')))
         if restantes:
-            hojas[-1:].nota = (hojas[-1:].nota or '') + '\n' + _('%s entrega(s) no caben hoy en la cuatrimoto: quedan para el siguiente día.',
+            hojas[-1:].nota = (hojas[-1:].nota or '') + '\n' + _('%s entrega(s) no caben hoy en la trimoto: quedan para el siguiente día.',
                                                                 len(restantes))
         return hojas.ids
 

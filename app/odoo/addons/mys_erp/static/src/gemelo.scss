@@ -1,0 +1,50 @@
+.mys_twin { display: flex; flex-direction: column; height: 100%; min-height: 560px; background: #faf9f7; color: #282b32;
+    .mys_twin_head { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 28px 14px; background: #fff; border-bottom: 1px solid #e4e2de;
+        h1 { font-size: 20px; font-weight: 600; margin: 0; } p { margin: 3px 0 0; font-size: 12px; color: #6f6a66; } }
+    .mys_twin_search { position: relative; width: 340px; max-width: 45%; margin: 0; > i { position: absolute; left: 13px; top: 12px; color: #8b8279; }
+        input { width: 100%; padding: 9px 12px 9px 36px; border: 1px solid #d5d1cb; border-radius: 8px; font-size: 13px; background: #fff; &:focus { outline: 2px solid #b92331; outline-offset: -1px; } }
+        ul { position: absolute; z-index: 20; top: 42px; left: 0; right: 0; margin: 0; padding: 5px; list-style: none; background: #fff; border: 1px solid #ddd9d3; border-radius: 8px; box-shadow: 0 10px 28px rgba(40, 43, 50, .16); max-height: 320px; overflow-y: auto; }
+        li button { width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 6px; &:hover, &:focus-visible { background: #f8eceb; } }
+        b { display: block; font-size: 12px; font-weight: 600; } small { color: #6f6a66; } .vacio { padding: 10px; font-size: 12px; color: #6f6a66; } }
+    .mys_twin_error { margin: 12px 28px 0; }
+    .mys_twin_body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+    .mys_twin_stage { position: relative; min-width: 0; min-height: 420px; }
+    .mys_twin_canvas { position: absolute; inset: 0; canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; &:active { cursor: grabbing; } } }
+    .mys_twin_loading { position: absolute; inset: 0; display: grid; place-items: center; background: #e9e7e3; color: #6f6a66; font-size: 14px; }
+    .mys_twin_views, .mys_twin_layers > div { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: rgba(255, 255, 255, .94); border: 1px solid #ddd9d3; border-radius: 9px;
+        button { border: 0; background: none; padding: 7px 12px; border-radius: 6px; font-size: 12px; color: #55504c; &:hover { background: #f3f0ec; } &.active { background: #282b32; color: #fff; } &:focus-visible { outline: 2px solid #b92331; } } }
+    .mys_twin_views { position: absolute; top: 14px; left: 14px; }
+    .mys_twin_layers { position: absolute; bottom: 14px; left: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+        ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 7px 12px; list-style: none; font-size: 12px; background: rgba(255, 255, 255, .94); border-radius: 8px; } li { display: flex; align-items: center; gap: 6px; } i { width: 11px; height: 11px; border-radius: 3px; } }
+    .mys_twin_side { display: flex; flex-direction: column; min-height: 0; background: #fff; border-left: 1px solid #e4e2de;
+        > nav { display: flex; padding: 0 12px; border-bottom: 1px solid #e4e2de; button { flex: 1; border: 0; background: none; padding: 13px 4px 11px; font-size: 13px; color: #6f6a66; border-bottom: 2px solid transparent; &.active { color: #b92331; border-color: #b92331; font-weight: 600; } } } }
+    .mys_twin_panel { overflow-y: auto; padding: 18px 20px 96px; flex: 1; h2 { font-size: 13px; font-weight: 600; margin: 22px 0 8px; &.grande { font-size: 22px; margin: 10px 0 2px; } } }
+    .mys_twin_note { font-size: 12px; color: #6f6a66; line-height: 1.5; margin: 8px 0; }
+    .mys_twin_total { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; b { font-size: 32px; font-weight: 600; line-height: 1; white-space: nowrap; } span { font-size: 12px; color: #6f6a66; line-height: 1.4; } }
+    .mys_twin_floor { display: grid; grid-template-columns: 58px 1fr 46px; align-items: center; gap: 10px; font-size: 12px; margin: 7px 0; b { text-align: right; font-weight: 600; }
+        .barra { height: 8px; border-radius: 4px; background: #eeebe6; overflow: hidden; i { display: block; height: 100%; border-radius: 4px; &.bueno { background: #3f8f6b; } &.medio { background: #d99a2b; } &.malo { background: #c0303c; } } } }
+    .mys_twin_alert { display: block; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 10px 12px; margin: 0 0 7px; font-size: 12px; line-height: 1.45; background: #f3f0ec; color: #282b32;
+        &.alta { background: #fbe9ea; color: #7d1620; } &.media { background: #fdf3df; color: #6b4a0c; } &:not(:disabled):hover { filter: brightness(.97); } }
+    .mys_twin_link { border: 0; background: none; padding: 6px 0; font-size: 12px; color: #b92331; &:hover { text-decoration: underline; } }
+    .mys_twin_assume { padding-left: 16px; font-size: 12px; color: #55504c; line-height: 1.5; li { margin: 5px 0; } }
+    .mys_twin_levels { display: flex; gap: 5px; margin: 10px 0; button { flex: 1; border: 1px solid #ddd9d3; background: #fff; border-radius: 6px; padding: 6px; font-size: 12px; &.active { border-color: #b92331; color: #b92331; font-weight: 600; } } }
+    .mys_twin_products { list-style: none; padding: 0; margin: 12px 0; li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-top: 1px solid #eeebe6; font-size: 12px; }
+        b { font-weight: 600; } small { display: block; color: #6f6a66; } span { text-align: right; font-weight: 600; font-size: 14px; small { font-weight: 400; font-size: 11px; } }
+        button { grid-column: 1 / -1; justify-self: start; border: 0; background: none; padding: 2px 0; color: #b92331; font-size: 12px; &:hover { text-decoration: underline; } } }
+    .mys_twin_sim { position: sticky; bottom: -80px; display: grid; gap: 9px; padding: 14px; border-radius: 10px; background: #f6f3ef; font-size: 12px; label { margin: 0; } select { margin-left: 6px; padding: 4px 6px; border: 1px solid #cfcac3; border-radius: 6px; background: #fff; }
+        p { margin: 0; line-height: 1.5; &.bueno { color: #235f45; } &.malo { color: #8c1c27; } } small { color: #6f6a66; } .btn { justify-self: start; } }
+    .mys_twin_pick { display: flex; gap: 11px; align-items: flex-start; padding: 9px 4px; margin: 0; border-top: 1px solid #eeebe6; font-size: 12px; cursor: pointer; input { margin-top: 3px; accent-color: #b92331; } b { display: block; font-weight: 600; } small { color: #6f6a66; } + .mys_twin_total { margin-top: 20px; } }
+    .mys_twin_stops { padding-left: 20px; font-size: 12px; li { margin: 8px 0; } b { display: block; font-weight: 600; } span { display: block; color: #55504c; } }
+    .mys_twin_compare { width: 100%; margin: 18px 0 6px; font-size: 12px; th { font-weight: 400; color: #55504c; padding: 8px 4px 8px 0; } td, thead th { text-align: right; } td { font-size: 16px; font-weight: 600; } tbody tr { border-top: 1px solid #eeebe6; } }
+    @media (max-width: 991px) { height: auto; .mys_twin_body { display: block; } .mys_twin_stage { height: 62vh; } .mys_twin_side { border-left: 0; border-top: 1px solid #e4e2de; } .mys_twin_head { flex-direction: column; align-items: stretch; padding-left: 64px; } .mys_twin_search { width: 100%; max-width: none; } }
+}
+// Debajo de cada respuesta del agente
+.mys_sin_ia { display: inline-block; margin-top: 8px; font-size: 11px; color: #6b4a0c; }
+.mys_options { display: grid; gap: 6px; margin-top: 10px;
+    button { text-align: left; border: 1px solid #d9b8ba; background: #fff; border-radius: 8px; padding: 8px 11px; color: #282b32; b { display: block !important; font-size: 12px !important; font-weight: 600; color: inherit !important; margin: 0 !important; } small { color: #6f6a66; font-size: 11px; }
+        &:not(:disabled):hover { border-color: #b92331; background: #fdf6f6; } &.elegida { border-color: #b92331; background: #f8eceb; } &:disabled:not(.elegida) { opacity: .5; } } }
+.mys_task { margin-top: 10px; border-top: 1px solid rgba(40, 43, 50, .12); padding-top: 8px; font-size: 12px;
+    .mys_task_toggle { border: 0; background: none; padding: 2px 0; color: #6f6a66; font-size: 12px; }
+    ol { list-style: none; margin: 8px 0; padding: 0; li { padding: 6px 0 6px 12px; border-left: 2px solid #3f8f6b; margin-bottom: 4px; &.alerta { border-color: #d99a2b; } &.bloqueo { border-color: #c0303c; } } b { display: block !important; font-size: 12px !important; color: inherit !important; margin: 0 !important; font-weight: 600; } span { color: #55504c; } }
+    .mys_task_actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; button { border: 1px solid #b92331; color: #b92331; background: #fff; border-radius: 7px; padding: 6px 11px; font-size: 12px; text-align: left; small { display: block; color: #6f6a66; } &:not(:disabled):hover { background: #b92331; color: #fff; small { color: #f6dcde; } } } }
+    .mys_task_done { color: #235f45; width: 100%; } .mys_task_error { color: #8c1c27; width: 100%; } }
