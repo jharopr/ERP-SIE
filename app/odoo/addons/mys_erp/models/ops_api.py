@@ -6,6 +6,8 @@ devuelve únicamente cifras y códigos de documentos: nunca DNI, RUC de personas
 """
 import math
 import re
+import difflib
+import unicodedata
 from datetime import timedelta
 
 from odoo import api, fields, models, _
@@ -26,6 +28,35 @@ def _xmlrpc(valor):
     if isinstance(valor, str):
         return sin_marcas(valor)
     return valor
+
+
+# Semántica del rubro: cómo llama el cliente o el vendedor a cada producto frente a cómo figura en el catálogo.
+_SINONIMOS = {
+    'ampli': 'amplificador', 'amp': 'amplificador', 'potencia': 'amplificador', 'planta': 'amplificador',
+    'bocina': 'parlante', 'bocinas': 'parlante', 'altavoz': 'parlante', 'speaker': 'parlante', 'corneta': 'parlante',
+    'medio': 'medio', 'woofer': 'subwoofer', 'bajo': 'subwoofer', 'twiter': 'tweeter', 'tuiter': 'tweeter',
+    'marco': 'consola', 'bisel': 'consola', 'mascara': 'consola', 'adaptador': 'consola',
+    'autoradio': 'radio', 'estereo': 'radio', 'reproductor': 'radio', 'android': 'pantalla', 'monitor': 'pantalla',
+    'fusible': 'portafusible', 'cableado': 'cable', 'alambre': 'cable',
+}
+_VACIAS = {'el', 'la', 'los', 'las', 'un', 'una', 'de', 'del', 'para', 'por', 'con', 'en', 'y', 'o', 'que', 'mi', 'me',
+           'producto', 'productos', 'modelo', 'modelos', 'articulo', 'item', 'stock', 'reponer', 'comprar', 'cuanto',
+           'demora', 'tiempo', 'nacional', 'extranjero', 'importar', 'local'}
+
+
+def _normalizar(texto):
+    """Minúsculas y sin tildes: «Instalación» y «instalacion» son la misma palabra."""
+    return ''.join(c for c in unicodedata.normalize('NFD', (texto or '').lower()) if unicodedata.category(c) != 'Mn')
+
+
+def _raiz(palabra):
+    """Singular aproximado: «amplificadores» → «amplificador», «consolas» → «consola»."""
+    baja = palabra.lower()
+    if baja.endswith('es') and len(palabra) > 5:
+        return palabra[:-2]
+    if baja.endswith('s') and len(palabra) > 4:
+        return palabra[:-1]
+    return palabra
 
 
 def _salida(metodo):
@@ -83,19 +114,52 @@ class OpsApi(models.AbstractModel):
 
     @api.model
     def _buscar_productos(self, texto, limite):
-        """Busca por palabras: «amplificador black» = nombre, SKU o categoría con «amplificador» Y con «black»."""
-        dominio = []
-        for palabra in re.findall(r'[\w\-/".]+', texto or ''):
-            if len(palabra) < 2:
-                continue
-            raiz = palabra[:-2] if palabra.lower().endswith('es') and len(palabra) > 5 else \
-                palabra[:-1] if palabra.lower().endswith('s') and len(palabra) > 4 else palabra
-            dominio += ['|', '|', ('default_code', 'ilike', raiz), ('name', 'ilike', raiz), ('categ_id.complete_name', 'ilike', raiz)]
-        if not dominio:
-            return self.env['product.product'], 0
+        """Búsqueda semántica de productos para los agentes.
+
+        Cada palabra útil debe aparecer en el SKU, el nombre o la categoría (Y entre palabras). Si una palabra no
+        encuentra nada se interpreta, en este orden: (1) sinónimo del rubro («bocina» → parlante, «ampli» →
+        amplificador, «marco» → consola); (2) palabra más parecida del catálogo, que corrige faltas de ortografía y
+        tildes («amplificdor blak» → amplificador black, «instalacion» → instalación). Las palabras vacías («el»,
+        «producto», «modelo»…) se ignoran. Devuelve (productos, total, interpretación) para que el agente diga
+        cómo entendió la consulta en lugar de responder «no encontré nada»."""
         P = self.env['product.product'].sudo()
-        dominio += [('type', '=', 'consu')]
-        return P.search(dominio, order='default_code', limit=limite), P.search_count(dominio)
+        base = [('type', '=', 'consu')]
+
+        def cuantos(raiz):
+            return P.search_count(base + ['|', '|', ('default_code', 'ilike', raiz), ('name', 'ilike', raiz),
+                                          ('categ_id.complete_name', 'ilike', raiz)])
+
+        vocabulario = None
+        usadas, interpretacion = [], []
+        for palabra in re.findall(r'[\w\-/".]+', texto or ''):
+            clave = _normalizar(palabra)
+            if len(clave) < 2 or clave in _VACIAS:
+                continue
+            raiz = _raiz(palabra)
+            if cuantos(raiz):
+                usadas.append(raiz)
+                continue
+            alternativa = _SINONIMOS.get(clave) or _SINONIMOS.get(_normalizar(_raiz(palabra)))
+            if not alternativa:
+                if vocabulario is None:
+                    vocabulario = {}
+                    for nombre in P.search_read(base, ['name', 'default_code']):
+                        for w in re.findall(r'[\w\-]+', '%s %s' % (nombre['name'] or '', nombre['default_code'] or '')):
+                            if len(w) >= 3:
+                                vocabulario.setdefault(_normalizar(w), w)
+                parecida = difflib.get_close_matches(clave, list(vocabulario), n=1, cutoff=0.75)
+                alternativa = vocabulario[parecida[0]] if parecida else None
+            if alternativa and cuantos(_raiz(alternativa)):
+                usadas.append(_raiz(alternativa))
+                interpretacion.append('«%s» → «%s»' % (palabra, alternativa.lower()))
+            else:
+                interpretacion.append('«%s» no aparece en el catálogo y se omitió' % palabra)
+        if not usadas:
+            return P, 0, interpretacion
+        dominio = list(base)
+        for raiz in usadas:
+            dominio += ['|', '|', ('default_code', 'ilike', raiz), ('name', 'ilike', raiz), ('categ_id.complete_name', 'ilike', raiz)]
+        return P.search(dominio, order='default_code', limit=limite), P.search_count(dominio), interpretacion
 
     @api.model
     @_salida
@@ -106,9 +170,9 @@ class OpsApi(models.AbstractModel):
         self._permitir()
         hoy = fields.Date.context_today(self)
         dia = lambda d: d.strftime('%d/%m/%Y') if d else None
-        prods, total = self._buscar_productos(producto, max(1, min(int(limite), 15)))
+        prods, total, interpretacion = self._buscar_productos(producto, max(1, min(int(limite), 15)))
         if not prods:
-            return {'fecha_consulta': dia(hoy), 'productos': [],
+            return {'fecha_consulta': dia(hoy), 'productos': [], 'como_se_interpreto': interpretacion,
                     'error': _('No hay productos que coincidan con «%s». Prueba con el SKU o con una palabra del nombre.', producto)}
         Linea = self.env['mys.reposicion.linea'].sudo()
         PO = self.env['purchase.order'].sudo()
@@ -168,14 +232,25 @@ class OpsApi(models.AbstractModel):
                 realista = max(s.delay, math.ceil(h['tiempo_real_promedio_dias'] or 0))
                 llegada = hoy + timedelta(days=s.delay)
                 llegada_real = hoy + timedelta(days=realista)
+                # Fecha límite: el último día en que se puede pedir para que llegue (con el plazo realista) antes de
+                # agotarse. Si ya pasó, cuántos días estaría el producto sin stock.
+                limite_pedido = agotamiento - timedelta(days=realista) if agotamiento else None
+                if limite_pedido is None:
+                    cuando = _('sin urgencia: %s', sin_fecha)
+                elif limite_pedido >= hoy:
+                    cuando = _('pedir a más tardar el %(f)s (quedan %(d)s días de margen)', f=dia(limite_pedido),
+                               d=(limite_pedido - hoy).days)
+                else:
+                    cuando = _('ya es tarde: aunque se pida hoy, estaría %s días sin stock', (llegada_real - agotamiento).days)
                 proveedores.append({
                     'proveedor': s.partner_id.name,
                     'origen': ('Nacional' if pais.code == 'PE' else 'Extranjero (%s)' % pais.name) if pais else 'País no registrado',
                     'plazo_prometido_dias': s.delay, 'llegada_si_se_pide_hoy': dia(llegada),
                     'llegada_realista_segun_historial': dia(llegada_real) if realista != s.delay else dia(llegada),
                     'precio_unitario': s.price, 'moneda': s.currency_id.name, 'compra_minima': s.min_qty,
-                    'llega_antes_de_agotarse': ('sí' if llegada <= agotamiento else 'no') if agotamiento else
+                    'llega_antes_de_agotarse': ('sí' if llegada_real <= agotamiento else 'no') if agotamiento else
                     _('no aplica: %s', sin_fecha),
+                    'pedir_a_mas_tardar': dia(limite_pedido), 'cuando_pedir': cuando,
                     'cumplimiento': h})
             sin_extranjero = not any(x['origen'].startswith('Extranjero') for x in proveedores)
             salida.append({
@@ -197,9 +272,11 @@ class OpsApi(models.AbstractModel):
                             'puede estimar. Compras debe registrarlo en la pestaña Compra del producto.') if sin_extranjero
                           else None)})
         return {'fecha_consulta': dia(hoy), 'coincidencias': total, 'mostrados': len(salida),
+                'como_se_interpreto': interpretacion or None,
                 'regla': _('Llegada si se pide hoy = fecha de hoy + plazo prometido del proveedor. Llegada realista = hoy + el '
                            'mayor entre el plazo prometido y el tiempo real promedio de sus órdenes recibidas. Ventas por día = '
-                           'unidades vendidas en los últimos 90 días ÷ 91. Se agota el = hoy + stock libre ÷ ventas por día.'),
+                           'unidades vendidas en los últimos 90 días ÷ 91. Se agota el = hoy + stock libre ÷ ventas por día. '
+                           'Pedir a más tardar = fecha de agotamiento − plazo realista del proveedor.'),
                 'productos': salida}
 
     @api.model
@@ -253,7 +330,7 @@ class OpsApi(models.AbstractModel):
         t = (producto or '').strip()
         if not t:
             return {'productos': []}
-        prods = self.env['product.product'].sudo().search(['|', ('default_code', 'ilike', t), ('name', 'ilike', t)], limit=5)
+        prods, _total, interpretacion = self._buscar_productos(t, 5)
         salida = []
         for p in prods:
             quants = self.env['stock.quant'].sudo().search([('product_id', '=', p.id), ('location_id.usage', '=', 'internal'),
@@ -265,7 +342,7 @@ class OpsApi(models.AbstractModel):
                            'ultimo_ingreso': fields.Date.to_string(p.mys_ultimo_ingreso) if p.mys_ultimo_ingreso else None,
                            'antiguedad_dias': p.mys_antiguedad_dias, 'dias_estimados_para_venderse': p.mys_dias_salida or None,
                            'peso_kg': p.weight, 'volumen_m3': p.volume})
-        return {'productos': salida}
+        return {'productos': salida, 'como_se_interpreto': interpretacion or None}
 
     @api.model
     @_salida

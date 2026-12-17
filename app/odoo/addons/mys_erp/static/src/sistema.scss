@@ -14,6 +14,8 @@ $mys-ink: #282b32;
 .mys_sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 238px; background: #fff; border-right: 1px solid #e4e2de; z-index: 1025; display: flex; flex-direction: column; padding: 22px 15px 14px; color: $mys-ink;
     .mys_brand { text-align: center; padding: 0 12px 18px; img { width: 128px; height: 86px; object-fit: contain; } span { display: block; font-size: 8px; letter-spacing: 1.5px; margin-top: 7px; color: #7c7774; } }
     .mys_nav_label { font-size: 9px; letter-spacing: 1.6px; color: #99918b; padding: 13px 15px; }
+    .mys_nav_badge { margin-left: auto; min-width: 19px; height: 19px; padding: 0 6px; border-radius: 10px; background: #b57a12; color: #fff;
+        font-size: 10.5px; font-weight: 700; line-height: 19px; text-align: center; &.urgente { background: #b92331; } }
     nav { overflow-y: auto; flex: 1; button { display: flex; align-items: center; width: 100%; padding: 12px 13px; gap: 13px; margin: 2px 0; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 12px; color: #686464; transition: background .15s; i { width: 15px; text-align: center; } &:hover { background: #f7f3ef; } &.active { background: #f8eceb; color: $mys-red; font-weight: 600; } } }
     .mys_account { border-top: 1px solid #e6e2dd; padding: 16px 12px 0; font-size: 11px; strong, span { display: block; } span { color: #8b8279; font-size: 10px; margin: 5px 0 10px; } a { color: #8d6564; font-size: 11px; } }
     .mys_mobile_toggle { display: none; }

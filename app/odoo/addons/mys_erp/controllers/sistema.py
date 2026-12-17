@@ -57,8 +57,14 @@ class Sistema(http.Controller):
     def session(self):
         gateway = request.env['mys.gateway']
         role = gateway._role()
+        alertas = None
+        try:    # las alertas de los agentes no deben impedir abrir la sesión
+            request.env['mys.alerta'].generar_si_hace_falta()
+            alertas = request.env['mys.alerta'].resumen_usuario()
+        except Exception:
+            alertas = None
         return {'name': request.env.user.name, 'role': role, 'uid': request.env.uid,
-                'agent': self._agent_status()}
+                'agent': self._agent_status(), 'alertas': alertas}
 
     def _agent_status(self):
         name, key, model = _provider()

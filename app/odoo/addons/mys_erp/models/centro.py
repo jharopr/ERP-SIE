@@ -376,7 +376,13 @@ class Conversacion(models.Model):
                                  dict(id=turno.id*2+1, role='agent', text=turno.respuesta,
                                       fuentes=turno.evidencia.get('documentos', []), fecha=fields.Datetime.context_timestamp(self, turno.create_date).strftime('%d/%m/%Y %H:%M'))])
         responsable = next((k for k, etapas in ETAPAS.items() if caso and caso.etapa in etapas), None)
-        return dict(responsable=responsable, contexto=seleccionado, sugerencia=sugerencia, tarjetas=tarjetas, periodo=periodo,
+        Alerta = self.env['mys.alerta']
+        Alerta.generar_si_hace_falta()
+        alertas = Alerta.para_usuario(None if agente == 'ceo' else agente)
+        if alertas:    # el agente conoce sus alertas activas y puede explicarlas si se lo preguntan
+            evidencia['alertas_activas'] = [dict(alerta=a['titulo'], detalle=a['mensaje'], que_hacer=a['accion'],
+                                                 severidad=a['severidad']) for a in alertas]
+        return dict(responsable=responsable, alertas=alertas, contexto=seleccionado, sugerencia=sugerencia, tarjetas=tarjetas, periodo=periodo,
                     historial=[dict(id=h.clave, titulo=h.titulo) for h in hilos], mensajes=mensajes,
                     documentos=documentos, evidencia=evidencia, excepciones=excepciones, pasos=pasos,
                     caso=dict(id=caso.id, codigo=caso.codigo, etapa=dict(RUTA)[caso.etapa], pendiente=caso.pendiente if agente == 'ceo' else '') if caso else None,

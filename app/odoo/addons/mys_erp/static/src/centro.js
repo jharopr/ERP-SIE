@@ -128,6 +128,7 @@ registry.category('services').add('mys.conversaciones', {
 class Chat extends Component {
     setup() {
         this.action = useService('action');
+        this.orm = useService('orm');
         this.AGENTES = AGENTES;
         this.state = useState(useService('mys.conversaciones'));
         this.fin = useRef('fin');
@@ -280,14 +281,108 @@ class MysAgentBubble extends Chat {
 }
 WebClient.components = {...WebClient.components, MysAgentBubble};
 
+const AGENTE_DEL_ROL = {COMPRAS:'operaciones', ALMACEN:'logistica', FINANZAS:'finanzas', VENTAS:'comercial', GERENCIA:'ceo'};
+const SEVERIDADES = [['urgente', 'Urgentes', 'fa-exclamation-circle'], ['aviso', 'Avisos', 'fa-exclamation-triangle'],
+    ['info', 'Informativas', 'fa-info-circle']];
+
 class Centro extends Chat {
     static template = 'mys.Centro';
     static props = ['*'];
+    setup() {
+        super.setup();
+        this.SEVERIDADES = SEVERIDADES;
+        // Panel de alertas dentro del Centro: se abre con la campana de la cabecera.
+        this.alertas = useState({abierto:false, cargando:false, items:[], resumen:null, resueltas:0, hoy:'', filtro:'todas'});
+    }
+    async cargarAlertas() {
+        this.alertas.cargando = true;
+        try {
+            const r = await this.orm.call('mys.alerta', 'panel', []);
+            Object.assign(this.alertas, {items:r.alertas, resumen:r.resumen, resueltas:r.resueltas_7d, hoy:r.hoy});
+            this.env.bus.trigger('MYS:ALERTAS', r.resumen);
+        } catch { /* sin rol MYS: no hay alertas */ } finally {
+            this.alertas.cargando = false;
+        }
+    }
+    async abrirAlertas() {
+        this.alertas.abierto = !this.alertas.abierto;
+        if (this.alertas.abierto) await this.cargarAlertas();
+    }
+    get alertasVisibles() {
+        const f = this.alertas.filtro;
+        return this.alertas.items.filter(a => f === 'todas' || (f === 'nuevas' ? !a.leida : a.severidad === f));
+    }
+    // ---- dashboard: todo se calcula de las alertas activas del usuario
+    get tablero() {
+        const items = this.alertas.items;
+        const fecha = s => { const [d, m, y] = s.split('/'); return new Date(+y, m - 1, +d); };
+        const hoy = this.alertas.hoy ? fecha(this.alertas.hoy) : new Date();
+        const en7 = new Date(hoy); en7.setDate(en7.getDate() + 7);
+        const conFecha = items.filter(a => a.fecha_limite).map(a => ({...a, f:fecha(a.fecha_limite)}));
+        const proximas = conFecha.filter(a => a.f <= en7).sort((x, y) => x.f - y.f);
+        const porAgente = {};
+        for (const a of items) porAgente[a.agente_nombre] = (porAgente[a.agente_nombre] || 0) + 1;
+        const agentes = Object.entries(porAgente).sort((x, y) => y[1] - x[1]);
+        const max = Math.max(1, ...agentes.map(a => a[1]));
+        const total = Math.max(1, items.length);
+        return {
+            activas: items.length,
+            urgentes: items.filter(a => a.severidad === 'urgente').length,
+            nuevas: items.filter(a => !a.leida).length,
+            proximas: proximas.slice(0, 6), vencen7: proximas.length,
+            vencidas: conFecha.filter(a => a.f < hoy).length,
+            agentes: agentes.map(([nombre, n]) => ({nombre, n, pct: Math.round(n / max * 100)})),
+            severidad: SEVERIDADES.map(([k, nombre, icono]) => {
+                const n = items.filter(a => a.severidad === k).length;
+                return {k, nombre, icono, n, pct: n / total * 100};
+            }),
+        };
+    }
+    diasHasta(fechaTexto) {
+        const [d, m, y] = fechaTexto.split('/');
+        const [hd, hm, hy] = (this.alertas.hoy || fechaTexto).split('/');
+        const dias = Math.round((new Date(+y, m - 1, +d) - new Date(+hy, hm - 1, +hd)) / 86400000);
+        return dias < 0 ? `vencida hace ${-dias} d` : dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
+    }
+    async marcarLeida(a) {
+        if (a.leida) return;
+        a.leida = true;
+        try { await this.orm.call('mys.alerta', 'action_marcar_leida', [[a.id]]); } catch { /* solo lectura */ }
+        if (this.alertas.resumen) this.alertas.resumen.nuevas = Math.max(0, this.alertas.resumen.nuevas - 1);
+        this.env.bus.trigger('MYS:ALERTAS', this.alertas.resumen);
+    }
+    async marcarTodas() {
+        const resumen = await this.orm.call('mys.alerta', 'marcar_todas_leidas', []);
+        for (const a of this.alertas.items) a.leida = true;
+        this.alertas.resumen = resumen;
+        this.env.bus.trigger('MYS:ALERTAS', resumen);
+    }
+    async preguntarAlerta(a) {
+        await this.marcarLeida(a);
+        const destino = a.agente === 'orquestador' ? AGENTE_DEL_ROL[a.rol] : a.agente;
+        this.alertas.abierto = false;
+        if (this.disponibles.includes(destino) && destino !== this.clave) await this.elegir(destino);
+        this.usarCaso(a.pregunta);
+    }
+    async abrirDocumentoAlerta(a) {
+        const accion = await this.orm.call('mys.alerta', 'action_abrir_documento', [[a.id]]);
+        if (accion) return this.action.doAction(accion);
+    }
     async inicio() {
         const expandir = this.state.expandir;
         this.env.bus.trigger('MYS:NAVIGATE', 'centro');
         this.state.expandir = null;
         this.state.elegido = expandir || this.disponibles[0];
+        this.cargarAlertas();
+        if (this.props.action.context?.mys_abrir_alertas) this.alertas.abierto = true;
+        // Viene de una alerta («Preguntar al agente»): abre el agente que la emitió con la pregunta ya escrita.
+        const desdeAlerta = this.props.action.context?.mys_alerta_agente;
+        if (desdeAlerta && this.disponibles.includes(desdeAlerta)) {
+            this.state.elegido = desdeAlerta;
+            await this.cargar(null, null);
+            this.chat.message = this.props.action.context.mys_alerta_pregunta || '';
+            return;
+        }
         const caso = this.props.action.context?.mys_consulta_caso;
         if (caso && this.clave === 'ceo') return this.cambiarCaso(caso);
         await this.cargar(null, this.chat.contexto);
@@ -326,6 +421,18 @@ class Centro extends Chat {
         this.state.session.agent = await rpc('/mys/agent/status');
         await this.cargar(null, (this.chat.conversation || this.clave === 'ceo') ? this.chat.contexto : null);
     }
+    async usarAlerta(a) {
+        if (!a.leida) {
+            a.leida = true;
+            try { await this.orm.call('mys.alerta', 'action_marcar_leida', [[a.id]]); } catch { /* solo marca lectura */ }
+        }
+        this.usarCaso(a.pregunta);
+    }
+    verAlertas() {
+        if (this.alertas) { this.alertas.abierto = true; return this.cargarAlertas(); }
+        return this.action.doAction('mys_erp.action_alertas');
+    }
+    verListaAlertas() { return this.action.doAction('mys_erp.action_alertas'); }
     usarCaso(texto) {
         if (this.chat.sending) return;
         this.chat.message = texto;

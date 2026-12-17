@@ -9,7 +9,7 @@
     'data': ['data/cron.xml', 'security/grupos.xml', 'security/grupos_operaciones.xml', 'security/ir.model.access.csv', 'security/reglas.xml', 'security/sistema.xml',
              'views/producto.xml', 'views/contacto.xml', 'views/menus.xml',
              'views/crm_pipeline.xml', 'views/lead_products.xml', 'views/sistema.xml', 'views/commercial.xml', 'views/canal_cotizaciones.xml', 'views/propuestas.xml', 'views/precedentes.xml', 'views/login.xml',
-             'report/reportes.xml', 'views/operaciones.xml', 'views/orquestador.xml'],
+             'report/reportes.xml', 'views/operaciones.xml', 'views/orquestador.xml', 'views/alertas.xml'],
     'assets': {
         'web.assets_backend': ['mys_erp/static/src/sistema.js', 'mys_erp/static/src/sistema.xml',
                                'mys_erp/static/src/sistema.scss', 'mys_erp/static/src/centro.js',

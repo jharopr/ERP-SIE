@@ -67,3 +67,8 @@ kardex_manager,Kardex gerente,model_mys_kardex,mys_erp.group_mys_manager,1,0,0,0
 caso_user,Casos lectura,model_mys_caso,base.group_user,1,0,0,0
 caso_manager,Casos gerente,model_mys_caso,mys_erp.group_mys_manager,1,1,1,0
 caso_paso_user,Pasos lectura,model_mys_caso_paso,base.group_user,1,0,0,0
+alerta_ventas,Alertas ventas,model_mys_alerta,mys_erp.group_mys_seller,1,0,0,0
+alerta_compras,Alertas compras,model_mys_alerta,mys_erp.group_mys_compras,1,0,0,0
+alerta_almacen,Alertas almacen,model_mys_alerta,mys_erp.group_mys_almacen,1,0,0,0
+alerta_finanzas,Alertas finanzas,model_mys_alerta,mys_erp.group_mys_finanzas,1,0,0,0
+alerta_gerente,Alertas gerente,model_mys_alerta,mys_erp.group_mys_manager,1,0,0,0

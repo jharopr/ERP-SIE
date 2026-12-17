@@ -28,7 +28,7 @@ const NAV = [
     ['replenish', 'Reposición inteligente', 'fa-refresh', 'mys_erp.action_reposicion', ['COMPRAS', 'GERENCIA']],
     ['warehouse', 'Almacén y ubicaciones', 'fa-archive', 'mys_erp.action_productos_abc', ['ALMACEN', 'COMPRAS', 'GERENCIA']],
     ['routes', 'Rutas de reparto', 'fa-map-marker', 'mys_erp.action_hojas_ruta', ['ALMACEN', 'GERENCIA']],
-    ['maintenance', 'Equipos y mantenimiento', 'fa-wrench', 'mys_erp.action_equipos_mys', ['ALMACEN', 'GERENCIA']],
+    ['maintenance', 'Equipos y mantenimiento', 'fa-wrench', 'mys_erp.action_equipos_mys', ['ALMACEN', 'COMPRAS', 'GERENCIA']],
     ['finance', 'Facturas, cobros y pagos', 'fa-money', 'mys_erp.action_facturas_clientes', ['FINANZAS', 'GERENCIA']],
     ['bank', 'Conciliación bancaria', 'fa-university', 'mys_erp.action_extractos', ['FINANZAS', 'GERENCIA']],
     ['books', 'Libros contables', 'fa-book', 'mys_erp.action_libros', ['FINANZAS', 'GERENCIA']],
@@ -41,19 +41,37 @@ export class MysSidebar extends Component {
     static props = {};
     setup() {
         this.action = useService('action');
+        this.notification = useService('notification');
         this.state = useState({ session: null, active: 'home', mobile: false });
         useBus(this.env.bus, 'MYS:NAVIGATE', ({ detail }) => { this.state.active = detail; });
+        useBus(this.env.bus, 'MYS:ALERTAS', ({ detail }) => {
+            if (this.state.session && detail) { this.state.session.alertas = detail; }
+        });
         useBus(this.env.bus, 'MYS:AGENT_STATE', ({ detail }) => {
             if (this.state.session) { this.state.session.agent = detail; }
         });
         this.rolNombre = ROL_NOMBRE;
         onWillStart(async () => {
             try { this.state.session = await rpc('/mys/session'); } catch { /* Otros usuarios conservan el backend habitual. */ }
+            this.avisarAlertas();
             const inicio = this.nav[0];
             if (inicio && this.state.session && !COM.includes(this.state.session.role)) { this.state.active = inicio[0]; }
         });
     }
     get nav() { return NAV.filter(n => this.state.session && n[4].includes(this.state.session.role)); }
+    // Aviso interno al entrar: los agentes detectaron algo urgente para el rol de esta persona (una vez por sesión).
+    avisarAlertas() {
+        const a = this.state.session?.alertas;
+        if (!a || !a.urgentes_nuevas || sessionStorage.getItem('mys_alertas_avisadas')) return;
+        sessionStorage.setItem('mys_alertas_avisadas', '1');
+        this.notification.add(a.primera + (a.urgentes_nuevas > 1 ? ` · y ${a.urgentes_nuevas - 1} urgente(s) más` : ''), {
+            title: 'Tus agentes tienen alertas urgentes', type: 'danger', sticky: true,
+            buttons: [{ name: 'Ver alertas', primary: true, onClick: () => {
+                this.env.bus.trigger('MYS:NAVIGATE', 'centro');
+                return this.action.doAction('mys_erp.action_agent', { additionalContext: { mys_abrir_alertas: true } });
+            } }],
+        });
+    }
     async go(item) {
         this.env.bus.trigger('MYS:NAVIGATE', item[0]);
         this.state.mobile = false;

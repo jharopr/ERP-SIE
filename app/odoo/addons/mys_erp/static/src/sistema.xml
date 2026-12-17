@@ -51,6 +51,9 @@
                 <div t-if="item[5]" class="mys_nav_label" t-esc="item[5]"/>
                 <button t-on-click="() => this.go(item)" t-att-class="{'active': state.active === item[0]}">
                 <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/>
+                <b t-if="item[0] === 'centro' and state.session.alertas and state.session.alertas.nuevas" class="mys_nav_badge"
+                   t-att-class="{'urgente': state.session.alertas.urgentes_nuevas}" t-esc="state.session.alertas.nuevas"
+                   t-att-title="state.session.alertas.nuevas + ' alerta(s) sin leer'"/>
             </button></t></nav>
             <div class="mys_account"><strong t-esc="state.session.name"/><span t-esc="rolNombre[state.session.role] or state.session.role"/>
                 <a href="/web/session/logout?redirect=/web/login"><i class="fa fa-sign-out"/> Cerrar sesión</a></div>
