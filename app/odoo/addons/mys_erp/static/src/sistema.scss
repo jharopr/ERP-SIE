@@ -48,7 +48,23 @@ $mys-ink: #282b32;
     .mys_agent_msg { max-width: 86%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #fff; border: 1px solid #ece6df; align-self: flex-start; font-size: 12px; line-height: 1.65;
         div { white-space: pre-wrap; overflow-wrap: anywhere; }
         &.user { align-self: flex-end; background: $mys-red; border-color: $mys-red; color: #fff; border-radius: 16px 16px 4px 16px; }
-        &.error { background: #fff5e6; border-color: #f0d9ae; color: #7a5114; } }
+        &.error { background: #fff5e6; border-color: #f0d9ae; color: #7a5114; }
+        &.agent { max-width: 96%; min-width: 0; }
+        .ia_md { white-space: normal; line-height: 1.55;
+            div, p, li { white-space: normal; }
+            p { margin: 0 0 8px; }
+            p:last-child, ul:last-child, ol:last-child { margin-bottom: 0; }
+            .ia_titulo { font-weight: 600; }
+            ul, ol { margin: 0 0 8px; padding-left: 18px; li { margin-bottom: 3px; } }
+            strong { font-weight: 600; }
+            code { background: #f3efea; border-radius: 4px; padding: 1px 4px; }
+            .ia_tabla { overflow-x: auto; margin: 2px 0 10px; border: 1px solid #e7e0d8; border-radius: 8px; background: #fff;
+                table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+                th { background: #f6f2ed; color: #5b554f; font-weight: 600; font-size: 10.5px; padding: 6px 8px; white-space: nowrap; border-bottom: 1px solid #e7e0d8; }
+                td { padding: 5px 8px; border-bottom: 1px solid #f1ece6; vertical-align: top; white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+                td:first-child { white-space: normal; min-width: 96px; }
+                tbody tr:last-child td { border-bottom: 0; }
+                tbody tr:nth-child(even) td { background: #fcfbf9; } } } }
     .mys_typing { display: flex; gap: 4px; padding: 14px 16px;
         span { width: 7px; height: 7px; border-radius: 50%; background: #b7a99c; animation: mys_dots 1.2s infinite; &:nth-child(2) { animation-delay: .15s; } &:nth-child(3) { animation-delay: .3s; } } }
     .mys_agent_input { display: flex; gap: 8px; align-items: flex-end; padding: 12px; border-top: 1px solid #efe9e2; background: #fff;

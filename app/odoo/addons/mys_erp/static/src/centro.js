@@ -1,9 +1,70 @@
 /** @odoo-module **/
-import { Component, onWillStart, useState, useRef, onPatched, onMounted } from '@odoo/owl';
+import { Component, onWillStart, useState, useRef, onPatched, onMounted, markup } from '@odoo/owl';
 import { registry } from '@web/core/registry';
 import { rpc } from '@web/core/network/rpc';
 import { useBus, useService } from '@web/core/utils/hooks';
 import { WebClient } from '@web/webclient/webclient';
+
+// Markdown básico y seguro para las respuestas de los agentes: se escapa todo el HTML y solo se
+// reconocen negritas, código, listas, encabezados y tablas (con alineación por columna).
+function escapar(t) {
+    return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function enLinea(t) {
+    return escapar(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>');
+}
+function celdas(linea) {
+    return linea.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+}
+function esTabla(lineas, i) {
+    return /^\s*\|.*\|\s*$/.test(lineas[i]) && i + 1 < lineas.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lineas[i + 1]);
+}
+function markdownAHtml(texto) {
+    const lineas = (texto || '').replace(/\r\n/g, '\n').split('\n');
+    const salida = [];
+    let parrafo = [];
+    const cerrarParrafo = () => {
+        if (parrafo.length) salida.push('<p>' + parrafo.map(enLinea).join('<br/>') + '</p>');
+        parrafo = [];
+    };
+    for (let i = 0; i < lineas.length; i++) {
+        const linea = lineas[i];
+        if (!linea.trim()) { cerrarParrafo(); continue; }
+        if (esTabla(lineas, i)) {
+            cerrarParrafo();
+            const cab = celdas(linea), alinear = celdas(lineas[i + 1]).map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : 'left');
+            let html = '<div class="ia_tabla"><table><thead><tr>' + cab.map((c, k) => '<th style="text-align:' + (alinear[k] || 'left') + '">' + enLinea(c) + '</th>').join('') + '</tr></thead><tbody>';
+            i += 2;
+            while (i < lineas.length && /^\s*\|.*\|\s*$/.test(lineas[i])) {
+                html += '<tr>' + celdas(lineas[i]).map((c, k) => '<td style="text-align:' + (alinear[k] || 'left') + '">' + enLinea(c) + '</td>').join('') + '</tr>';
+                i++;
+            }
+            i--;
+            salida.push(html + '</tbody></table></div>');
+            continue;
+        }
+        const lista = /^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(linea);
+        if (lista) {
+            cerrarParrafo();
+            const ordenada = /\d/.test(lista[1]);
+            let html = ordenada ? '<ol>' : '<ul>';
+            while (i < lineas.length) {
+                const m = /^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(lineas[i]);
+                if (!m || /\d/.test(m[1]) !== ordenada) break;
+                html += '<li>' + enLinea(m[2]) + '</li>';
+                i++;
+            }
+            i--;
+            salida.push(html + (ordenada ? '</ol>' : '</ul>'));
+            continue;
+        }
+        const titulo = /^#{1,6}\s+(.*)$/.exec(linea);
+        if (titulo) { cerrarParrafo(); salida.push('<p class="ia_titulo">' + enLinea(titulo[1]) + '</p>'); continue; }
+        parrafo.push(linea);
+    }
+    cerrarParrafo();
+    return salida.join('');
+}
 
 const AGENTES = {
     ceo: { corto: 'CEO', rol: 'GERENCIA', icono: 'fa-line-chart', color: '#986218',
@@ -13,11 +74,28 @@ const AGENTES = {
         lema: 'Reviso pedidos, precios, disponibilidad y condiciones de venta',
         modulos: 'CRM, clientes, cotizaciones, descuentos y ventas' },
     operaciones: { corto: 'Operaciones', rol: 'COMPRAS', icono: 'fa-cogs', color: '#b95017',
-        lema: 'Explico qué reponer, los plazos de compra y las diferencias de recepción',
-        modulos: 'Compras, proveedores, reposición y mantenimiento' },
+        lema: 'Explico qué reponer, los plazos de compra, las diferencias con el proveedor y el estado de los equipos',
+        modulos: 'Compras, proveedores, reposición y mantenimiento',
+        proceso: ['Demanda y reposición', 'Orden de compra', 'Recepción (Logística)', 'Cotejo de 3 vías del comprobante',
+            'Pago (Finanzas)', 'Mantenimiento de equipos'],
+        casos: [
+            ['caso', '¿Comprar las consolas en Perú o esperar la importación?', 'Compara la compra local con la importación de las consolas: unidades, costos y si la trimoto puede recoger la compra.'],
+            ['caso', 'Qué reponer y con qué inversión', '¿Qué productos tienen riesgo de quiebre? Para cada uno dime disponible, en camino, mínimo, cuánto pedir e inversión.'],
+            ['incidencia', 'Proveedor atrasado o recepción parcial', '¿Qué órdenes de compra están atrasadas o recibidas a medias y qué falta recibir?'],
+            ['incidencia', 'Comprobante que no coincide', '¿Qué comprobantes de proveedor no coinciden con la orden y la recepción? Detalla cada diferencia.'],
+            ['incidencia', 'Equipo vencido', '¿Qué equipos tienen el mantenimiento vencido o por vencer y qué bloquean?'],
+        ] },
     logistica: { corto: 'Logística', rol: 'ALMACEN', icono: 'fa-truck', color: '#16745e',
-        lema: 'Reviso existencias, reservas, recepciones, rutas y entregas',
-        modulos: 'Inventario, almacén, lotes, despacho y distribución' },
+        lema: 'Reviso existencias, conteos, reservas, recepciones, rutas y entregas',
+        modulos: 'Inventario, almacén, lotes, despacho y distribución',
+        proceso: ['Recepción', 'Ubicación (ABC)', 'Conteo frente al ERP', 'Preparación y reserva', 'Ruta de la trimoto', 'Entrega al cliente'],
+        casos: [
+            ['caso', 'Stock real de consolas y venta en riesgo', 'Compara el stock del ERP con el conteo físico de consolas, dime la cobertura de cada modelo y cuánta venta está en riesgo.'],
+            ['caso', '¿Cómo está el almacén hoy?', '¿Cómo está el almacén hoy? Resume recepciones pendientes, despachos y conteos por validar.'],
+            ['incidencia', 'Conteo distinto del sistema', '¿Qué conteos físicos no coinciden con el ERP y en qué ubicación?'],
+            ['incidencia', 'Recepción pendiente o atrasada', '¿Qué recepciones están pendientes o atrasadas y qué falta recibir?'],
+            ['incidencia', '¿Puede salir la trimoto?', '¿La trimoto puede salir hoy a repartir? Si no, explica por qué y qué alternativa hay.'],
+        ] },
     finanzas: { corto: 'Finanzas', rol: 'FINANZAS', icono: 'fa-university', color: '#7246a5',
         lema: 'Relaciono comprobantes, impuestos, saldos y movimientos registrados',
         modulos: 'Facturación, cobros, pagos, bancos y contabilidad' },
@@ -80,7 +158,7 @@ class Chat extends Component {
     get habilitado() { return !!this.state.session?.agent?.enabled; }
     respuesta(msg) {
         if (msg.role !== 'agent') return msg.text;
-        return msg.text.replace(/^#{1,6}\s+/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\x60([^\x60]+)\x60/g, '$1');
+        return markup(markdownAHtml(msg.text));
     }
     async cargar(hilo=null, contexto=null) {
         const chat = this.chat, agente = this.clave;
@@ -246,6 +324,12 @@ class Centro extends Chat {
     async actualizar() {
         this.state.session.agent = await rpc('/mys/agent/status');
         await this.cargar(null, (this.chat.conversation || this.clave === 'ceo') ? this.chat.contexto : null);
+    }
+    usarCaso(texto) {
+        if (this.chat.sending) return;
+        this.chat.message = texto;
+        const box = this.fin.el?.closest('.ia_chat')?.querySelector('textarea');
+        box?.focus();
     }
     sugerir() {
         this.chat.message = this.datos.sugerencia;

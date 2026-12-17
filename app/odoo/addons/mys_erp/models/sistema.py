@@ -12,6 +12,7 @@ import uuid
 import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
+from .formato import monto as _monto
 
 REF = re.compile(r'^(COT-[A-Za-z0-9_-]+) v([1-9][0-9]*)$')
 # Tope de descuento del vendedor: misma política que aplica la compuerta (max_seller_discount, R08).
@@ -495,7 +496,7 @@ class Decision(models.Model):
             return
         que = 'Aprobar descuento mayor al 5 %' if self.tipo == 'DESCUENTO' else 'Decidir faltante de stock'
         cotizacion = '%s v%s' % (self.order_id.mys_quotation_id or self.order_id.name, self.order_id.mys_version or '')
-        resumen = '%s · %s · S/ %s (%s)' % (que, cotizacion, self.total or '—', self.escalation_id)
+        resumen = '%s · %s · S/ %s (%s)' % (que, cotizacion, _monto(self.total) if self.total else '—', self.escalation_id)
         enlace = self._mys_enlace()
         e = html.escape
         for dueno in duenos:
@@ -505,15 +506,15 @@ class Decision(models.Model):
         filas = ''.join('<tr><td style="padding:4px 12px 4px 0;color:#475467">%s</td><td><b>%s</b></td></tr>' % (e(k), e(str(v)))
                         for k, v in [('Cotización', cotizacion), ('Cliente', self.order_id.partner_id.display_name),
                                      ('Perfil del cliente', self._mys_resumen_perfil()),
-                                     ('Vendedor', self.user_id.name), ('Total verificado', 'S/ %s' % (self.total or '—')),
+                                     ('Vendedor', self.user_id.name), ('Total verificado', 'S/ %s' % (_monto(self.total) if self.total else '—')),
                                      ('Escalamiento', self.escalation_id), ('Responder antes de', self.deadline or '—')])
         celda = 'padding:4px 8px;border-bottom:1px solid #eaecf0'
         productos = ''.join(
-            '<tr><td style="%s">%s</td><td style="%s;text-align:right">%s</td><td style="%s;text-align:right">S/ %.2f</td>'
-            '<td style="%s;text-align:right">%s %%</td><td style="%s;text-align:right">S/ %.2f</td></tr>' % (
-                celda, e(l.product_id.display_name), celda, ('%g' % l.product_uom_qty), celda, l.price_unit,
+            '<tr><td style="%s">%s</td><td style="%s;text-align:right">%s</td><td style="%s;text-align:right">S/ %s</td>'
+            '<td style="%s;text-align:right">%s %%</td><td style="%s;text-align:right">S/ %s</td></tr>' % (
+                celda, e(l.product_id.display_name), celda, ('%g' % l.product_uom_qty), celda, _monto(l.price_unit),
                 celda + (';color:#b42318;font-weight:bold' if l.discount > TOPE_VENDEDOR else ''), ('%g' % l.discount),
-                celda, l.price_subtotal)
+                celda, _monto(l.price_subtotal))
             for l in self.order_id.order_line.filtered(lambda l: not l.display_type))
         detalle = ('<p style="margin:16px 0 4px"><b>Detalle de la cotización</b> (tope del vendedor: %g %%)</p>'
                    '<table style="border-collapse:collapse;font-size:13px"><tr style="color:#475467">'

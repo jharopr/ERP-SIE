@@ -1,7 +1,7 @@
 """Caso del examen final «La consola que bloquea la venta»: lectura para los agentes W4, W8, W6, W9 y W7.
 
-Los datos los carga scripts/seed_caso_abastecimiento.py desde app/datos/caso_abastecimiento (sintéticos,
-calibrados con el catálogo y el reporte de ventas reales). Cada cifra se calcula con los registros de Odoo:
+Los datos los carga scripts/seed_caso_abastecimiento.py desde app/datos/caso_abastecimiento (calibrados con el
+catálogo y el reporte de ventas). Cada cifra se calcula con los registros de Odoo:
 ventas confirmadas, stock y conteo pendiente, y precios de los dos proveedores. El cierre de cajas y los
 parámetros del caso vienen del parámetro del sistema que deja la carga. Solo lectura.
 """
@@ -64,9 +64,15 @@ class CasoAbastecimiento(models.AbstractModel):
                 importado = s.price
         return local, importado if importado is not None else producto.standard_price
 
+    @staticmethod
+    def _abast_clase(mensual):
+        return 'A' if mensual >= 2 else 'B' if mensual >= 1 else 'C'
+
     def _abast_calcular(self):
         caso = self._caso_abast()
         P, criticos = caso['parametros'], caso['criticos']
+        # Nombre corto del modelo (Kia Rio, Changan Star…); el del catálogo es el título largo de la ficha del proveedor.
+        nombres = {c: v['modelo'] for c, v in caso['resultados_esperados']['criticos'].items()}
         decision = date.fromisoformat(caso['fechas']['decision'])
         categoria = self.env['product.category'].sudo().search([('name', '=', CATEGORIA)], limit=1)
         consolas = self.env['product.product'].sudo().with_context(active_test=False).search([('categ_id', '=', categoria.id)])
@@ -99,7 +105,8 @@ class CasoAbastecimiento(models.AbstractModel):
             else:
                 estado = 'normal'
             filas[p.default_code] = {
-                'codigo': p.default_code, 'modelo': p.name, 'ventas_por_mes': dict(zip(caso['periodos'], serie)),
+                'codigo': p.default_code, 'modelo': nombres.get(p.default_code, p.name), 'nombre_catalogo': p.name,
+                'ventas_por_mes': dict(zip(caso['periodos'], serie)),
                 'demanda_mensual': round(mes, 2), 'demanda_3m': round(sum(serie[9:12]) / 3, 2),
                 'demanda_12m': round(sum(serie[:12]) / 12, 2), 'demanda_90d': round(mes * 3, 2),
                 'stock_erp': s['erp'], 'conteo': s['conteo'], 'conteo_tienda': s['tienda'], 'conteo_almacen': s['almacen'],
@@ -128,23 +135,28 @@ class CasoAbastecimiento(models.AbstractModel):
         if equipo and hasattr(equipo, '_mys_evaluar'):
             trimoto['evaluacion_sistema'] = equipo._mys_evaluar().get('motivo')
         sin_venta = sum(1 for p in consolas if not sum(ventas[p.id][ventana]))
+        clases = {'A': 0, 'B': 0, 'C': 0}
+        for p in consolas:
+            clases[self._abast_clase(sum(ventas[p.id][ventana]) / 6)] += 1
         return {
             'caso': caso['nombre'], 'fecha_corte': caso['fechas']['corte'], 'fecha_decision': caso['fechas']['decision'],
-            'llegada_importacion': caso['fechas']['llegada_importacion'], 'datos': caso['origen'],
+            'llegada_importacion': caso['fechas']['llegada_importacion'],
             'comercial': {
                 'consolas_por_mes': round(total6 / 6, 1), 'modelos_en_catalogo': len(consolas),
                 'modelos_sin_venta_6_meses': sin_venta,
                 'participacion_5_criticos': round(sum(f['demanda_mensual'] for f in orden) / (total6 / 6), 3) if total6 else 0,
-                'regla': 'Demanda = promedio de 6 meses (jun–nov); se compara con 3 y 12 meses.',
-                'dato_real': '77 % de las consolas se vende con una pantalla; venta promedio del kit S/ 605.',
-                'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'ventas_por_mes', 'demanda_mensual', 'demanda_3m',
-                                               'demanda_12m', 'demanda_90d')} for f in orden]},
+                'clases': clases,
+                'regla': 'Demanda = promedio de 6 meses (jun–nov); se compara con 3 y 12 meses. Clase ABC por demanda mensual: '
+                         'A desde 2 consolas al mes, B desde 1, C menos de 1.',
+                'kit_consola_pantalla': '77 % de las consolas se vende con una pantalla; venta promedio del kit S/ 605.',
+                'modelos': [dict({k: f[k] for k in ('codigo', 'modelo', 'ventas_por_mes', 'demanda_mensual', 'demanda_3m',
+                                                    'demanda_12m', 'demanda_90d')}, clase=self._abast_clase(f['demanda_mensual']))
+                            for f in orden]},
             'logistica': {
                 'stock_erp': sum(f['stock_erp'] for f in orden), 'conteo': sum(f['conteo'] for f in orden),
                 'diferencia': sum(f['diferencia'] for f in orden),
                 'regla': 'Cobertura = conteo ÷ venta diaria. <15 días crítico; <90 en riesgo; >180 sobrestock. '
-                         'Venta en riesgo = consolas que faltan hasta la importación × S/ %s.' % caso['valor_por_consola_faltante'],
-                'persona': 'Almacén valida el ajuste del conteo antes de aplicarlo.',
+                         'Venta en riesgo = consolas que faltan hasta la importación × S/ %s.' % format(caso['valor_por_consola_faltante'], ','),
                 'venta_en_riesgo': riesgo,
                 'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'stock_erp', 'conteo', 'conteo_tienda', 'conteo_almacen',
                                                'diferencia', 'ajuste_pendiente', 'cobertura_dias', 'se_agota', 'estado',
@@ -154,6 +166,10 @@ class CasoAbastecimiento(models.AbstractModel):
                 'proveedores': caso['proveedores'], 'compra_local_unidades': sum(f['compra_local'] for f in orden),
                 'compra_local_costo': round(sum(f['costo_compra_local'] for f in orden), 2),
                 'importacion_unidades': sum(f['importacion'] for f in orden), 'importacion_costo': costo_imp,
+                'sobrecosto_compra_local': sobrecosto,
+                'regla_sobrecosto': 'Sobrecosto = unidades compradas en Perú × (precio local − costo importado). La compra local '
+                                    'cubre hasta que llegue la importación y la importación cubre el ciclo siguiente: no son '
+                                    'alternativas por las mismas unidades, así que sus costos no se restan entre sí.',
                 'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'precio_venta', 'precio_local', 'costo_importado',
                                                'compra_local', 'costo_compra_local', 'importacion', 'costo_importacion')}
                             for f in orden],
@@ -174,8 +190,8 @@ class CasoAbastecimiento(models.AbstractModel):
                      'pago_hoy': pago_hoy, 'sobrecosto': sobrecosto, 'venta_protegida': riesgo, 'recomendada': True},
                     {'opcion': 'C', 'descripcion': 'Comprar todo en Perú hoy',
                      'compra_local': round(sum(f['costo_compra_local'] for f in orden), 2)}],
-                'recomendacion': 'B: S/ %.2f de sobrecosto protegen S/ %s de venta. No importar los modelos sin rotación '
-                                 'ni los que tienen sobrestock.' % (sobrecosto, riesgo),
+                'recomendacion': 'B: S/ {:,.2f} de sobrecosto protegen S/ {:,} de venta. No importar los modelos sin rotación '
+                                 'ni los que tienen sobrestock.'.format(sobrecosto, riesgo),
                 'persona': 'El gerente decide A, B o C.'},
         }
 
@@ -186,5 +202,5 @@ class CasoAbastecimiento(models.AbstractModel):
         self._permitir()
         r = self._abast_calcular()
         if agente in ('comercial', 'logistica', 'operaciones', 'finanzas', 'ceo'):
-            return {k: r[k] for k in ('caso', 'fecha_corte', 'fecha_decision', 'llegada_importacion', 'datos', agente)}
+            return {k: r[k] for k in ('caso', 'fecha_corte', 'fecha_decision', 'llegada_importacion', agente)}
         return r

@@ -40,11 +40,13 @@ importador = proveedor(D['caso']['proveedores']['importador'])
 T = env['product.template'].with_context(active_test=False)
 plantillas = {t.default_code: t for t in T.search([('default_code', 'in', [p['codigo'] for p in D['productos'] + D['pantallas']])])}
 Info = env['product.supplierinfo']
+# mys_catalogo queda en False: es la marca del catálogo de 167 productos de la demo. seed_sistema.py la usa para reconocer una
+# instalación existente; si las consolas la llevaran, cada arranque repetiría el seed base y tocaría el stock de los RAD.
 for p, cat in [(p, cat_consolas) for p in D['productos']] + [(p, cat_pantallas) for p in D['pantallas']]:
     vals = {'name': p['nombre'], 'default_code': p['codigo'], 'list_price': float(p['precio_venta']),
             'standard_price': float(p['costo_importado']), 'type': 'consu', 'is_storable': True, 'sale_ok': True,
             'purchase_ok': True, 'taxes_id': [(6, 0, [])], 'supplier_taxes_id': [(6, 0, [])], 'categ_id': cat.id,
-            'mys_catalogo': True, 'mys_datos_sinteticos': True, 'mys_codigo_fuente': p['codigo'], 'active': True}
+            'mys_catalogo': False, 'mys_datos_sinteticos': True, 'mys_codigo_fuente': p['codigo'], 'active': True}
     t = plantillas.get(p['codigo'])
     if t:
         t.write(vals)
@@ -69,6 +71,12 @@ if cargado and ventas_previas and not REINICIAR:
     log('Ventas, stock y conteo ya cargados (huella %s): no se tocan.' % huella[:8])
 else:
     # 3. Ventas históricas confirmadas, sin entregas ni facturas (solo alimentan la demanda) ------------------
+    if REINICIAR:    # el caso del orquestador vuelve a empezar (no toca el caso de venta CASO-2026-001)
+        casos = env['mys.caso'].search([('tipo', '=', 'abastecimiento')])
+        for c in casos:
+            env['mys.excepcion.operativa'].search([('resumen', 'ilike', c.codigo)]).unlink()
+        casos.unlink()
+        log('Casos de abastecimiento reiniciados: %s.' % len(casos))
     if ventas_previas:
         env['mys.operation.event'].sudo().search([('order_id', 'in', ventas_previas.ids)]).unlink()
         ventas_previas.write({'state': 'cancel'})
@@ -145,8 +153,17 @@ else:
         % pendientes)
     ICP.set_param('mys_erp.caso_abastecimiento.huella', huella)
 
+# 4b. Las ventas históricas solo alimentan la demanda: sus órdenes de entrega (y las que quedaron de cargas
+# anteriores, cuyas ventas se borraron) se cancelan. Si quedaran abiertas reservarían las consolas del 15/12
+# (libre 0) y el panel de Logística mostraría cientos de entregas pendientes que no existen.
+abiertas = env['stock.picking'].search([('origin', '=like', 'SIM-ABAST-%'), ('state', 'not in', ('done', 'cancel'))])
+if abiertas:
+    abiertas.action_cancel()
+    log('%s órdenes de entrega de ventas históricas canceladas (no reservan stock).' % len(abiertas))
+
 # 5. Parámetros, cierre de cajas, kárdex y resultados esperados (los lee mys.ops.api.agente_abastecimiento) --
-caso = dict(D['caso'], kardex=D['kardex'], cobros=D['cobros'])
+caso = dict(D['caso'], kardex=D['kardex'], cobros=D['cobros'],
+            conteo_causas={s['codigo']: s['causa'] for s in D['stock'] if s['causa']})
 ICP.set_param('mys_erp.caso_abastecimiento', json.dumps(caso, ensure_ascii=False))
 env.cr.commit()
 

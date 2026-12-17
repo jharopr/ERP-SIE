@@ -148,7 +148,7 @@ def w1():
         herramienta_http("segmentar_clientes", "Cartera de clientes segmentada por capacidad de compra (ALTA, MEDIA, BAJA, SIN_COMPRAS según lo comprado en 6 meses) con nivel, ticket promedio, días sin comprar y categorías. Con categoria devuelve solo los clientes afines: los que ya compran esa categoría o a quienes se les sugiere como complemento. El vendedor ve solo sus clientes; el gerente, toda la cartera.",
                          "GET", f"={COMPUERTA}/analisis/clientes?categoria={{{{ encodeURIComponent({ia('categoria', 'Categoría o producto para buscar clientes afines, vacío para toda la cartera')}) }}}}&capacidad_minima={{{{ {ia('capacidad_minima', 'ALTA, MEDIA, BAJA o vacío')} }}}}&limite=15",
                          [1080, y + 200], pv),
-        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas, diferencia, disponible, sobrecosto y pago del 16/12; ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Los datos son sintéticos calibrados con datos reales: dilo si preguntan.",
+        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas, diferencia, disponible, sobrecosto y pago del 16/12; ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Cifras en soles con punto decimal y coma de millar (S/ 14,973).",
                          "GET", f"={COMPUERTA}/ops/abastecimiento?agente=comercial", [1260, y + 200], pv),
     ]
     escalar = nodo("escalar_al_dueno", "@n8n/n8n-nodes-langchain.toolWorkflow", 2, [1440, y], {
@@ -373,8 +373,8 @@ def w5():
 def w6():
     return agente_ops("W6", "W6 · Agente de Operaciones (compras, reposición y mantenimiento)",
                       "system_prompt_operaciones.md", "mys-agente-operaciones", "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e02",
-                      {"reposicion_sugerida", "ordenes_compra", "comprobantes_proveedor", "mantenimiento_equipos", "escalar_excepcion",
-                       "caso_abastecimiento"})
+                      {"reposicion_sugerida", "ordenes_compra", "comprobantes_proveedor", "mantenimiento_equipos", "movimientos_almacen",
+                       "excepciones_abiertas", "escalar_excepcion", "caso_abastecimiento"})
 
 
 def w7():
@@ -389,7 +389,8 @@ def w7():
 def w8():
     return agente_ops("W8", "W8 · Agente de Logística", "system_prompt_logistica.md", "mys-agente-logistica",
                       "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e08",
-                      {"ubicacion_producto", "rutas_reparto", "mantenimiento_equipos", "escalar_excepcion", "caso_abastecimiento"})
+                      {"ubicacion_producto", "rutas_reparto", "mantenimiento_equipos", "movimientos_almacen", "excepciones_abiertas",
+                       "escalar_excepcion", "caso_abastecimiento"})
 
 
 def w9():
@@ -436,6 +437,8 @@ def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
                          "GET", f"={COMPUERTA}/ops/ubicacion?producto=" + enc("producto", "SKU o nombre del producto"), [540, y], pv),
         herramienta_http("rutas_reparto", "Hojas de ruta de la cuatrimoto de un día: paradas en orden, distrito, camino más corto, km, minutos, carga y uso de capacidad, y entregas listas sin ruta. No muestra datos personales.",
                          "GET", f"={COMPUERTA}/ops/rutas?fecha=" + q("fecha", "Fecha AAAA-MM-DD; vacío para hoy"), [720, y], pv),
+        herramienta_http("movimientos_almacen", "Almacén al día calculado por Odoo: recepciones por recibir (orden de compra, proveedor, fecha prevista, días de atraso, pedido frente a recibido), despachos por preparar o entregar (venta, modalidad, distrito, fecha prometida, atraso, pedido frente a reservado, listos para salir, esperando stock, a domicilio sin ruta) y conteos físicos por validar (stock ERP frente a conteo por ubicación). Úsala para preguntas de recepción, preparación, despacho, entregas atrasadas o diferencias de inventario fuera del caso del examen.",
+                         "GET", f"={COMPUERTA}/ops/movimientos?tipo=" + q("tipo", "todos, recepciones, despachos o conteos"), [720, y + 200], pv),
         herramienta_http("flujo_caja", "Flujo de caja proyectado por semana: saldo en caja y bancos, cobros y pagos esperados, compras comprometidas, montos vencidos y alerta si la caja quedaría negativa. Solo Finanzas y Gerencia.",
                          "GET", f"={COMPUERTA}/ops/caja?semanas=" + q("semanas", "Semanas a proyectar, de 1 a 12", "number"), [900, y], pv),
         herramienta_http("indicadores_operacion", "Indicadores: tiempo medio de reposición (solo recibidas y contando las pendientes), entregas a tiempo, inventario contable vs kardex, días de inventario, de cobro y de pago y ciclo de caja (lo financiero solo para Finanzas y Gerencia).",
@@ -450,7 +453,7 @@ def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
                          "GET", f"={COMPUERTA}/ops/mantenimiento?activo=" + enc("activo", "Código ACT-… o nombre del equipo; vacío para todos"), [180, y + 200], pv),
         herramienta_http("factura_lista", "Regla de facturación de una venta: LISTA PARA EMITIR si la entrega fue aceptada, BLOQUEADA si falta la constancia de entrega, o EMITIDA con su número. Solo Finanzas y Gerencia.",
                          "GET", f"={COMPUERTA}/ops/factura?venta=" + q("venta", "Número de venta, p. ej. S00002"), [360, y + 200], pv),
-        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas, diferencia, disponible, sobrecosto y pago del 16/12; ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Los datos son sintéticos calibrados con datos reales: dilo si preguntan.",
+        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas, diferencia, disponible, sobrecosto y pago del 16/12; ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Cifras en soles con punto decimal y coma de millar (S/ 14,973).",
                          "GET", f"={COMPUERTA}/ops/abastecimiento?agente=" + q("agente", "comercial, logistica, operaciones, finanzas o ceo; vacío para todo (solo Gerencia)"), [540, y + 200], pv),
     ]
     if solo:

@@ -10,6 +10,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
 
 from .excepciones import TIPOS
+from .formato import sin_marcas
 
 
 def _xmlrpc(valor):
@@ -20,6 +21,8 @@ def _xmlrpc(valor):
         return {k: _xmlrpc(v) for k, v in valor.items()}
     if isinstance(valor, (list, tuple)):
         return [_xmlrpc(v) for v in valor]
+    if isinstance(valor, str):
+        return sin_marcas(valor)
     return valor
 
 
@@ -93,7 +96,7 @@ class OpsApi(models.AbstractModel):
             'recepcion': dict(po._fields['mys_estado_recepcion'].selection).get(po.mys_estado_recepcion),
             'fecha_confirmada': fields.Date.to_string((po.date_approve or po.date_order).date()),
             'fecha_prometida': fields.Date.to_string(po.date_planned.date()) if po.date_planned else None,
-            'dias_atraso': po.mys_dias_atraso, 'lead_time_real_dias': round(po.mys_lead_time_real, 1) or None,
+            'dias_atraso': int(round(po.mys_dias_atraso or 0)), 'lead_time_real_dias': round(po.mys_lead_time_real, 1) or None,
             'monto_sin_igv': po.amount_untaxed, 'monto_total': po.amount_total,
             'lineas': [{'sku': l.product_id.default_code, 'pedido': l.product_qty, 'recibido': l.qty_received,
                         'facturado': l.qty_invoiced, 'precio': l.price_unit} for l in po.order_line if not l.display_type],
@@ -160,6 +163,67 @@ class OpsApi(models.AbstractModel):
 
     @api.model
     @_salida
+    def agente_movimientos(self, tipo='todos', limite=10):
+        """Almacén al día: recepciones por recibir, despachos por preparar o entregar y conteos por validar.
+        Distingue pedido, reservado y hecho; los atrasos se miden contra la fecha prevista o prometida."""
+        self._permitir()
+        limite = max(1, min(int(limite), 25))
+        P = self.env['stock.picking'].sudo()
+        ahora = fields.Datetime.now()
+        abiertos = [('state', 'not in', ('done', 'cancel', 'draft'))]
+        estado = {'waiting': 'esperando otra operación', 'confirmed': 'esperando stock', 'assigned': 'listo'}
+
+        def atraso(fecha):
+            return max(0, (ahora.date() - fecha.date()).days) if fecha else 0
+
+        def lineas(p):
+            return [{'sku': m.product_id.default_code, 'producto': m.product_id.name, 'pedido': m.product_uom_qty,
+                     'reservado_o_recibido': m.quantity, 'falta': max(0.0, m.product_uom_qty - m.quantity)}
+                    for m in p.move_ids if m.state != 'cancel'][:15]
+
+        salida = {'fecha_consulta': fields.Datetime.to_string(ahora)}
+        if tipo in ('todos', 'recepciones'):
+            rec = P.search(abiertos + [('picking_type_code', '=', 'incoming')], order='scheduled_date', limit=limite)
+            salida['recepciones_pendientes'] = {
+                'total': P.search_count(abiertos + [('picking_type_code', '=', 'incoming')]),
+                'detalle': [{'recepcion': p.name, 'orden_compra': p.origin, 'proveedor': p.partner_id.name,
+                             'fecha_prevista': fields.Date.to_string(p.scheduled_date.date()) if p.scheduled_date else None,
+                             'dias_de_atraso': atraso(p.scheduled_date), 'estado': estado.get(p.state),
+                             'lineas': lineas(p)} for p in rec]}
+        if tipo in ('todos', 'despachos'):
+            dominio = abiertos + [('picking_type_code', '=', 'outgoing')]
+            des = P.search(dominio, order='scheduled_date', limit=limite)
+            salida['despachos_pendientes'] = {
+                'total': P.search_count(dominio),
+                'listos_para_salir': P.search_count(dominio + [('state', '=', 'assigned')]),
+                'esperando_stock': P.search_count(dominio + [('state', 'in', ('confirmed', 'waiting'))]),
+                'a_domicilio_sin_ruta': len(self.env['mys.hoja.ruta'].sudo()._pendientes()),
+                'detalle': [{'despacho': p.name, 'venta': p.sale_id.name or p.origin,
+                             'modalidad': dict(p.sale_id._fields['mys_modalidad_entrega'].selection).get(
+                                 p.sale_id.mys_modalidad_entrega) if p.sale_id else None,
+                             'distrito': p.sale_id.mys_zona_id.name or None if p.sale_id else None,
+                             'entrega_prometida': fields.Date.to_string((p.mys_entrega_prometida or p.scheduled_date).date())
+                             if (p.mys_entrega_prometida or p.scheduled_date) else None,
+                             'dias_de_atraso': atraso(p.mys_entrega_prometida or p.scheduled_date),
+                             'estado': 'listo para salir' if p.state == 'assigned' else 'esperando stock'
+                             if p.state in ('confirmed', 'waiting') else estado.get(p.state),
+                             'lineas': lineas(p)} for p in des]}
+        if tipo in ('todos', 'conteos'):
+            quants = self.env['stock.quant'].sudo().search([('inventory_quantity_set', '=', True),
+                                                             ('location_id.usage', '=', 'internal')], limit=50)
+            difs = quants.filtered(lambda q: q.inventory_quantity != q.quantity)
+            salida['conteos_por_validar'] = {
+                'total': len(difs),
+                'regla': 'El conteo físico no cambia el stock hasta que Almacén aplica el ajuste con su causa.',
+                'detalle': [{'sku': q.product_id.default_code, 'producto': q.product_id.name,
+                             'ubicacion': q.location_id.mys_codigo or q.location_id.complete_name,
+                             'stock_erp': q.quantity, 'conteo': q.inventory_quantity,
+                             'diferencia': q.inventory_quantity - q.quantity,
+                             'contado_por': q.user_id.name or None} for q in difs[:limite]]}
+        return salida
+
+    @api.model
+    @_salida
     def agente_caja(self, semanas=6):
         self._permitir()
         return self.env['mys.indicadores'].sudo().flujo_caja(max(1, min(int(semanas), 12)))
@@ -192,7 +256,7 @@ class OpsApi(models.AbstractModel):
         if not caso:
             return {'error': _('No hay un caso con ese código.'), 'casos': Caso.search([]).mapped('codigo')}
         excs = self.env['mys.excepcion.operativa'].sudo().search([('resumen', 'ilike', caso.codigo)])
-        return {'codigo': caso.codigo, 'caso': caso.nombre, 'venta': caso.sale_id.name, 'total': caso.total,
+        return {'codigo': caso.codigo, 'caso': caso.nombre, 'tipo': caso.tipo, 'venta': caso.sale_id.name, 'total': caso.total,
                 'etapa_actual': dict(caso._fields['etapa'].selection)[caso.etapa], 'estado': caso.estado,
                 'espera_a': caso.pendiente, 'transporte': caso.transporte,
                 'pasos': [{'n': p.secuencia, 'actor': p.actor, 'agente': p.agente, 'recibio': p.entrada, 'regla': p.regla,

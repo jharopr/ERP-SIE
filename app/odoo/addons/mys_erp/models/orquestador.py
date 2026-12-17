@@ -11,6 +11,14 @@ El orquestador NO decide por las personas. Hace tres cosas:
 Agentes: Comercial → Abastecimiento y almacén → Mantenimiento → Logística → Finanzas (factura) →
 Finanzas (cobro y conciliación) → CEO. Cada agente aplica reglas fijas sobre datos de Odoo; los agentes de IA de
 n8n (W4 comercial, W6 operaciones, W7 CEO) los consultan y explican, pero no escriben en Odoo.
+
+Dos tipos de caso:
+  · venta (CASO-2026-001): la ruta de arriba, que arranca con una venta confirmada.
+  · abastecimiento («La consola que bloquea la venta»): lo abre el evento «solicitud de abastecimiento» del gerente y
+    sigue la ruta fija Comercial W4 → Logística W8 → Operaciones W6 (compra y trimoto) → Finanzas W9 → CEO W7. Se detiene
+    en cuatro paradas humanas: Almacén valida el conteo, el gerente decide sobre la trimoto, Finanzas aprueba la
+    corrección de caja y el gerente elige A, B o C. Las cifras las calcula mys.ops.api._abast_calcular, las mismas que
+    leen los chats de IA, con datos sintéticos hasta el corte del 15/12/2026.
 """
 from datetime import datetime
 
@@ -19,14 +27,30 @@ from odoo.exceptions import AccessError, UserError
 
 from .algoritmos import dijkstra
 
-RUTA = [('comercial', 'Agente Comercial'), ('abastecimiento', 'Agente de Abastecimiento y Almacén'),
-        ('mantenimiento', 'Agente de Mantenimiento'), ('logistica', 'Agente de Logística'),
-        ('factura', 'Agente de Finanzas · facturación'), ('cobro', 'Agente de Finanzas · cobro y conciliación'),
-        ('ceo', 'Agente CEO'), ('cerrado', 'Caso cerrado')]
-SIGUIENTE = {a: RUTA[i + 1][0] for i, (a, _n) in enumerate(RUTA[:-1])}
+RUTA_VENTA = [('comercial', 'Agente Comercial'), ('abastecimiento', 'Agente de Abastecimiento y Almacén'),
+              ('mantenimiento', 'Agente de Mantenimiento'), ('logistica', 'Agente de Logística'),
+              ('factura', 'Agente de Finanzas · facturación'), ('cobro', 'Agente de Finanzas · cobro y conciliación'),
+              ('ceo', 'Agente CEO'), ('cerrado', 'Caso cerrado')]
+RUTA_ABAST = [('a_comercial', 'Agente Comercial · W4'), ('a_logistica', 'Agente de Logística · W8'),
+              ('a_compra', 'Agente de Operaciones · W6 (compra)'), ('a_mantenimiento', 'Agente de Operaciones · W6 (trimoto)'),
+              ('a_finanzas', 'Agente de Finanzas · W9'), ('a_ceo', 'Agente CEO · W7'), ('cerrado', 'Caso cerrado')]
+RUTAS = {'venta': RUTA_VENTA, 'abastecimiento': RUTA_ABAST}
+RUTA = RUTA_VENTA[:-1] + RUTA_ABAST          # todas las etapas, para listas y nombres
+SIGUIENTE = {}
+for _ruta in RUTAS.values():
+    SIGUIENTE.update({a: _ruta[i + 1][0] for i, (a, _n) in enumerate(_ruta[:-1])})
 RESPONSABLE = {'comercial': 'mys_erp.group_mys_seller', 'abastecimiento': 'mys_erp.group_mys_compras',
                'mantenimiento': 'mys_erp.group_mys_manager', 'logistica': 'mys_erp.group_mys_almacen',
-               'factura': 'mys_erp.group_mys_finanzas', 'cobro': 'mys_erp.group_mys_finanzas', 'ceo': 'mys_erp.group_mys_manager'}
+               'factura': 'mys_erp.group_mys_finanzas', 'cobro': 'mys_erp.group_mys_finanzas', 'ceo': 'mys_erp.group_mys_manager',
+               'a_comercial': 'mys_erp.group_mys_seller', 'a_logistica': 'mys_erp.group_mys_almacen',
+               'a_compra': 'mys_erp.group_mys_compras', 'a_mantenimiento': 'mys_erp.group_mys_manager',
+               'a_finanzas': 'mys_erp.group_mys_finanzas', 'a_ceo': 'mys_erp.group_mys_manager'}
+
+
+def soles(valor, decimales=2):
+    """Importe con punto decimal y coma de millar: S/ 1,674.76."""
+    texto = ('{:,.%df}' % decimales).format(abs(valor))
+    return ('−' if valor < 0 else '') + 'S/ ' + texto
 
 
 class Caso(models.Model):
@@ -38,10 +62,12 @@ class Caso(models.Model):
 
     codigo = fields.Char(readonly=True, default='/', copy=False, index=True)
     nombre = fields.Char('Caso', required=True)
-    sale_id = fields.Many2one('sale.order', 'Venta', required=True, readonly=True)
+    tipo = fields.Selection([('venta', 'Venta'), ('abastecimiento', 'Abastecimiento')], default='venta', required=True,
+                            readonly=True, index=True)
+    sale_id = fields.Many2one('sale.order', 'Venta', readonly=True)
     cliente = fields.Char(related='sale_id.partner_id.name')
     total = fields.Monetary(related='sale_id.amount_total', currency_field='currency_id')
-    currency_id = fields.Many2one(related='sale_id.currency_id')
+    currency_id = fields.Many2one('res.currency', compute='_compute_currency')
     etapa = fields.Selection(RUTA, default='comercial', required=True, readonly=True, tracking=True)
     estado = fields.Selection([('en_curso', 'En curso'), ('espera', 'Espera una persona'), ('cerrado', 'Cerrado')],
                               default='en_curso', readonly=True, tracking=True)
@@ -53,6 +79,27 @@ class Caso(models.Model):
     resumen_ceo = fields.Text('Resumen del agente CEO', readonly=True)
     decision_humana = fields.Text('Decisión que debe tomar una persona', readonly=True)
     company_id = fields.Many2one('res.company', default=lambda s: s.env.company)
+    # Paradas humanas del caso de abastecimiento: quién las resolvió y cuándo (la decisión es de la persona, no del agente).
+    conteo_validado_por = fields.Many2one('res.users', 'Conteo validado por', readonly=True)
+    conteo_validado_en = fields.Datetime(readonly=True)
+    caja_aprobada_por = fields.Many2one('res.users', 'Corrección de caja aprobada por', readonly=True)
+    caja_aprobada_en = fields.Datetime(readonly=True)
+    decision_compra = fields.Selection([('A', 'A · Esperar la importación'), ('B', 'B · Comprar por urgencia'),
+                                        ('C', 'C · Comprar todo hoy')], string='Alternativa elegida', readonly=True, tracking=True)
+    motivo_decision = fields.Text('Motivo de la decisión del gerente')
+    decidida_por = fields.Many2one('res.users', 'Decidido por', readonly=True)
+    decidida_en = fields.Datetime(readonly=True)
+
+    @api.depends('sale_id')
+    def _compute_currency(self):
+        for caso in self:
+            caso.currency_id = caso.sale_id.currency_id or caso.company_id.currency_id or self.env.company.currency_id
+
+    @api.constrains('tipo', 'sale_id')
+    def _check_venta(self):
+        for caso in self:
+            if caso.tipo == 'venta' and not caso.sale_id:
+                raise UserError(_('Un caso de venta necesita la venta.'))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -64,6 +111,84 @@ class Caso(models.Model):
     def action_avanzar(self):
         self.env['mys.orquestador'].sudo()._avanzar(self)
         return True
+
+    # ------------------------------------------------------------------ caso de abastecimiento
+    @api.model
+    def action_solicitar_abastecimiento(self):
+        """Evento «solicitud de abastecimiento»: el gerente pide qué comprar y el orquestador abre el caso y llama a W4."""
+        if not self.env.user.has_group('mys_erp.group_mys_manager'):
+            raise AccessError(_('La solicitud de abastecimiento la registra el gerente.'))
+        caso = self.sudo().search([('tipo', '=', 'abastecimiento'), ('estado', '!=', 'cerrado')], limit=1)
+        if not caso:
+            datos = self.env['mys.ops.api'].sudo()._caso_abast()
+            fecha = datetime.fromisoformat(datos['fechas']['decision']).strftime('%d/%m/%Y')
+            caso = self.sudo().create({'tipo': 'abastecimiento', 'etapa': 'a_comercial',
+                                       'nombre': _('Solicitud de abastecimiento · %s', datos['nombre'])})
+            orq = self.env['mys.orquestador'].sudo()
+            orq._paso(caso, 'Orquestador', 'a_comercial', 'orquestador',
+                      entrada=_('Evento «solicitud de abastecimiento» registrado por %(u)s para la decisión del %(f)s.',
+                                u=self.env.user.name, f=fecha),
+                      regla=_('Toda solicitud de abastecimiento abre un caso y sigue la ruta fija W4 → W8 → W6 → W9 → W7; '
+                              'se detiene cuando una regla exige a una persona.'),
+                      resultado=_('Caso %s abierto. Envía el caso a Comercial (W4).', caso.codigo),
+                      siguiente=dict(RUTA)['a_comercial'], evidencia=caso.codigo)
+            orq.with_context(mys_evento='solicitud de abastecimiento')._avanzar(caso)
+        return {'type': 'ir.actions.act_window', 'res_model': 'mys.caso', 'res_id': caso.id, 'views': [[False, 'form']]}
+
+    def _parada(self, etapa, grupos, aviso):
+        """Comprueba que el caso espera esa parada humana y que el usuario tiene el rol."""
+        if not any(self.env.user.has_group(g) for g in grupos):
+            raise AccessError(aviso)
+        for caso in self:
+            if caso.tipo != 'abastecimiento' or caso.etapa != etapa:
+                raise UserError(_('El caso %s no está esperando esta acción.', caso.codigo))
+
+    def _reanudar(self, evento):
+        """Tras la acción de una persona (Almacén, Finanzas, gerente) el orquestador retoma el caso con sus propios permisos."""
+        for caso in self.sudo():
+            caso.activity_ids.action_done()
+            self.env['mys.orquestador'].sudo().with_context(mys_evento=evento)._avanzar(caso)
+
+    def action_validar_conteo(self):
+        """Almacén valida el conteo físico del 15/12. Se registra la validación; el agente no ajusta el stock."""
+        self._parada('a_logistica', ('mys_erp.group_mys_almacen', 'mys_erp.group_mys_manager'), _('El conteo lo valida Almacén.'))
+        for caso in self.sudo():
+            caso.write({'conteo_validado_por': self.env.uid, 'conteo_validado_en': fields.Datetime.now()})
+            caso.message_post(body=_('%s validó el conteo del 15/12/2026 (diferencia de −3 unidades).', self.env.user.name))
+        self._reanudar('conteo validado')
+        return True
+
+    def action_aprobar_caja(self):
+        """Finanzas aprueba la corrección de −S/ 230 del cierre de cajas."""
+        self._parada('a_finanzas', ('mys_erp.group_mys_finanzas', 'mys_erp.group_mys_manager'),
+                     _('La corrección de caja la aprueba Finanzas.'))
+        for caso in self.sudo():
+            caso.write({'caja_aprobada_por': self.env.uid, 'caja_aprobada_en': fields.Datetime.now()})
+            caso.message_post(body=_('%s aprobó la corrección de caja de −S/ 230.', self.env.user.name))
+        self._reanudar('corrección de caja aprobada')
+        return True
+
+    def decidir_compra(self, opcion, motivo=None):
+        """El gerente elige A, B o C con su motivo; es la última parada humana del caso."""
+        self._parada('a_ceo', ('mys_erp.group_mys_manager',), _('Solo el gerente decide la compra.'))
+        for caso in self.sudo():
+            texto = (motivo if motivo is not None else caso.motivo_decision or '').strip()
+            if not texto:
+                raise UserError(_('Escriba el motivo de la decisión.'))
+            caso.write({'decision_compra': opcion, 'motivo_decision': texto, 'decidida_por': self.env.uid,
+                        'decidida_en': fields.Datetime.now()})
+            caso.message_post(body=_('%(u)s decidió la alternativa %(o)s. Motivo: %(m)s', u=self.env.user.name, o=opcion, m=texto))
+        self._reanudar('decisión del gerente')
+        return True
+
+    def action_decidir_a(self):
+        return self.decidir_compra('A')
+
+    def action_decidir_b(self):
+        return self.decidir_compra('B')
+
+    def action_decidir_c(self):
+        return self.decidir_compra('C')
 
     def action_entrega_tercero(self):
         """Almacén registra la entrega hecha por el transportista tercero (constancia de entrega)."""
@@ -125,6 +250,8 @@ class Orquestador(models.AbstractModel):
     def _evento(self, tipo, registro=None):
         """Un evento del negocio reactiva los casos abiertos (solo avanzan si su regla ya se cumple)."""
         for caso in self.env['mys.caso'].sudo().search([('estado', '!=', 'cerrado')]):
+            if caso.tipo == 'abastecimiento' and tipo in ('entrega', 'factura', 'conciliacion', 'mantenimiento_cerrado'):
+                continue    # esos eventos son del caso de venta; el de abastecimiento reacciona a las decisiones
             if tipo == 'entrega' and registro and registro.sale_id != caso.sale_id:
                 continue
             if tipo == 'factura' and registro and caso.sale_id not in registro.line_ids.sale_line_ids.order_id:
@@ -360,6 +487,179 @@ class Orquestador(models.AbstractModel):
         return {'entrada': _('Recorrido completo del caso, factura, costo del despacho y excepciones.'),
                 'regla': _('El CEO resume ingreso, costo, margen, tiempos y riesgos, y recomienda; la decisión es del gerente.'),
                 'estado': 'ok', 'resultado': resumen + ' ' + decision, 'evidencia': caso.codigo}
+
+    # ------------------------------------------------------------------ agentes del caso de abastecimiento
+    # Las cifras salen de mys.ops.api._abast_calcular (las mismas que leen los chats W4, W8, W6, W9 y W7). Cada agente
+    # recibe lo que entregó el anterior, aplica su regla y se detiene si la regla exige a una persona.
+    def _abast(self):
+        return self.env['mys.ops.api'].sudo()._abast_calcular()
+
+    @staticmethod
+    def _num(x):
+        return ('%g' % round(x, 2))
+
+    @staticmethod
+    def _fecha(iso):
+        return datetime.fromisoformat(iso).strftime('%d/%m/%Y') if iso else '—'
+
+    def _agente_a_comercial(self, caso):
+        """W4 · Comercial: demanda de 90 días por modelo (promedio de 6 meses frente a 3 y 12) y clasificación ABC."""
+        c = self._abast()['comercial']
+        n = self._num
+
+        def tendencia(m):
+            d = m['demanda_3m'] - m['demanda_mensual']
+            return '↑' if d >= 0.5 else '↓' if d <= -0.5 else 'estable'
+        filas = ['%s: %s al mes (últimos 3 meses %s, %s), %s en 90 días, clase %s' % (
+            m['modelo'], n(m['demanda_mensual']), n(m['demanda_3m']), tendencia(m), n(m['demanda_90d']), m['clase'])
+            for m in sorted(c['modelos'], key=lambda m: (-m['demanda_mensual'], m['modelo']))]
+        ventas = self.env['sale.order'].sudo().search_count([('name', '=like', 'SIM-ABAST-%')])
+        resultado = _('%(f)s. Total: %(t)s consolas al mes; los 5 modelos son el %(p)s %% de la demanda y %(s)s de %(m)s modelos no '
+                      'vendieron nada entre junio y noviembre. %(d)s', f='; '.join(filas), t=n(c['consolas_por_mes']),
+                      p=round(100 * c['participacion_5_criticos']), s=c['modelos_sin_venta_6_meses'], m=c['modelos_en_catalogo'],
+                      d=c['kit_consola_pantalla'])
+        return {'entrada': _('Ventas de 12 meses por modelo (01/12/2025 al corte del 15/12/2026): %(m)s modelos de consola y %(v)s '
+                             'ventas sintéticas calibradas con el reporte real.', m=c['modelos_en_catalogo'], v=ventas),
+                'regla': c['regla'], 'estado': 'ok', 'resultado': resultado, 'evidencia': 'SIM-ABAST-0001…%04d' % ventas}
+
+    def _agente_a_logistica(self, caso):
+        """W8 · Logística: conteo frente al ERP, cobertura, fecha de agotamiento y venta en riesgo. Se detiene hasta que Almacén valide."""
+        r = self._abast()
+        l = r['logistica']
+        causas = self.env['mys.ops.api'].sudo()._caso_abast().get('conteo_causas', {})
+        n, f = self._num, self._fecha
+        filas, difs = [], []
+        for m in l['modelos']:
+            dif = ' (%s%d)' % ('−' if m['diferencia'] < 0 else '+', abs(m['diferencia'])) if m['diferencia'] else ''
+            cob = _('cobertura %s días, se agota el %s', n(m['cobertura_dias']), f(m['se_agota'])) if m['se_agota'] else \
+                _('cobertura %s días, sin riesgo de agotarse antes de la importación', n(m['cobertura_dias']))
+            filas.append('%s: ERP %s, conteo %s%s, %s, %s, venta en riesgo %s' % (
+                m['modelo'], m['stock_erp'], m['conteo'], dif, cob, m['estado'], soles(m['venta_en_riesgo'], 0)))
+            if m['diferencia']:
+                difs.append('%s %s%d%s' % (m['modelo'], '−' if m['diferencia'] < 0 else '+', abs(m['diferencia']),
+                                           ' (%s)' % causas[m['codigo']] if causas.get(m['codigo']) else ''))
+        resultado = _('%(f)s. El ERP muestra %(e)s consolas y el conteo %(c)s: diferencia de %(d)s unidades (%(x)s). '
+                      'Venta en riesgo hasta la importación: %(v)s.', f='; '.join(filas), e=l['stock_erp'], c=l['conteo'],
+                      d=('−' if l['diferencia'] < 0 else '') + str(abs(l['diferencia'])), x='; '.join(difs),
+                      v=soles(l['venta_en_riesgo'], 0))
+        base = {'entrada': _('Stock del ERP, conteo físico del 15/12/2026 (tienda y almacén) y la demanda de 90 días de Comercial (W4).'),
+                'regla': l['regla'], 'evidencia': 'CONTEO-%s' % r['fecha_corte']}
+        if not caso.conteo_validado_por:
+            return dict(base, estado='espera', resultado=resultado + ' ' + _('El ajuste del conteo queda pendiente: el agente no corrige el stock.'),
+                        persona=_('Almacén: validar el conteo (diferencia de %s unidades) con «Validar conteo».', l['diferencia']))
+        return dict(base, estado='ok', resultado=resultado + ' ' + _('Almacén validó el conteo (%(u)s, %(f)s).', u=caso.conteo_validado_por.name,
+                    f=fields.Datetime.context_timestamp(self, caso.conteo_validado_en).strftime('%d/%m/%Y %H:%M')))
+
+    def _agente_a_compra(self, caso):
+        """W6 · Operaciones: compra local en Perú frente a importación, con los tres precios y los plazos."""
+        r = self._abast()
+        o = r['operaciones']
+        datos = self.env['mys.ops.api'].sudo()._caso_abast()
+        P = datos['parametros']
+        n = self._num
+        local = ['%s %s (%s)' % (m['modelo'], m['compra_local'], soles(m['costo_compra_local'])) for m in o['modelos']]
+        imp = ['%s %s (%s)' % (m['modelo'], m['importacion'], soles(m['costo_importacion'])) for m in o['modelos']]
+        resultado = _('Compra local en Perú (llega en %(d)s días; recojo el %(r)s): %(l)s → %(lu)s unidades, %(lc)s. '
+                      'Importación (llega el %(i)s): %(im)s → %(iu)s unidades, %(ic)s.', d=P['dias_compra_local'],
+                      r=self._fecha(datos['fechas']['recojo_compra_local']), l='; '.join(local), lu=o['compra_local_unidades'],
+                      lc=soles(o['compra_local_costo']), i=self._fecha(r['llegada_importacion']), im='; '.join(imp),
+                      iu=o['importacion_unidades'], ic=soles(o['importacion_costo']))
+        return {'entrada': _('Cobertura de Logística (W8), tres precios por consola (venta, proveedor local e importado) y plazos: '
+                             'compra local en %(l)s días, importación en %(i)s.', l=P['dias_compra_local'], i=P['dias_importacion']),
+                'regla': o['regla'] + ' ' + _('Reserva de %s días.', P['dias_reserva']), 'estado': 'ok', 'resultado': resultado,
+                'evidencia': '%s/COMPRA' % caso.codigo}
+
+    def _agente_a_mantenimiento(self, caso):
+        """W6 · Operaciones: ¿puede la trimoto recoger la compra local? Preventivo cada 180 días o 1 500 km."""
+        datos = self.env['mys.ops.api'].sudo()._caso_abast()
+        t, P = datos['trimoto'], datos['parametros']
+        equipo = self.env['maintenance.equipment'].sudo().search([('mys_codigo', '=', t['codigo'])], limit=1)
+        regla = _('Un vehículo no se usa si el preventivo venció: cada %(d)s días o %(k)s km. Si se bloquea, decide el gerente: '
+                  'hacer el preventivo y recoger con transporte externo, o arriesgar el vehículo.',
+                  d=t['intervalo_dias'], k=self._num(t['intervalo_km']))
+        entrada = _('%(c)s · último preventivo el %(u)s con %(k)s km · hoy %(h)s km → %(d)s días y %(r)s km desde el servicio '
+                    '(máximo %(md)s días o %(mk)s km). Recojo de la compra local el %(f)s.', c=t['codigo'], u=self._fecha(t['ultimo_preventivo']),
+                    k=self._num(t['km_ultimo']), h=self._num(t['km_actual']), d=t['dias'], r=self._num(t['km_recorridos']),
+                    md=t['intervalo_dias'], mk=self._num(t['intervalo_km']), f=self._fecha(datos['fechas']['recojo_compra_local']))
+        if t['dias'] <= t['intervalo_dias'] and t['km_recorridos'] <= t['intervalo_km']:
+            return {'entrada': entrada, 'regla': regla, 'estado': 'ok', 'evidencia': t['codigo'],
+                    'resultado': _('La trimoto está disponible para el recojo.')}
+        Exc = self.env['mys.excepcion.operativa']
+        exc = Exc.sudo().search([('tipo', '=', 'MANTENIMIENTO_VENCIDO'), ('resumen', 'ilike', caso.codigo)], limit=1, order='id desc')
+        costo = P['preventivo'] + P['transporte_externo']
+        if exc and exc.estado == 'aprobada':
+            if equipo and not equipo.maintenance_ids.filtered(lambda m: not m.stage_id.done and m.maintenance_type == 'preventive'):
+                equipo.action_mys_solicitar_preventivo()
+            return {'entrada': entrada, 'regla': regla, 'estado': 'ok', 'evidencia': exc.codigo,
+                    'resultado': _('El gerente aprobó (%(c)s): preventivo de la trimoto (%(p)s) y recojo con transporte externo (%(t)s).',
+                                   c=exc.codigo, p=soles(P['preventivo'], 0), t=soles(P['transporte_externo'], 0))}
+        if exc and exc.estado == 'rechazada':
+            return {'entrada': entrada, 'regla': regla, 'estado': 'bloqueado', 'evidencia': exc.codigo,
+                    'resultado': _('El gerente decidió arriesgar el vehículo o postergar (%s). El recojo espera el mantenimiento.', exc.codigo),
+                    'persona': _('Mantenimiento: cerrar el preventivo para liberar la trimoto.')}
+        exc = Exc._registrar(
+            'MANTENIMIENTO_VENCIDO', '%s · %s' % (t['codigo'], caso.codigo),
+            _('Caso %(c)s: la trimoto %(t)s lleva %(d)s días y %(k)s km sin preventivo (máximo %(md)s días o %(mk)s km) y está '
+              'bloqueada para recoger la compra local del %(f)s. Opciones: preventivo (%(p)s) y recojo con transporte externo '
+              '(%(x)s), o arriesgar el vehículo.', c=caso.codigo, t=t['codigo'], d=t['dias'], k=self._num(t['km_recorridos']),
+              md=t['intervalo_dias'], mk=self._num(t['intervalo_km']), f=self._fecha(datos['fechas']['recojo_compra_local']),
+              p=soles(P['preventivo'], 0), x=soles(P['transporte_externo'], 0)),
+            impacto=costo, registro=equipo, opciones='mantenimiento_y_tercero,postergar')
+        return {'entrada': entrada, 'regla': regla, 'estado': 'bloqueado', 'evidencia': exc.codigo,
+                'resultado': _('Trimoto BLOQUEADA (%(d)s días y %(k)s km). Propone el preventivo (%(p)s) y el recojo con transporte '
+                               'externo (%(x)s). Excepción %(c)s escalada al gerente.', d=t['dias'], k=self._num(t['km_recorridos']),
+                               p=soles(P['preventivo'], 0), x=soles(P['transporte_externo'], 0), c=exc.codigo),
+                'persona': _('Gerente: decidir %s (aprobar = preventivo + transporte externo; rechazar = arriesgar el vehículo).', exc.codigo)}
+
+    def _agente_a_finanzas(self, caso):
+        """W9 · Finanzas: cierre de cajas (importe, fecha y referencia), dinero disponible y costo de proteger la venta."""
+        r = self._abast()
+        f = r['finanzas']
+        causas = '; '.join('%s %s' % (x['causa'], soles(x['importe'], 0)) for x in f['causas'])
+        resultado = _('Cierre de cajas al 15/12: sistema %(s)s, conciliado %(c)s → diferencia de %(d)s (%(x)s). Disponible para comprar: '
+                      '%(c)s − %(o)s de obligaciones − %(r)s de reserva = %(disp)s. Pago del 16/12 (Rio y Star, adelanto del 20 %% de la '
+                      'importación, preventivo y transporte): %(p)s. Sobrecosto de comprar en Perú: %(sc)s. Saldo de la importación: %(si)s.',
+                      s=soles(f['total_sistema'], 0), c=soles(f['total_conciliado'], 0), d=soles(f['diferencia'], 0), x=causas,
+                      o=soles(f['obligaciones'], 0), r=soles(f['reserva_minima'], 0), disp=soles(f['disponible'], 0),
+                      p=soles(f['pago_16_12']), sc=soles(f['sobrecosto_compra_local']), si=soles(f['saldo_importacion']))
+        base = {'entrada': _('Cobros de diciembre (60 %% por Yape), saldos del sistema y del extracto, y el pago que propone Operaciones (W6).'),
+                'regla': f['regla'], 'evidencia': 'YP-88412'}
+        if not caso.caja_aprobada_por:
+            return dict(base, estado='espera', resultado=resultado,
+                        persona=_('Finanzas: aprobar la corrección de %s con «Aprobar corrección de caja».', soles(f['diferencia'], 0)))
+        return dict(base, estado='ok', resultado=resultado + ' ' + _('Finanzas aprobó la corrección (%(u)s, %(f)s).', u=caso.caja_aprobada_por.name,
+                    f=fields.Datetime.context_timestamp(self, caso.caja_aprobada_en).strftime('%d/%m/%Y %H:%M')))
+
+    def _agente_a_ceo(self, caso):
+        """W7 · CEO: alternativas A, B y C con su sobrecosto y la venta que protegen. Propone; decide el gerente."""
+        r = self._abast()
+        alt = {a['opcion']: a for a in r['ceo']['alternativas']}
+        ops = {m['codigo']: m for m in r['operaciones']['modelos']}
+        faltan = sum(m['faltan_hasta_importacion'] for m in r['logistica']['modelos'])
+        urgentes = [m for m in r['logistica']['modelos'] if m['estado'] == 'crítico']
+        hoy = sum(ops[m['codigo']]['costo_compra_local'] for m in urgentes)
+        tarde = [ops[m['codigo']] for m in r['logistica']['modelos'] if m['estado'] == 'en riesgo' and ops[m['codigo']]['compra_local']]
+        sin_venta = r['comercial']['modelos_sin_venta_6_meses']
+        texto = _('A. Esperar la importación: no gasta nada hoy; faltarían %(n)s consolas y se ponen en riesgo %(v)s. '
+                  'B. Comprar por urgencia: %(u)s hoy (%(h)s)%(t)s; cubre todo con %(sc)s de sobrecosto y protege %(v)s de venta. '
+                  'C. Comprar todo hoy: %(c)s; adelanta la compra de lo que aún no urge. Recomienda la alternativa B; además propone '
+                  'no importar los modelos con sobrestock ni los %(s)s sin ventas.', n=faltan, v=soles(alt['A']['venta_en_riesgo'], 0),
+                  u=' y '.join(m['modelo'] for m in urgentes), h=soles(hoy),
+                  t=''.join(', %s más adelante (%s)' % (m['modelo'], soles(m['costo_compra_local'])) for m in tarde),
+                  sc=soles(alt['B']['sobrecosto']), c=soles(alt['C']['compra_local']), s=sin_venta)
+        decision = _('Gerente: elegir A, B o C con su motivo. El agente recomienda B.')
+        base = {'entrada': _('Demanda (W4), cobertura (W8), compra local e importación (W6), caja y sobrecosto (W9).'),
+                'regla': _('Sobrecosto de comprar en Perú frente a la venta en riesgo; el CEO recomienda y la decisión es del gerente.'),
+                'evidencia': caso.codigo}
+        if not caso.decision_compra:
+            caso.write({'resumen_ceo': texto, 'decision_humana': decision})
+            return dict(base, estado='espera', resultado=texto + ' ' + r['ceo']['recomendacion'],
+                        persona=_('Gerente: decidir la alternativa A, B o C con su motivo.'))
+        elegida = dict(caso._fields['decision_compra'].selection)[caso.decision_compra]
+        cierre = _('El gerente decidió la alternativa %(o)s (%(u)s, %(f)s). Motivo: %(m)s', o=elegida, u=caso.decidida_por.name,
+                   f=fields.Datetime.context_timestamp(self, caso.decidida_en).strftime('%d/%m/%Y %H:%M'), m=caso.motivo_decision)
+        caso.write({'resumen_ceo': texto, 'decision_humana': cierre})
+        return dict(base, estado='ok', resultado=texto + ' ' + cierre)
 
 
 class EventosPicking(models.Model):

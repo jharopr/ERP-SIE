@@ -18,6 +18,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
 from .algoritmos import RegresionLogistica, politica_reposicion
+from .formato import monto as _monto
 
 VARIABLES = ['log_cantidad', 'descuento', 'precio_relativo', 'ocasional', 'frecuente', 'mayorista',
              'log_compras_previas', 'tuvo_espera', 'campana']
@@ -297,8 +298,8 @@ class ReposicionLinea(models.Model):
         resumen = self.mys_calcular()
         return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
             'title': _('Reposición recalculada'), 'type': 'success', 'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
-            'message': _('%(n)s productos · %(p)s por pedir · inversión S/ %(i).2f · %(r)s con riesgo de quiebre.',
-                         n=resumen['productos'], p=resumen['pedir'], i=resumen['inversion'], r=resumen['riesgo_quiebre'])}}
+            'message': _('%(n)s productos · %(p)s por pedir · inversión S/ %(i)s · %(r)s con riesgo de quiebre.',
+                         n=resumen['productos'], p=resumen['pedir'], i=_monto(resumen['inversion']), r=resumen['riesgo_quiebre'])}}
 
     def action_aplicar_reglas(self):
         """Guarda mín./máx. como reglas de reposición de Odoo (la persona decide cuáles)."""

@@ -17,8 +17,8 @@ MODELOS = {
                  'mys.comprobante.proveedor', 'purchase.order', 'sale.order'),
     'ceo': ('mys.caso',),
 }
-ETAPAS = {'comercial': ('comercial',), 'operaciones': ('abastecimiento', 'mantenimiento'),
-          'logistica': ('abastecimiento', 'logistica'), 'finanzas': ('factura', 'cobro')}
+ETAPAS = {'comercial': ('comercial', 'a_comercial'), 'operaciones': ('abastecimiento', 'mantenimiento', 'a_compra', 'a_mantenimiento'),
+          'logistica': ('abastecimiento', 'logistica', 'a_logistica'), 'finanzas': ('factura', 'cobro', 'a_finanzas')}
 PREGUNTAS = {
     'ceo': '¿Qué hizo cada área en %s, qué falta y quién debe intervenir?',
     'comercial': '¿En qué estado está %s y cuál es el siguiente paso comercial?',
@@ -243,7 +243,7 @@ class Conversacion(models.Model):
         tarjetas, grupos, periodo = self._indicadores(agente, dias)
         casos = self.env['mys.caso'].search([('company_id', '=', self.env.company.id)], order='codigo')
         if agente == 'comercial':
-            casos = casos.filtered(lambda c: c.sale_id.has_access('read'))
+            casos = casos.filtered(lambda c: not c.sale_id or c.sale_id.has_access('read'))
         caso = casos.filtered(lambda c: c.estado != 'cerrado')[:1] or casos[:1]
         if agente == 'ceo':
             ref = re.search(r'\b(CASO-\d{4}-\d+|S\d{4,})\b', texto.upper())
@@ -303,7 +303,7 @@ class Conversacion(models.Model):
         if agente != 'comercial':
             dominio = [('estado', 'in', ('abierta', 'escalada'))]
             if agente == 'ceo' and caso:
-                dominio = ['|', ('resumen', 'ilike', caso.codigo), ('referencia', '=', caso.sale_id.name)]
+                dominio = ['|', ('resumen', 'ilike', caso.codigo), ('referencia', '=', caso.sale_id.name or caso.codigo)]
             excs = self.env['mys.excepcion.operativa'].search(dominio, limit=10)
             excepciones = [dict(doc(e), estado=e.estado, resumen=e.resumen, decision=e.decision,
                                 motivo=e.motivo, fecha=str(e.decidido_en or '')) for e in excs]
@@ -321,7 +321,7 @@ class Conversacion(models.Model):
                     doc(r)
         referencia = seleccionado['name'] if seleccionado else None
         if agente == 'ceo' and registro and registro._name == 'mys.caso':
-            referencia = f'{registro.codigo} ({registro.sale_id.name})'
+            referencia = f'{registro.codigo} ({registro.sale_id.name or registro.nombre})'
         sugerencia = PREGUNTAS[agente] % referencia if referencia else ''
         if registro and registro._name == 'mys.caso' and agente == 'ceo':
             if registro.estado == 'cerrado':
@@ -340,14 +340,15 @@ class Conversacion(models.Model):
                 if registro._name == 'mys.caso':
                     evidencia['caso'] = dict(codigo=caso.codigo, etapa=caso.etapa, venta=caso.sale_id.name,
                                              pendiente=caso.pendiente)
-                    if agente in ('comercial', 'finanzas'):
+                    if caso.sale_id and agente in ('comercial', 'finanzas'):
                         evidencia['documento'] = self._detalle(caso.sale_id, agente)
                         doc(caso.sale_id)
-                    elif agente == 'logistica':
+                    elif caso.sale_id and agente == 'logistica':
                         evidencia['entregas'] = [self._detalle(p, agente) for p in caso.sale_id.picking_ids if doc(p)]
             if agente == 'ceo' and caso:
                 evidencia['caso'] = dict(codigo=caso.codigo, estado=caso.estado, etapa=caso.etapa,
-                                         pendiente=caso.pendiente, pasos=pasos, venta=self._detalle(caso.sale_id, agente))
+                                         pendiente=caso.pendiente, pasos=pasos,
+                                         venta=self._detalle(caso.sale_id, agente) if caso.sale_id else None)
             if agente == 'comercial' and re.search(r'inactiv|sin compr|fideliz|contactar', texto, re.I):
                 limite = fields.Datetime.now() - timedelta(days=dias)
                 compras = self.env['sale.order']._read_group([('state', '=', 'sale'),

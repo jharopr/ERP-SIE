@@ -75,7 +75,7 @@ export class MysWorkspace extends Component {
             traceOptions: {customers: [], sellers: [], versions: [], types: [], actors: []},
             events: [], traceOrders: [], traceWarning: '', queried: false, tracing: false,
             ops: null,
-            caso: null, libro: {tab: 'diario', desde: '', hasta: '', cuenta: '', producto: '', datos: null, cargando: false, abiertos: {}} });
+            caso: null, motivo: '', libro: {tab: 'diario', desde: '', hasta: '', cuenta: '', producto: '', datos: null, cargando: false, abiertos: {}} });
         onWillStart(async () => {
             try {
                 if (this.state.page === 'ops') { this.state.ops = await rpc('/mys/ops/panel'); }
@@ -101,10 +101,15 @@ export class MysWorkspace extends Component {
         }
         catch (e) { this.state.error = e.data?.message || e.message; }
     }
-    async accionCaso(accion) {
+    async accionCaso(accion, motivo) {
         this.state.error = '';
-        try { this.state.caso = await rpc('/mys/caso', {caso_id: this.state.caso.caso.id, accion}); }
+        try { this.state.caso = await rpc('/mys/caso', {caso_id: this.state.caso.caso.id, accion, motivo}); this.state.motivo = ''; }
         catch (e) { this.state.error = e.data?.message || e.message; await this.cargarCaso(); }
+    }
+    async solicitarAbastecimiento() {
+        this.state.error = '';
+        try { this.state.caso = await rpc('/mys/caso', {accion: 'solicitar_abastecimiento'}); this.env.bus.trigger('MYS:CASO', this.state.caso.caso?.id); }
+        catch (e) { this.state.error = e.data?.message || e.message; }
     }
     get librosTabs() {
         return [['diario', 'Libro Diario', '5.1'], ['mayor', 'Libro Mayor', '6.1'], ['balance', 'Balance de comprobación', ''],

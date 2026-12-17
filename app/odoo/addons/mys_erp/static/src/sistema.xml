@@ -27,7 +27,7 @@
                         <p t-if="chat.error" class="text-danger" t-esc="chat.error"/>
                         <button type="button" t-foreach="chat.data?.sugerencia ? [chat.data.sugerencia] : []" t-as="s" t-key="s" t-att-disabled="!habilitado" t-on-click="() => this.send(s)" t-esc="s"/>
                     </div>
-                    <div t-foreach="chat.messages" t-as="m" t-key="m.id" class="mys_agent_msg" t-att-class="m.role"><div t-esc="respuesta(m)"/></div>
+                    <div t-foreach="chat.messages" t-as="m" t-key="m.id" class="mys_agent_msg" t-att-class="m.role"><div t-if="m.role === 'agent'" class="ia_md" t-out="respuesta(m)"/><div t-else="" t-esc="respuesta(m)"/></div>
                     <div t-if="chat.sending" class="mys_agent_msg agent mys_typing" aria-label="El agente está escribiendo"><span/><span/><span/></div>
                     <div t-ref="fin"/>
                 </div>
@@ -132,23 +132,33 @@
                     </section>
                 </t>
                 <section t-if="state.page === 'case' and state.caso" class="mys_case">
-                    <div t-if="!state.caso.caso" class="mys_empty">Aún no hay casos integrados.</div>
+                    <div t-if="!state.caso.caso" class="mys_empty">Aún no hay casos integrados.
+                        <button t-if="state.caso.solicitar" class="btn btn-primary" t-on-click="solicitarAbastecimiento">Solicitar abastecimiento</button></div>
                     <t t-if="state.caso.caso" t-set="c" t-value="state.caso.caso"/>
                     <t t-if="c">
                         <div class="mys_case_head">
                             <div><span class="mys_eyebrow" t-esc="c.codigo"/><h2 t-esc="c.nombre"/>
-                                <p>Venta <b t-esc="c.venta"/> · <t t-esc="c.cliente"/> · <b t-esc="money(c.total)"/><t t-if="c.transporte"> · <t t-esc="c.transporte"/></t></p></div>
+                                <p t-if="c.tipo === 'abastecimiento'">Solicitud de abastecimiento · decisión del 16/12/2026 · datos sintéticos calibrados con el catálogo y las ventas reales</p>
+                                <p t-else="">Venta <b t-esc="c.venta"/> · <t t-esc="c.cliente"/> · <b t-esc="money(c.total)"/><t t-if="c.transporte"> · <t t-esc="c.transporte"/></t></p></div>
                             <div class="mys_case_actions">
                                 <button class="btn btn-outline-secondary" t-on-click="analizar"><i class="fa fa-comments-o"/> Centro de Agentes IA</button>
                                 <select t-if="state.caso.casos.length &gt; 1" class="form-select" t-on-change="(ev) => this.cargarCaso(ev.target.value)">
                                     <option t-foreach="state.caso.casos" t-as="k" t-key="k.id" t-att-value="k.id" t-att-selected="k.id === c.id" t-esc="k.codigo + ' · ' + k.nombre"/></select>
+                                <button t-if="state.caso.solicitar" class="btn btn-outline-secondary" t-on-click="solicitarAbastecimiento">Solicitar abastecimiento</button>
+                                <button t-if="c.puede.validar_conteo" class="btn btn-secondary" t-on-click="() => this.accionCaso('validar_conteo')">Validar conteo (Almacén)</button>
+                                <button t-if="c.puede.aprobar_caja" class="btn btn-secondary" t-on-click="() => this.accionCaso('aprobar_caja')">Aprobar corrección de caja</button>
                                 <button t-if="c.puede.entrega_tercero" class="btn btn-secondary" t-on-click="() => this.accionCaso('entrega_tercero')">Registrar entrega por tercero</button>
                                 <button t-if="c.puede.emitir_factura" class="btn btn-secondary" t-on-click="() => this.accionCaso('emitir_factura')">Emitir factura</button>
                                 <button t-if="c.puede.avanzar" class="btn btn-primary" t-on-click="() => this.accionCaso('avanzar')">Avanzar con el orquestador</button>
                             </div>
                         </div>
                         <ol class="mys_stages"><li t-foreach="c.etapas" t-as="e" t-key="e.clave" t-att-class="e.estado"><span t-esc="e_index + 1"/><b t-esc="e.nombre"/></li></ol>
-                        <div t-if="c.pendiente" class="mys_case_wait"><i class="fa fa-hand-paper-o"/><div><b>Espera a una persona</b><p t-esc="c.pendiente"/></div></div>
+                        <div t-if="c.pendiente" class="mys_case_wait"><i class="fa fa-hand-paper-o"/><div><b>Espera a una persona</b><p t-esc="c.pendiente"/>
+                            <div t-if="c.puede.decidir" class="mys_case_actions">
+                                <input type="text" class="form-control" placeholder="Motivo de la decisión" t-model="state.motivo"/>
+                                <button class="btn btn-outline-secondary" t-on-click="() => this.accionCaso('decidir_A', state.motivo)">A · Esperar la importación</button>
+                                <button class="btn btn-primary" t-on-click="() => this.accionCaso('decidir_B', state.motivo)">B · Comprar por urgencia</button>
+                                <button class="btn btn-outline-secondary" t-on-click="() => this.accionCaso('decidir_C', state.motivo)">C · Comprar todo hoy</button></div></div></div>
                         <div t-if="c.resumen_ceo" class="mys_case_ceo"><span class="mys_eyebrow">AGENTE CEO · RESULTADO</span><p t-esc="c.resumen_ceo"/>
                             <div class="mys_case_decision"><b>Decisión que debe tomar una persona</b><p t-esc="c.decision"/></div></div>
                         <div class="mys_case_grid">
@@ -169,7 +179,10 @@
                                 <button t-foreach="c.excepciones" t-as="x" t-key="x.id" class="mys_result_row" t-on-click="() => this.action.doAction({type: 'ir.actions.act_window', res_model: 'mys.excepcion.operativa', res_id: x.id, views: [[false, 'form']]})">
                                     <div><b t-esc="x.codigo"/><small t-esc="x.tipo"/><small t-if="x.motivo" t-esc="'Motivo: ' + x.motivo"/></div><span class="mys_status" t-esc="x.decision or x.estado"/></button>
                                 <h3>Cómo decide el orquestador</h3>
-                                <p class="small text-muted">Sigue la tabla de ruta: Comercial → Abastecimiento → Mantenimiento → Logística → Finanzas (factura) → Finanzas (cobro) → CEO.
+                                <p t-if="c.tipo === 'abastecimiento'" class="small text-muted">Sigue la ruta fija: Comercial W4 → Logística W8 → Operaciones W6 (compra y trimoto) → Finanzas W9 → CEO W7.
+                                    Lo activa la solicitud de abastecimiento del gerente y cada decisión lo reactiva. Se detiene cuatro veces: Almacén valida el conteo, el gerente decide sobre la trimoto,
+                                    Finanzas aprueba la corrección de caja y el gerente elige A, B o C. No aprueba, no compra, no ajusta el stock ni concilia.</p>
+                                <p t-else="" class="small text-muted">Sigue la tabla de ruta: Comercial → Abastecimiento → Mantenimiento → Logística → Finanzas (factura) → Finanzas (cobro) → CEO.
                                     Se activa con cada evento (entrega, factura, conciliación, decisión, mantenimiento cerrado). Si una regla exige a una persona, se detiene y le deja la tarea.</p>
                             </aside>
                         </div>

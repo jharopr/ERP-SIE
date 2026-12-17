@@ -8,6 +8,7 @@ Permisos por rol (sale del contexto firmado por Odoo, nunca del cuerpo):
   reposición / ubicación ...... ALMACEN, COMPRAS, GERENCIA
   compras / comprobantes ...... COMPRAS, FINANZAS, GERENCIA (+ ALMACEN para compras por recibir)
   rutas ....................... ALMACEN, GERENCIA
+  movimientos de almacén ...... ALMACEN, COMPRAS, GERENCIA
   caja ........................ FINANZAS, GERENCIA
   indicadores / excepciones ... todos los de operaciones (Odoo recorta lo financiero si no corresponde)
 """
@@ -70,6 +71,11 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
     def rutas(request: Request, fecha: str = Query(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$"),
               quien=Depends(exigir("ALMACEN", "GERENCIA"))):
         return leer(request, quien, "agente_rutas", fecha, fecha=fecha or False)
+
+    @app.get("/ops/movimientos")
+    def movimientos(request: Request, tipo: str = Query(default="todos", pattern="^(todos|recepciones|despachos|conteos)$"),
+                    quien=Depends(exigir("ALMACEN", "COMPRAS", "GERENCIA"))):
+        return leer(request, quien, "agente_movimientos", tipo, tipo=tipo)
 
     @app.get("/ops/caja")
     def caja(request: Request, semanas: int = Query(default=6, ge=1, le=12), quien=Depends(exigir("FINANZAS", "GERENCIA"))):

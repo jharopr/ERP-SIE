@@ -16,6 +16,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
 from .algoritmos import numero_a_letras
+from .formato import monto as _monto
 
 LIMITE_ASIENTO_MANUAL = 10000.0
 
@@ -102,9 +103,9 @@ class AccountMove(models.Model):
                         env = self.env(cr=cr)
                         env['mys.excepcion.operativa']._registrar(
                             'ASIENTO_MANUAL_ALTO', move.ref,
-                            _('Asiento manual «%s» por S/ %.2f supera el límite de S/ %.2f y requiere aprobación.',
-                              move.ref, monto, LIMITE_ASIENTO_MANUAL), impacto=monto, registro=env['account.move'].browse(move.id))
-                    raise UserError(_('El asiento supera S/ %.2f: se pidió la aprobación del gerente.', LIMITE_ASIENTO_MANUAL))
+                            _('Asiento manual «%s» por S/ %s supera el límite de S/ %s y requiere aprobación.',
+                              move.ref, _monto(monto), _monto(LIMITE_ASIENTO_MANUAL)), impacto=monto, registro=env['account.move'].browse(move.id))
+                    raise UserError(_('El asiento supera S/ %s: se pidió la aprobación del gerente.', _monto(LIMITE_ASIENTO_MANUAL)))
             if move.move_type == 'in_invoice' and move.invoice_line_ids.purchase_line_id:
                 comp = move.mys_comprobante_id
                 if not comp or comp.estado not in ('conforme', 'aprobado', 'facturado'):

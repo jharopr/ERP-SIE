@@ -63,7 +63,8 @@
                             <article t-foreach="chat.messages" t-as="msg" t-key="msg.id" t-att-class="msg.role">
                                 <small t-esc="msg.role === 'user' ? 'Tú' : msg.role === 'agent' ? 'Respuesta de IA' : 'Aviso'"/>
                                 <small t-if="msg.fecha" t-esc="' · ' + msg.fecha"/>
-                                <div t-esc="respuesta(msg)"/>
+                                <div t-if="msg.role === 'agent'" class="ia_md" t-out="respuesta(msg)"/>
+                                <div t-else="" t-esc="respuesta(msg)"/>
                                 <details t-if="msg.fuentes?.length"><summary>Documentos de contexto</summary>
                                     <button t-foreach="msg.fuentes" t-as="f" t-key="f.model+f.id" t-on-click="() => this.ver(f)" t-esc="f.name"/>
                                 </details>
@@ -81,6 +82,18 @@
                         <h3>Información</h3>
                         <h4>Capacidades</h4><p t-esc="agente.lema + '.'"/>
                         <h4>Módulos</h4><p t-esc="agente.modulos"/>
+                        <t t-if="agente.proceso">
+                            <h4>Proceso</h4>
+                            <ol class="ia_pasos"><li t-foreach="agente.proceso" t-as="paso" t-key="paso_index" t-esc="paso"/></ol>
+                        </t>
+                        <t t-if="agente.casos">
+                            <h4>Casos e incidencias</h4>
+                            <button t-foreach="agente.casos" t-as="c" t-key="c_index" type="button" t-att-class="'ia_caso ' + c[0]"
+                                    t-att-title="'Usar como consulta: ' + c[2]" t-att-disabled="!habilitado || chat.sending" t-on-click="() => this.usarCaso(c[2])">
+                                <i t-att-class="c[0] === 'caso' ? 'fa fa-briefcase' : 'fa fa-exclamation-triangle'"/>
+                                <span t-esc="c[1]"/>
+                            </button>
+                        </t>
                         <t t-if="datos.tarjetas.length > 4">
                             <h4>Movimientos del periodo</h4>
                             <button t-foreach="datos.tarjetas.slice(4)" t-as="t" t-key="t.label" class="ia_doc" t-att-disabled="t.value === null" t-on-click="() => this.ver(t)">

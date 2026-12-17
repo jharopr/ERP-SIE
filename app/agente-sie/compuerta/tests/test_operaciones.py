@@ -59,6 +59,10 @@ def test_cada_rol_lee_solo_lo_suyo(entorno):
     assert llamar("GET", "/ops/comprobantes", "ALMACEN").status_code == 403
     assert llamar("GET", "/ops/caja?semanas=4", "FINANZAS").status_code == 200
     assert llamar("GET", "/ops/reposicion", "VENTAS").status_code == 403          # el vendedor usa el agente comercial
+    assert llamar("GET", "/ops/movimientos?tipo=conteos", "ALMACEN", agente="movimientos_almacen").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_movimientos", {"tipo": "conteos"})
+    assert llamar("GET", "/ops/movimientos", "FINANZAS").status_code == 403
+    assert llamar("GET", "/ops/movimientos?tipo=borrar", "ALMACEN").status_code == 422   # solo lecturas conocidas
 
 
 def test_indicadores_ocultan_lo_financiero_a_almacen_y_compras(entorno):

@@ -19,6 +19,7 @@ import json
 import math
 import random
 import re
+import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from fractions import Fraction
@@ -38,6 +39,7 @@ PERIODOS = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2
             '2026-09', '2026-10', '2026-11', '2026-12']                        # el último solo del 1 al 15
 TOTAL_CONSOLAS = [14, 14, 16, 17, 18, 19, 20, 24, 26, 30, 38, 42, 20]
 VENTANA = slice(6, 12)                                                      # junio a noviembre de 2026
+OCASIONALES = 54                                   # modelos que venden de vez en cuando entre junio y noviembre
 
 # Cinco modelos críticos: ventas por periodo y precios fijados (los resultados esperados dependen de ellos).
 CRITICOS = {
@@ -135,15 +137,35 @@ def precios_locales(consolas, rng):
 
 
 def repartir_ventas(consolas, rng):
-    """Unidades por modelo y periodo: los críticos son fijos; el resto se reparte con peso por marca."""
+    """Unidades por modelo y periodo: los críticos son fijos; el resto se reparte con peso por marca.
+
+    De junio a noviembre solo venden 54 modelos de rotación ocasional (cada uno al menos una vez): así 5 críticos +
+    54 ocasionales + 120 sin ventas = 179, como en PROBLEMA_DE_NEGOCIO.pdf. Fuera de esa ventana venden todos.
+    """
     resto = [c for c in consolas if c['codigo'] not in CRITICOS]
     peso = [PESO_MARCA.get(c['marca'], 0.8) * rng.lognormvariate(0, 0.8) for c in resto]
     ventas = {c['codigo']: [0] * len(PERIODOS) for c in consolas}
     for cod, (_n, serie, _p) in CRITICOS.items():
         ventas[cod] = list(serie)
-    for i, total in enumerate(TOTAL_CONSOLAS):
-        for c in rng.choices(resto, weights=peso, k=total - sum(s[i] for _n, s, _p in CRITICOS.values())):
-            ventas[c['codigo']][i] += 1
+    libres = [total - sum(s[i] for _n, s, _p in CRITICOS.values()) for i, total in enumerate(TOTAL_CONSOLAS)]
+    pool, ocasionales = list(range(len(resto))), []
+    while len(ocasionales) < OCASIONALES:                     # muestreo ponderado sin reposición
+        i = rng.choices(pool, weights=[peso[j] for j in pool])[0]
+        ocasionales.append(i)
+        pool.remove(i)
+    for i in range(len(PERIODOS)):
+        if i not in range(*VENTANA.indices(len(PERIODOS))):
+            for c in rng.choices(resto, weights=peso, k=libres[i]):
+                ventas[c['codigo']][i] += 1
+    huecos = [i for i in range(*VENTANA.indices(len(PERIODOS))) for _ in range(libres[i])]
+    rng.shuffle(huecos)
+    if len(huecos) < OCASIONALES:
+        raise SystemExit('Hay menos ventas en la ventana (%s) que modelos ocasionales (%s).' % (len(huecos), OCASIONALES))
+    for modelo, i in zip(ocasionales, huecos):                # una venta a cada ocasional
+        ventas[resto[modelo]['codigo']][i] += 1
+    for i in huecos[OCASIONALES:]:                            # el resto, según el peso
+        elegido = rng.choices(ocasionales, weights=[peso[j] for j in ocasionales])[0]
+        ventas[resto[elegido]['codigo']][i] += 1
     return ventas
 
 
@@ -297,6 +319,7 @@ def comprobar(r, saldos):
     igual('caja conciliada', sum(s['conciliado'] for s in saldos), e['caja_conciliada'])
     igual('disponible', e['caja_conciliada'] - PARAMETROS['obligaciones'] - PARAMETROS['reserva_minima'], e['disponible'])
     igual('consolas al mes', r['consolas_mes'], 30)
+    igual('modelos sin ventas Jun–Nov', r['modelos_sin_venta_6m'], 120)
     if fallas:
         raise SystemExit('Los datos no reproducen los resultados esperados:\n  ' + '\n  '.join(fallas))
 
@@ -309,6 +332,7 @@ def escribir(nombre, filas):
 
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8')
     rng = random.Random(SEMILLA)
     consolas, pantallas = leer_catalogo()
     precios_locales(consolas, rng)
@@ -344,7 +368,8 @@ def main():
         'reporte_real': resumen_reporte(),
         'resultados_esperados': r,
     }
-    (AQUI / 'caso.json').write_text(json.dumps(caso, ensure_ascii=False, indent=1, default=float), encoding='utf-8')
+    with (AQUI / 'caso.json').open('w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(caso, ensure_ascii=False, indent=1, default=float))
     pedidos = len({f['pedido'] for f in filas})
     print('Datos generados en %s' % AQUI)
     print('  %s consolas · %s pantallas · %s pedidos (%s líneas) · %s modelos sin ventas Jun–Nov'

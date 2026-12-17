@@ -111,7 +111,7 @@ def test_vendedor_no_propone_sobre_cotizacion_de_otro(entorno, monkeypatch):
 
 def test_resumen_exacto_y_advertencia_cuando_la_cantidad_baja(entorno):
     d = proponer(entorno, [{"producto": "RAD-7BT", "cantidad": 2}]).json()
-    assert "Total actual: S/ 1900.00" in d["resumen_para_el_vendedor"]
+    assert "Total actual: S/ 1,900.00" in d["resumen_para_el_vendedor"]
     assert "Total propuesto: S/ 760.00 (el total baja)" in d["resumen_para_el_vendedor"]
     assert d["advertencias"] == ["Atención: en RAD-7BT la cantidad baja de 5 a 2; revise que eso sea lo que pidió el cliente."]
     d = proponer(entorno, [{"producto": "RAD-7BT", "sumar": 1}]).json()
