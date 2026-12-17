@@ -7,6 +7,27 @@
 - Probar las dos preguntas una vez antes de grabar. Si el chat no da **39 / 45 / bloqueada**, avisar a Jharo antes de las 09:00. No grabar cifras distintas.
 - Entregar el clip sin editar a Benjamín.
 
+## Lo que debe responder el chat W6 (probado el 17/12/2026)
+
+Entrar como gerente → Centro de Agentes IA → Operaciones. Esperar unos 30 segundos entre una pregunta y otra: la clave gratuita de Gemini tiene un límite por minuto. El chat responde con una tabla y escribe las cifras con punto decimal (S/ 1,674.76). El texto cambia un poco cada vez, pero las cifras deben ser estas:
+
+Pregunta 1, «¿Qué consolas compro en Perú y cuáles importo?»: tabla por modelo y fila Total.
+
+| Modelo | Local (u.) | Costo local | Importación (u.) | Costo importación |
+|---|---|---|---|---|
+| Changan Star | 13 | S/ 549.77 | 12 | S/ 130.92 |
+| Kia Rio | 19 | S/ 834.10 | 18 | S/ 168.84 |
+| Toyota Yaris | 6 | S/ 253.50 | 9 | S/ 75.33 |
+| Hyundai Accent | 1 | S/ 37.39 | 6 | S/ 31.50 |
+| Changan CS35 | 0 | S/ 0.00 | 0 | S/ 0.00 |
+| **Total** | **39** | **S/ 1,674.76** | **45** | **S/ 406.59** |
+
+Además menciona el sobrecosto de S/ 1,267.10 y que la trimoto está bloqueada.
+
+Pregunta 2, «¿La trimoto puede recoger la compra?»: «no puede, está bloqueada», 380 días y 2,960 km frente a 180 días o 1,500 km, y una tabla con dos alternativas: preventivo S/ 180.00 + transporte externo S/ 25.00 = S/ 205.00, o usar la trimoto sin preventivo (S/ 0.00, con riesgo). Cierra con «Decide el gerente».
+
+Si sale «Gemini no pudo generar la respuesta», esperar un minuto y volver a preguntar. Si dice 381 días, avisar: es la cifra contada hasta hoy y no la del caso.
+
 ## Guion de 35 segundos (qué recibe → regla → qué entrega → a quién pasa)
 
 | Tiempo | En pantalla | Qué decir |
