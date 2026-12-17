@@ -132,6 +132,16 @@ class CasoAbastecimiento(models.AbstractModel):
         conciliado = sum(c['conciliado'] for c in caja['saldos'])
         equipo = self.env['maintenance.equipment'].sudo().search([('mys_codigo', '=', caso['trimoto']['codigo'])], limit=1)
         trimoto = dict(caso['trimoto'])
+        # Cifras al 16/12/2026 (fecha de la decisión); las alternativas que propone W6 y decide el gerente.
+        trimoto['fecha_evaluacion'] = caso['fechas']['decision']
+        trimoto['regla'] = 'Preventivo cada %s días o %s km; con el preventivo vencido el vehículo no se usa.' % (
+            trimoto['intervalo_dias'], trimoto['intervalo_km'])
+        trimoto['alternativas'] = [
+            {'opcion': 'Hacer el preventivo y recoger con transporte externo', 'preventivo': P['preventivo'],
+             'transporte_externo': P['transporte_externo'], 'total': P['preventivo'] + P['transporte_externo']},
+            {'opcion': 'Usar la trimoto sin preventivo', 'total': 0,
+             'riesgo': 'Avería en temporada alta y compra local sin recoger.'}]
+        trimoto['decide'] = 'Gerente'
         if equipo and hasattr(equipo, '_mys_evaluar'):
             trimoto['evaluacion_sistema'] = equipo._mys_evaluar().get('motivo')
         sin_venta = sum(1 for p in consolas if not sum(ventas[p.id][ventana]))
