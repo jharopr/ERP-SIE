@@ -17,7 +17,7 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 | Dato | Valor |
 |---|---|
 | Consolas que se venden con pantalla | 77 % · venta promedio S/ 605 · S/ 483 en riesgo por consola que falta |
-| Demanda de consolas | 30 al mes · 5 modelos = 53 % · 120 modelos sin ventas |
+| Demanda de consolas | 30 al mes · 5 modelos = 53 % · 113 modelos sin ventas |
 | Stock ERP frente a conteo | 25 frente a 22 · **−3** (Kia Rio −2, Changan Star −1) |
 | Se agotan | Changan Star el **23/12** · Kia Rio el **26/12** |
 | Compra | 39 en Perú (S/ 1 674,76) · 45 importadas (S/ 406,59) |

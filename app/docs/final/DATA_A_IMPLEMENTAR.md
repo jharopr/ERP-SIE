@@ -2,6 +2,18 @@
 
 > Copia este documento completo como instrucción para quien implemente los datos (persona o IA). Responsable: **Jharo**. Fecha límite: **jueves 17/12/2026, 23:59**.
 
+> **Estado: implementado y cargado.** Los datos se cargan solos con `python scripts/iniciar.py`.
+>
+> | Pieza | Dónde está |
+> |---|---|
+> | Generador y datos | `app/datos/caso_abastecimiento/` (`generar_datos.py`, 6 CSV y `caso.json`) |
+> | Carga en Odoo | `app/odoo/seed_caso_abastecimiento.py`, lanzada por `app/scripts/seed_caso_abastecimiento.py` |
+> | Lectura de los agentes | `mys.ops.api.agente_abastecimiento` (`models/caso_abastecimiento.py`) |
+> | Endpoint | `GET /ops/abastecimiento` de la compuerta |
+> | Herramienta de chat | `caso_abastecimiento`, en W4, W6, W7, W8 y W9 |
+>
+> Al cargar, la app comprueba los resultados contra los esperados. Para volver al 15/12: `python scripts/seed_caso_abastecimiento.py --reiniciar`.
+
 ## 1. Objetivo
 
 Cargar en el sistema (Odoo `mys_erp` y los agentes W4, W6, W7, W8 y W9) un escenario **reproducible** que, al ejecutar el orquestador el 16/12/2026, produzca **exactamente** los resultados esperados de `PROBLEMA_DE_NEGOCIO.pdf`. Los datos deben combinar lo **real** (catálogo y reporte de ventas) con lo **sintético** (ventas por modelo, stock, conteo, saldos), y cada registro sintético debe estar marcado.
@@ -64,7 +76,7 @@ Si el orden aleatorio da otros precios para estos cinco, **fijarlos** con los va
 | MSHY099 Hyundai Accent | 1·1·1·1·1·1·1·2·2·2·3·2 | 1 | 19 |
 | MS-CA-26 Changan CS35 | 0·0·1·0·1·0·0·1·1·1·1·2 | 1 | 9 |
 
-**Los otros 174 modelos** se reparten el resto de cada mes con `random.choices` ponderado: peso por marca (Toyota 3; Kia y Hyundai 2,5; Universal 2; Nissan y Chevrolet 1,5; Suzuki y Changan 1,2; otras 0,8) × `lognormvariate(0, 0,8)`. Comprobar que **unos 120 modelos queden sin ventas entre junio y noviembre**.
+**Los otros 174 modelos** se reparten el resto de cada mes con `random.choices` ponderado: peso por marca (Toyota 3; Kia y Hyundai 2,5; Universal 2; Nissan y Chevrolet 1,5; Suzuki y Changan 1,2; otras 0,8) × `lognormvariate(0, 0,8)`. Con la semilla 2026 quedan **113 modelos sin ventas entre junio y noviembre**.
 
 **Cómo armar cada venta:**
 - Fecha y hora al azar dentro del mes, en horario de tienda (10:00–19:00). Vendedores: los tres del reporte real.
@@ -133,7 +145,7 @@ Usar la existente **ACT-TRI-01** (de `seed_caso_final.py`): último preventivo e
 
 | Agente | Valor esperado |
 |---|---|
-| W4 | Demanda mensual (promedio de 6 meses): Rio 6, Star 4, Yaris 3, Accent 2, CS35 1 · total de consolas 30 · 5 modelos = 53 % · ~120 modelos sin ventas Jun–Nov |
+| W4 | Demanda mensual (promedio de 6 meses): Rio 6, Star 4, Yaris 3, Accent 2, CS35 1 · total de consolas 30 · 5 modelos = 53 % · 113 modelos sin ventas Jun–Nov |
 | W8 | Diferencia −3 · cobertura: Star 7,5 días (23/12), Rio 10 (26/12), Yaris 50 (04/02), Accent 90 (16/03), CS35 240 · venta en riesgo: Rio S/ 7 728, Star S/ 5 313, Yaris S/ 1 932 (S/ 483 por consola) |
 | W6 | Compra local: 19 · 13 · 6 · 1 · 0 = **39 (S/ 1 674,76)** · importación: 18 · 12 · 9 · 6 · 0 = **45 (S/ 406,59)** · trimoto bloqueada (380 días, 2 960 km) |
 | W9 | Diferencia −S/ 230 · disponible S/ 17 000 · sobrecosto de B S/ 1 267,10 · pago del 16/12 S/ 1 670,19 |

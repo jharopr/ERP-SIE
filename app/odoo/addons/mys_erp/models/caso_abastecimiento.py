@@ -1,0 +1,190 @@
+"""Caso del examen final «La consola que bloquea la venta»: lectura para los agentes W4, W8, W6, W9 y W7.
+
+Los datos los carga scripts/seed_caso_abastecimiento.py desde app/datos/caso_abastecimiento (sintéticos,
+calibrados con el catálogo y el reporte de ventas reales). Cada cifra se calcula con los registros de Odoo:
+ventas confirmadas, stock y conteo pendiente, y precios de los dos proveedores. El cierre de cajas y los
+parámetros del caso vienen del parámetro del sistema que deja la carga. Solo lectura.
+"""
+import json
+import math
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+
+from odoo import api, models, _
+from odoo.exceptions import UserError
+
+from .ops_api import _salida
+
+PARAMETRO = 'mys_erp.caso_abastecimiento'
+CATEGORIA = 'Marcos de plástico'
+
+
+class CasoAbastecimiento(models.AbstractModel):
+    _inherit = 'mys.ops.api'
+
+    def _caso_abast(self):
+        crudo = self.env['ir.config_parameter'].sudo().get_param(PARAMETRO)
+        if not crudo:
+            raise UserError(_('El caso de abastecimiento no está cargado: ejecute scripts/seed_caso_abastecimiento.py.'))
+        return json.loads(crudo)
+
+    def _abast_demanda(self, caso, productos):
+        """Unidades vendidas por producto y mes (ventas confirmadas hasta la fecha de corte)."""
+        inicio = datetime.fromisoformat(caso['fechas']['inicio'])
+        corte = datetime.fromisoformat(caso['fechas']['corte']) + timedelta(days=1)
+        meses = caso['periodos']
+        por_mes = defaultdict(lambda: [0] * len(meses))
+        for l in self.env['sale.order.line'].sudo().search(
+                [('order_id.state', '=', 'sale'), ('product_id', 'in', productos.ids),
+                 ('order_id.date_order', '>=', inicio), ('order_id.date_order', '<', corte)]):
+            clave = l.order_id.date_order.strftime('%Y-%m')
+            if clave in meses:
+                por_mes[l.product_id.id][meses.index(clave)] += int(l.product_uom_qty)
+        return por_mes
+
+    def _abast_stock(self, productos):
+        """Stock del ERP y conteo físico (ajuste pendiente de validar) por producto, en tienda y almacén."""
+        stock = defaultdict(lambda: {'erp': 0, 'conteo': 0, 'tienda': 0, 'almacen': 0, 'pendiente': False})
+        for q in self.env['stock.quant'].sudo().search([('product_id', 'in', productos.ids),
+                                                        ('location_id.usage', '=', 'internal')]):
+            s = stock[q.product_id.id]
+            contado = q.inventory_quantity if q.inventory_quantity_set else q.quantity
+            s['erp'] += int(q.quantity)
+            s['conteo'] += int(contado)
+            s['tienda' if q.location_id.mys_codigo == 'TIENDA-01' else 'almacen'] += int(contado)
+            s['pendiente'] = s['pendiente'] or (q.inventory_quantity_set and q.inventory_quantity != q.quantity)
+        return stock
+
+    def _abast_precios(self, producto):
+        local = importado = None
+        for s in producto.product_tmpl_id.seller_ids:
+            if s.delay <= 7:
+                local = s.price
+            elif s.delay >= 60:
+                importado = s.price
+        return local, importado if importado is not None else producto.standard_price
+
+    def _abast_calcular(self):
+        caso = self._caso_abast()
+        P, criticos = caso['parametros'], caso['criticos']
+        decision = date.fromisoformat(caso['fechas']['decision'])
+        categoria = self.env['product.category'].sudo().search([('name', '=', CATEGORIA)], limit=1)
+        consolas = self.env['product.product'].sudo().with_context(active_test=False).search([('categ_id', '=', categoria.id)])
+        ventas = self._abast_demanda(caso, consolas)
+        stock = self._abast_stock(consolas)
+        ventana = slice(6, 12)
+        total6 = sum(sum(ventas[p.id][ventana]) for p in consolas)
+        filas = {}
+        for p in consolas.filtered(lambda x: x.default_code in criticos):
+            serie = ventas[p.id]
+            mes = sum(serie[ventana]) / 6
+            dia = mes / 30
+            s = stock[p.id]
+            cobertura = round(s['conteo'] * 30 / mes, 6) if mes else None
+            local = max(0, math.ceil(round(mes * 3 + dia * P['dias_reserva'] - s['conteo'], 6)))
+            al_llegar = s['conteo'] + local - mes * 3
+            imp = max(0, math.ceil(round(mes * 3 + dia * P['dias_reserva'] - al_llegar, 6)))
+            faltan = max(0, math.ceil(round(mes * 3 - s['conteo'], 6))) if dia else 0
+            precio_local, costo = self._abast_precios(p)
+            if cobertura is None:
+                estado = 'sin rotación'
+            elif cobertura < P['cobertura_critica']:
+                estado = 'crítico'
+            elif cobertura < P['cobertura_riesgo']:
+                estado = 'en riesgo'
+            elif cobertura == P['cobertura_riesgo']:
+                estado = 'al límite'
+            elif cobertura > P['cobertura_sobrestock']:
+                estado = 'sobrestock'
+            else:
+                estado = 'normal'
+            filas[p.default_code] = {
+                'codigo': p.default_code, 'modelo': p.name, 'ventas_por_mes': dict(zip(caso['periodos'], serie)),
+                'demanda_mensual': round(mes, 2), 'demanda_3m': round(sum(serie[9:12]) / 3, 2),
+                'demanda_12m': round(sum(serie[:12]) / 12, 2), 'demanda_90d': round(mes * 3, 2),
+                'stock_erp': s['erp'], 'conteo': s['conteo'], 'conteo_tienda': s['tienda'], 'conteo_almacen': s['almacen'],
+                'diferencia': s['conteo'] - s['erp'], 'ajuste_pendiente': s['pendiente'],
+                'cobertura_dias': round(cobertura, 1) if cobertura is not None else None,
+                'se_agota': (decision + timedelta(days=int(cobertura))).isoformat() if cobertura and cobertura <= 180 else None,
+                'estado': estado, 'faltan_hasta_importacion': faltan,
+                'venta_en_riesgo': faltan * caso['valor_por_consola_faltante'],
+                'precio_venta': p.list_price, 'precio_local': precio_local, 'costo_importado': costo,
+                'compra_local': local, 'costo_compra_local': round(local * (precio_local or 0), 2),
+                'importacion': imp, 'costo_importacion': round(imp * costo, 2)}
+        orden = sorted(filas.values(), key=lambda f: (f['cobertura_dias'] is None, f['cobertura_dias'] or 0))
+        costo_imp = round(sum(f['costo_importacion'] for f in orden), 2)
+        urgentes = [f for f in orden if f['estado'] == 'crítico']
+        compra_tardia = [f for f in orden if f['estado'] == 'en riesgo' and f['compra_local']]
+        sobrecosto = round(sum(f['compra_local'] * ((f['precio_local'] or 0) - f['costo_importado'])
+                               for f in urgentes + compra_tardia), 2)
+        adelanto = round(costo_imp * P['adelanto_importacion'], 2)
+        pago_hoy = round(sum(f['costo_compra_local'] for f in urgentes) + adelanto + P['preventivo'] + P['transporte_externo'], 2)
+        riesgo = sum(f['venta_en_riesgo'] for f in orden)
+        caja = caso['caja']
+        sistema = sum(c['sistema'] for c in caja['saldos'])
+        conciliado = sum(c['conciliado'] for c in caja['saldos'])
+        equipo = self.env['maintenance.equipment'].sudo().search([('mys_codigo', '=', caso['trimoto']['codigo'])], limit=1)
+        trimoto = dict(caso['trimoto'])
+        if equipo and hasattr(equipo, '_mys_evaluar'):
+            trimoto['evaluacion_sistema'] = equipo._mys_evaluar().get('motivo')
+        sin_venta = sum(1 for p in consolas if not sum(ventas[p.id][ventana]))
+        return {
+            'caso': caso['nombre'], 'fecha_corte': caso['fechas']['corte'], 'fecha_decision': caso['fechas']['decision'],
+            'llegada_importacion': caso['fechas']['llegada_importacion'], 'datos': caso['origen'],
+            'comercial': {
+                'consolas_por_mes': round(total6 / 6, 1), 'modelos_en_catalogo': len(consolas),
+                'modelos_sin_venta_6_meses': sin_venta,
+                'participacion_5_criticos': round(sum(f['demanda_mensual'] for f in orden) / (total6 / 6), 3) if total6 else 0,
+                'regla': 'Demanda = promedio de 6 meses (jun–nov); se compara con 3 y 12 meses.',
+                'dato_real': '77 % de las consolas se vende con una pantalla; venta promedio del kit S/ 605.',
+                'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'ventas_por_mes', 'demanda_mensual', 'demanda_3m',
+                                               'demanda_12m', 'demanda_90d')} for f in orden]},
+            'logistica': {
+                'stock_erp': sum(f['stock_erp'] for f in orden), 'conteo': sum(f['conteo'] for f in orden),
+                'diferencia': sum(f['diferencia'] for f in orden),
+                'regla': 'Cobertura = conteo ÷ venta diaria. <15 días crítico; <90 en riesgo; >180 sobrestock. '
+                         'Venta en riesgo = consolas que faltan hasta la importación × S/ %s.' % caso['valor_por_consola_faltante'],
+                'persona': 'Almacén valida el ajuste del conteo antes de aplicarlo.',
+                'venta_en_riesgo': riesgo,
+                'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'stock_erp', 'conteo', 'conteo_tienda', 'conteo_almacen',
+                                               'diferencia', 'ajuste_pendiente', 'cobertura_dias', 'se_agota', 'estado',
+                                               'faltan_hasta_importacion', 'venta_en_riesgo')} for f in orden]},
+            'operaciones': {
+                'regla': 'Compra local = demanda 90 días + 15 días de reserva − conteo; importación = siguiente ciclo de 90 días.',
+                'proveedores': caso['proveedores'], 'compra_local_unidades': sum(f['compra_local'] for f in orden),
+                'compra_local_costo': round(sum(f['costo_compra_local'] for f in orden), 2),
+                'importacion_unidades': sum(f['importacion'] for f in orden), 'importacion_costo': costo_imp,
+                'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'precio_venta', 'precio_local', 'costo_importado',
+                                               'compra_local', 'costo_compra_local', 'importacion', 'costo_importacion')}
+                            for f in orden],
+                'trimoto': trimoto, 'persona': 'El gerente decide sobre la trimoto y aprueba la compra.'},
+            'finanzas': {
+                'saldos': caja['saldos'], 'total_sistema': sistema, 'total_conciliado': conciliado,
+                'diferencia': conciliado - sistema, 'causas': caja['diferencias'],
+                'obligaciones': caja['obligaciones'], 'reserva_minima': caja['reserva_minima'],
+                'disponible': conciliado - caja['obligaciones'] - caja['reserva_minima'],
+                'regla': 'Cada cobro debe coincidir en importe, fecha y referencia.',
+                'persona': 'Finanzas aprueba la corrección antes de usar el saldo.',
+                'adelanto_importacion': adelanto, 'saldo_importacion': round(costo_imp - adelanto, 2),
+                'sobrecosto_compra_local': sobrecosto, 'pago_16_12': pago_hoy},
+            'ceo': {
+                'alternativas': [
+                    {'opcion': 'A', 'descripcion': 'Esperar la importación', 'pago_hoy': 0, 'venta_en_riesgo': riesgo},
+                    {'opcion': 'B', 'descripcion': 'Comprar en Perú los críticos hoy y los en riesgo antes de agotarse',
+                     'pago_hoy': pago_hoy, 'sobrecosto': sobrecosto, 'venta_protegida': riesgo, 'recomendada': True},
+                    {'opcion': 'C', 'descripcion': 'Comprar todo en Perú hoy',
+                     'compra_local': round(sum(f['costo_compra_local'] for f in orden), 2)}],
+                'recomendacion': 'B: S/ %.2f de sobrecosto protegen S/ %s de venta. No importar los modelos sin rotación '
+                                 'ni los que tienen sobrestock.' % (sobrecosto, riesgo),
+                'persona': 'El gerente decide A, B o C.'},
+        }
+
+    @api.model
+    @_salida
+    def agente_abastecimiento(self, agente=''):
+        """Resultado del caso para un agente (comercial, logistica, operaciones, finanzas, ceo) o para todos."""
+        self._permitir()
+        r = self._abast_calcular()
+        if agente in ('comercial', 'logistica', 'operaciones', 'finanzas', 'ceo'):
+            return {k: r[k] for k in ('caso', 'fecha_corte', 'fecha_decision', 'llegada_importacion', 'datos', agente)}
+        return r

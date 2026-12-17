@@ -1,0 +1,271 @@
+{
+ "nombre": "La consola que bloquea la venta",
+ "semilla": 2026,
+ "origen": "sintetico (calibrado con datos reales)",
+ "fechas": {
+  "inicio": "2025-12-01",
+  "corte": "2026-12-15",
+  "decision": "2026-12-16",
+  "llegada_importacion": "2027-03-16",
+  "recojo_compra_local": "2026-12-19"
+ },
+ "periodos": [
+  "2025-12",
+  "2026-01",
+  "2026-02",
+  "2026-03",
+  "2026-04",
+  "2026-05",
+  "2026-06",
+  "2026-07",
+  "2026-08",
+  "2026-09",
+  "2026-10",
+  "2026-11",
+  "2026-12"
+ ],
+ "parametros": {
+  "dias_importacion": 90,
+  "dias_compra_local": 3,
+  "dias_reserva": 15,
+  "cobertura_critica": 15,
+  "cobertura_riesgo": 90,
+  "cobertura_sobrestock": 180,
+  "adelanto_importacion": 0.2,
+  "venta_kit": 605,
+  "venta_consola_sola": 73,
+  "reserva_minima": 5000,
+  "obligaciones": 8000,
+  "preventivo": 180,
+  "transporte_externo": 25
+ },
+ "valor_por_consola_faltante": 483,
+ "criticos": [
+  "MSK0545",
+  "MSCA1219",
+  "MST181",
+  "MSHY099",
+  "MS-CA-26"
+ ],
+ "proveedores": {
+  "local": "Distribuidora local de consolas · Lima (sintético)",
+  "importador": "Importador de consolas · Guangzhou (sintético)"
+ },
+ "caja": {
+  "saldos": [
+   {
+    "cuenta": "Efectivo · cajas 1 y 2",
+    "sistema": 6000,
+    "conciliado": 6000,
+    "causa": "Coincide con el arqueo"
+   },
+   {
+    "cuenta": "Yape",
+    "sistema": 4150,
+    "conciliado": 4000,
+    "causa": "Abono YP-88412 de S/ 150 registrado dos veces"
+   },
+   {
+    "cuenta": "Plin",
+    "sistema": 2000,
+    "conciliado": 2000,
+    "causa": "Coincide"
+   },
+   {
+    "cuenta": "Bancos y Culqi",
+    "sistema": 18080,
+    "conciliado": 18000,
+    "causa": "Comisión Culqi de S/ 80 sin registrar"
+   }
+  ],
+  "obligaciones": 8000,
+  "reserva_minima": 5000,
+  "disponible": 17000,
+  "diferencias": [
+   {
+    "causa": "Yape YP-88412 registrado dos veces",
+    "importe": -150
+   },
+   {
+    "causa": "Comisión Culqi sin registrar",
+    "importe": -80
+   }
+  ]
+ },
+ "trimoto": {
+  "codigo": "ACT-TRI-01",
+  "ultimo_preventivo": "2025-12-01",
+  "km_ultimo": 1900,
+  "km_actual": 4860,
+  "intervalo_dias": 180,
+  "intervalo_km": 1500,
+  "dias": 380,
+  "km_recorridos": 2960,
+  "estado": "bloqueada"
+ },
+ "reporte_real": {
+  "notas_validas": 321,
+  "total": 124768.0,
+  "desde": "2026-08-25",
+  "hasta": "2026-12-13",
+  "pagos": {
+   "CONTADO": 37295.0,
+   "VISA": 300.0,
+   "DEPÓSITO/TRANSFERENCIA": 3504.0,
+   "CRÉDITO": 2220.0,
+   "YAPE": 74637.0,
+   "PLIN": 1890.0,
+   "PAGO CULQI": 4042.0,
+   "PAGO POR CREDITO": 390.0,
+   "POR COBRAR": 340.0,
+   "VENTA DIGITAL": 150.0
+  },
+  "consolas_con_pantalla": "40 de 52 (77 %)",
+  "venta_promedio_kit": 605
+ },
+ "resultados_esperados": {
+  "consolas_mes": 30.0,
+  "criticos_mes": 16.0,
+  "participacion_criticos": 0.533,
+  "modelos_sin_venta_6m": 113,
+  "criticos": {
+   "MSK0545": {
+    "modelo": "Kia Rio 2017",
+    "precio_venta": 60.0,
+    "precio_local": 43.9,
+    "costo_importado": 9.38,
+    "demanda_mensual": 6.0,
+    "demanda_3m": 7.33,
+    "demanda_12m": 4.42,
+    "demanda_90d": 18.0,
+    "erp": 4,
+    "conteo": 2,
+    "diferencia": -2,
+    "cobertura_dias": 10.0,
+    "agota": "2026-12-26",
+    "estado": "critico",
+    "faltan_hasta_llegada": 16,
+    "venta_en_riesgo": 7728,
+    "compra_local": 19,
+    "costo_local": 834.1,
+    "importacion": 18,
+    "costo_importacion": 168.84
+   },
+   "MSCA1219": {
+    "modelo": "Changan Star",
+    "precio_venta": 60.0,
+    "precio_local": 42.29,
+    "costo_importado": 10.91,
+    "demanda_mensual": 4.0,
+    "demanda_3m": 5.33,
+    "demanda_12m": 2.75,
+    "demanda_90d": 12.0,
+    "erp": 2,
+    "conteo": 1,
+    "diferencia": -1,
+    "cobertura_dias": 7.5,
+    "agota": "2026-12-23",
+    "estado": "critico",
+    "faltan_hasta_llegada": 11,
+    "venta_en_riesgo": 5313,
+    "compra_local": 13,
+    "costo_local": 549.77,
+    "importacion": 12,
+    "costo_importacion": 130.92
+   },
+   "MST181": {
+    "modelo": "Toyota Yaris 2018+",
+    "precio_venta": 60.0,
+    "precio_local": 42.25,
+    "costo_importado": 8.37,
+    "demanda_mensual": 3.0,
+    "demanda_3m": 3.67,
+    "demanda_12m": 2.33,
+    "demanda_90d": 9.0,
+    "erp": 5,
+    "conteo": 5,
+    "diferencia": 0,
+    "cobertura_dias": 50.0,
+    "agota": "2027-02-04",
+    "estado": "riesgo",
+    "faltan_hasta_llegada": 4,
+    "venta_en_riesgo": 1932,
+    "compra_local": 6,
+    "costo_local": 253.5,
+    "importacion": 9,
+    "costo_importacion": 75.33
+   },
+   "MSHY099": {
+    "modelo": "Hyundai Accent",
+    "precio_venta": 55.0,
+    "precio_local": 37.39,
+    "costo_importado": 5.25,
+    "demanda_mensual": 2.0,
+    "demanda_3m": 2.33,
+    "demanda_12m": 1.5,
+    "demanda_90d": 6.0,
+    "erp": 6,
+    "conteo": 6,
+    "diferencia": 0,
+    "cobertura_dias": 90.0,
+    "agota": "2027-03-16",
+    "estado": "al_limite",
+    "faltan_hasta_llegada": 0,
+    "venta_en_riesgo": 0,
+    "compra_local": 1,
+    "costo_local": 37.39,
+    "importacion": 6,
+    "costo_importacion": 31.5
+   },
+   "MS-CA-26": {
+    "modelo": "Changan CS35",
+    "precio_venta": 60.0,
+    "precio_local": 43.97,
+    "costo_importado": 25.83,
+    "demanda_mensual": 1.0,
+    "demanda_3m": 1.33,
+    "demanda_12m": 0.67,
+    "demanda_90d": 3.0,
+    "erp": 8,
+    "conteo": 8,
+    "diferencia": 0,
+    "cobertura_dias": 240.0,
+    "agota": null,
+    "estado": "sobrestock",
+    "faltan_hasta_llegada": 0,
+    "venta_en_riesgo": 0,
+    "compra_local": 0,
+    "costo_local": 0.0,
+    "importacion": 0,
+    "costo_importacion": 0.0
+   }
+  },
+  "stock_erp": 25,
+  "conteo": 22,
+  "costo_local": 1674.76,
+  "costo_importacion": 406.59,
+  "adelanto_importacion": 81.32,
+  "saldo_importacion": 325.27,
+  "riesgo_total": 14973,
+  "alternativas": {
+   "A": {
+    "descripcion": "Esperar la importación",
+    "pago_hoy": 0,
+    "venta_en_riesgo": 14973
+   },
+   "B": {
+    "descripcion": "Rio y Star hoy, Yaris el 15/01, Accent no",
+    "pago_hoy": 1670.19,
+    "pago_15_01": 253.5,
+    "sobrecosto": 1267.1,
+    "recomendada": true
+   },
+   "C": {
+    "descripcion": "Comprar todo hoy",
+    "pago_hoy": 1674.76
+   }
+  },
+  "sobrecosto_b": 1267.1,
+  "pago_16_12": 1670.19
+ }
+}

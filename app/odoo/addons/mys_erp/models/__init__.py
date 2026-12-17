@@ -18,3 +18,4 @@ from . import ops_api
 from . import mantenimiento, orquestador
 
 from . import centro
+from . import caso_abastecimiento

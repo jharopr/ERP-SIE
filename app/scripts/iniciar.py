@@ -58,6 +58,8 @@ def main():
         *(['--reiniciar'] if args.reiniciar else []))
     run(sys.executable, '-X', 'utf8', 'scripts/seed_operaciones.py')   # PC4: operaciones y finanzas (idempotente)
     run(sys.executable, '-X', 'utf8', 'scripts/seed_caso_final.py')    # EF: equipos de la PC3 y casos integrados
+    run(sys.executable, '-X', 'utf8', 'scripts/seed_caso_abastecimiento.py',   # EF: «La consola que bloquea la venta»
+        *(['--reiniciar'] if args.reiniciar else []))
     if not args.sin_n8n:
         esperar('http://localhost:'+leer_env().get('N8N_PORT','5678')+'/healthz')
         run(sys.executable,'-X','utf8','scripts/preparar_n8n.py')

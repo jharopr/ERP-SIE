@@ -101,6 +101,19 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
     def factura(request: Request, venta: str = Query(pattern=r"^[Ss]\d{5}$"), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
         return leer(request, quien, "agente_factura", venta, venta=venta)
 
+    # Caso del examen final «La consola que bloquea la venta»: cada rol lee la parte que le corresponde.
+    VISTA_CASO = {"VENTAS": "comercial", "ALMACEN": "logistica", "COMPRAS": "operaciones", "FINANZAS": "finanzas"}
+
+    @app.get("/ops/abastecimiento")
+    def abastecimiento(request: Request, agente: str = Query(default="", pattern="^(comercial|logistica|operaciones|finanzas|ceo)?$"),
+                       quien=Depends(exigir("VENTAS", "ALMACEN", "COMPRAS", "FINANZAS", "GERENCIA"))):
+        if quien.rol != "GERENCIA":
+            propio = VISTA_CASO[quien.rol]
+            if agente and agente != propio:
+                raise HTTPException(403, f"Su rol solo puede ver la parte «{propio}» del caso.")
+            agente = propio
+        return leer(request, quien, "agente_abastecimiento", agente or "todo", agente=agente)
+
     @app.post("/ops/escalamientos")
     async def escalar(datos: SolicitudEscalamiento, request: Request, quien=Depends(exigir("ALMACEN", "COMPRAS", "FINANZAS"))):
         """Solo registra la solicitud; Odoo crea la tarea y el correo al gerente al sincronizar."""

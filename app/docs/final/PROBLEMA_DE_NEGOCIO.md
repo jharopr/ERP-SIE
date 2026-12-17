@@ -67,7 +67,7 @@ MYS tiene **179 modelos de consola** y ninguno sirve para otro vehículo: la de 
 | 5 modelos críticos | 9 | 13 | 14 | 16 | 22 | 22 | **16 (53 %)** |
 | Otros 174 | 11 | 11 | 12 | 14 | 16 | 20 | **14** |
 
-De septiembre a noviembre, la cifra coincide con lo que se observa en las ventas reales (30 a 50 consolas al mes). **5 modelos son la mitad de la demanda**, 54 venden de vez en cuando y **120 no vendieron nada en 6 meses**.
+De septiembre a noviembre, la cifra coincide con lo que se observa en las ventas reales (30 a 50 consolas al mes). **5 modelos son la mitad de la demanda**, 61 venden de vez en cuando y **113 no vendieron nada en 6 meses**.
 
 ---
 
@@ -142,7 +142,7 @@ La trimoto **ACT-TRI-01** tuvo su último preventivo el 01/12/2025, con 1 900 km
 | Hyundai Accent | 6 | estable | A |
 | Changan CS35 | 3 | estable | B |
 
-**Entrega:** "5 modelos son el 53 % de la demanda y 120 no rotan. El 77 % de las consolas se vende con pantalla."
+**Entrega:** "5 modelos son el 53 % de la demanda y 113 no rotan. El 77 % de las consolas se vende con pantalla."
 
 ### 🟢 Logística · W8
 
@@ -209,7 +209,7 @@ Venta en riesgo = consolas que faltarían hasta el 16/03 × S/ 483.
 | **B. Comprar por urgencia** | Rio y Star hoy (S/ 1 383,87), Yaris el 15/01 (S/ 253,50), Accent no | Cubre todo con **S/ 1 267 de sobrecosto** |
 | C. Comprar todo hoy | S/ 1 674,76 | Adelanta Yaris un mes y compra Accent sin necesidad |
 
-**Recomienda la alternativa B.** Además propone **no importar CS35** ni los 120 modelos que no rotan.
+**Recomienda la alternativa B.** Además propone **no importar CS35** ni los 113 modelos que no rotan.
 
 > **Decisiones humanas**  
 > El **gerente** aprueba A, B o C y decide sobre la trimoto. **Almacén** valida las −3 unidades. **Finanzas** aprueba la corrección de S/ 230.
