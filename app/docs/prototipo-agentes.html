@@ -1,0 +1,50 @@
+﻿<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MYS Hermanos · Agentes SIE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 'Segoe UI',sans-serif;background:#f4f6fa;color:#172940}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-align:left}button:hover{filter:brightness(.93);text-decoration:underline}aside{background:#10243b;color:white;padding:28px 16px;position:fixed;inset:0 auto 0 0;width:225px;overflow:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{background:white;padding:18px 4%;border-bottom:1px solid #dee5ec}main{margin-left:225px}article{max-width:1340px;margin:auto;padding:28px 4%}h1,h2,p{margin:0 0 10px}h1{font-size:29px;letter-spacing:-1px}h2{font-size:18px}small,p{color:#596d82}small{font-size:13px}aside small{color:#afc4db}aside button{display:flex;width:100%;align-items:center;gap:12px;padding:12px;border-radius:9px;margin:5px 0}aside button.active,aside button:hover{background:#27435f}i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--c);color:white;font:bold 14px 'Segoe UI';font-style:normal}.brand{font-size:20px;font-weight:700;margin:0 9px 40px}.label{font-size:11px;letter-spacing:1.5px;font-weight:700;color:#63778c;text-transform:uppercase}aside .label{color:#9ab3ce;margin:22px 12px 10px}.grid,.split{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:20px 0}.split{grid-template-columns:1.45fr 1fr}.card{background:white;border:1px solid #dfe6ed;border-radius:15px;padding:21px;box-shadow:0 3px 8px #12345604}.metric{font-size:27px;font-weight:650;margin:9px 0}.tag,.chip{display:inline-block;border-radius:20px;background:#e6f5f1;color:#14675b;padding:5px 12px;font-size:13px;font-weight:600}.warn{background:#fff0d6;color:#925409}.line{padding:15px 0;border-top:1px solid #e9edf2;display:flex;gap:13px}.line i{flex-shrink:0}.line p{margin:4px 0 0;font-size:14px}.chat{background:linear-gradient(145deg,#122b47,#164955);color:white}.chat p{color:#d1e5ee}.chip{background:#ffffff12;color:white;border:1px solid #ffffff45;margin:5px 2px}.answer{padding:15px;background:#ffffff10;border-left:3px solid #6ce0c7;margin:18px 0;white-space:pre-line}.bar{height:9px;border-radius:8px;background:#e9eef5;overflow:hidden;margin:8px 0 15px}.bar div{background:#178779;height:100%;border-radius:8px}details{margin-top:14px}summary{cursor:pointer;color:#12685f;font-weight:600}footer{margin-top:20px}footer button{color:#14675b;font-weight:600}
+@media(max-width:1100px){.grid{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}}
+@media(max-width:760px){aside{position:static;width:auto;padding:12px}.brand{margin:0 0 8px}aside .label,aside>small{display:none}nav{display:flex;overflow:auto}aside button{width:auto;padding:6px;white-space:nowrap}main{margin:0}.card{padding:14px}.metric{font-size:22px}.grid{gap:8px}h1{font-size:25px}}
+</style>
+<aside><div class="brand"><i style="--c:#128778">M</i> MYS Hermanos<br><small>ERP · Sistema de agentes</small></div><div class="label">Equipo de IA</div><nav></nav><div class="label">Entorno</div><small>Prototipo local<br>Sin conexión a Odoo ni n8n</small></aside>
+<main><header><b>Importaciones MYS Hermanos S.A.C.</b><span class="tag">Demostración · Datos simulados</span></header><article></article></main>
+<script>
+const agents=[
+['CEO','G','#137567','Supervisión transversal','Indicadores, tablero gerencial, coordinación, historial y auditoría','El pedido SO001 está pendiente de abastecimiento. Operaciones debe revisar la compra de 40 unidades antes de confirmar la fecha de entrega.'],
+['Comercial','C','#3466bf','Ventas y clientes','CRM, clientes, cotizaciones, ventas, productos, descuentos, posventa y fidelización','El cliente solicitó 100 unidades. La cotización COT-021 sigue pendiente de confirmar la fecha de entrega.'],
+['Operaciones','O','#b66417','Compras y abastecimiento','Compras, proveedores, reposición, demanda, mantenimiento y comprobantes','La propuesta REP-008 recomienda comprar 40 unidades. Falta validar el plazo del proveedor. Todavía no se emitió una orden de compra.'],
+['Logística','L','#10836c','Inventario y distribución','Inventario, recepción, almacén, lotes, despacho, rutas y entregas','Hay 80 unidades físicas y 20 reservadas para otros pedidos. Quedan 60 disponibles según el registro INV-014.'],
+['Finanzas','F','#7855af','Facturación y tesorería','Facturas, cuentas por cobrar y pagar, tesorería, conciliación, contabilidad y localización peruana','SO001 sigue sin entrega registrada. No corresponde emitir factura todavía y no hay cobro asociado.']
+];
+const metrics=[
+[['Ventas','S/ 48 000','24 pedidos confirmados'],['Compras','6','Órdenes pendientes'],['Despachos','8','Pedidos por entregar'],['Por cobrar','S/ 9 000','Facturas pendientes']],
+[['Ventas','S/ 48 000','Este mes'],['Pedidos','24','Confirmados'],['Cotizaciones','12','Sin respuesta'],['Descuentos','2','Por autorizar']],
+[['Compras','6','Órdenes pendientes'],['Reposición','9','Productos'],['Mantenimiento','1','Equipo pendiente'],['Comprobantes','2','Con diferencias']],
+[['Pedidos','24','Confirmados'],['Entregados','16','Este mes'],['Por entregar','8','Pedidos'],['Rutas','3','Planificadas']],
+[['Facturado','S/ 32 000','Este mes'],['Cobrado','S/ 23 000','Este mes'],['Por cobrar','S/ 9 000','Saldo pendiente'],['Por pagar','S/ 7 200','A proveedores']]];
+const questions=[
+[['¿Cómo se organiza el equipo?',agents.slice(1).map(a=>a[0]+' · '+a[3]).join('\n')+'\nEl CEO reúne la evidencia y el gerente decide las excepciones.'],['¿Qué falta para entregar?',agents[0][5]],['¿Qué se ha cobrado?','Se cobraron S/ 23 000 de S/ 32 000 facturados. Quedan S/ 9 000 por cobrar.']],
+[['¿Podemos confirmar la entrega?','Aún falta cubrir 40 unidades. Consulta el plazo con Operaciones.'],['¿Qué descuentos requieren revisión?','COT-017 y COT-019 superan el límite autorizado al vendedor.']],
+[['¿Por qué comprar 40?', 'La demanda es de 100 unidades y Logística reporta 60 disponibles. La diferencia es de 40.'],['¿Qué equipo está pendiente?','La cuatrimoto EQ-02 tiene una revisión preventiva pendiente.']],
+[['¿Cómo se calcula el disponible?',agents[3][5]],['¿Qué queda por entregar?','De 24 pedidos confirmados, 16 ya se entregaron y 8 siguen pendientes.']],
+[['¿Podemos facturar SO001?',agents[4][5]],['¿Cuánto falta cobrar?','Quedan S/ 9 000 por cobrar de los S/ 32 000 facturados.']]];
+const icon=n=>'<i style="--c:'+agents[n][2]+'">'+agents[n][1]+'</i>';
+function show(n){
+const a=agents[n],q=questions[n];
+document.querySelector('nav').innerHTML=agents.map((b,j)=>'<button aria-pressed="'+(n===j)+'" class="'+(n===j?'active':'')+'" onclick="show('+j+')">'+icon(j)+b[0]+'</button>').join('');
+document.querySelector('article').innerHTML=`
+<div class="label">Agente ${a[0]} · Este mes</div>
+<h1>${n?a[3]:'Resumen gerencial'}</h1>
+<p>${a[4]}</p>
+<div class="grid">${metrics[n].map(([title,num,sub],j)=>`<button class="card" onclick="show(${n||j+1})" ${n?'disabled':''}><div class="row"><b>${title}</b>${n?'':icon(j+1)}</div><div class="metric">${num}</div><small>${sub}</small></button>`).join('')}</div>
+<div class="split"><section class="card"><div class="row"><h2>Pedido SO001</h2><span class="tag warn">Faltan 40 unidades</span></div>
+<p>Disponibilidad para el pedido</p><div class="row"><b>60 de 100 unidades</b><small>60 %</small></div><div class="bar"><div style="width:60%"></div></div>
+${(n?[n]:[1,3,2,4]).map(j=>`<div class="line">${icon(j)}<div><b>${agents[j][0]}</b> <small>· ${['','09:00','09:12','09:05','09:18'][j]}</small><p>${agents[j][5]}</p></div></div>`).join('')}
+<details><summary>Ver evidencia y decisiones</summary><p>${n? a[5]:'COT-021 → INV-014 → REP-008. La propuesta de compra sigue pendiente. No se registró una aprobación del gerente.'}</p></details></section>
+<section class="card chat"><h2>Consulta al agente ${a[0]}</h2><p>Elige una pregunta de ejemplo.</p>
+${q.map(([s],i)=>`<button class="chip" data-q="${i}">${s}</button>`).join('')}
+<div class="answer" aria-live="polite">${a[5]}</div><p>Respuestas de demostración preparadas para este caso.</p></section></div>
+<footer><small>SO001 · Caso simulado de abastecimiento</small><button onclick="show(${n?0:2})">${n?'Volver al CEO':'Consultar a Operaciones'} →</button></footer>`;
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>document.querySelector('.answer').textContent=q[b.dataset.q][1]);window.scrollTo(0,0)}
+show(0)
+</script></html>
