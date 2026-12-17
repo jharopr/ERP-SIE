@@ -4,6 +4,8 @@ La llama la compuerta con el usuario técnico de solo lectura `sie-lectura`. Cad
 devuelve únicamente cifras y códigos de documentos: nunca DNI, RUC de personas, teléfonos ni direcciones
 (en rutas solo aparece el distrito). El agente no tiene ningún método que escriba.
 """
+import math
+import re
 from datetime import timedelta
 
 from odoo import api, fields, models, _
@@ -78,6 +80,127 @@ class OpsApi(models.AbstractModel):
                            'inversion': round(l.inversion, 2), 'costo_mantener_anual': round(l.costo_mantener, 2),
                            'proveedor': l.proveedor_id.name or None, 'riesgo_quiebre': l.riesgo_quiebre, 'motivo': l.motivo}
                           for l in lineas]}
+
+    @api.model
+    def _buscar_productos(self, texto, limite):
+        """Busca por palabras: «amplificador black» = nombre, SKU o categoría con «amplificador» Y con «black»."""
+        dominio = []
+        for palabra in re.findall(r'[\w\-/".]+', texto or ''):
+            if len(palabra) < 2:
+                continue
+            raiz = palabra[:-2] if palabra.lower().endswith('es') and len(palabra) > 5 else \
+                palabra[:-1] if palabra.lower().endswith('s') and len(palabra) > 4 else palabra
+            dominio += ['|', '|', ('default_code', 'ilike', raiz), ('name', 'ilike', raiz), ('categ_id.complete_name', 'ilike', raiz)]
+        if not dominio:
+            return self.env['product.product'], 0
+        P = self.env['product.product'].sudo()
+        dominio += [('type', '=', 'consu')]
+        return P.search(dominio, order='default_code', limit=limite), P.search_count(dominio)
+
+    @api.model
+    @_salida
+    def agente_plazo_reposicion(self, producto='', limite=8):
+        """¿Cuánto demora reponer un producto? Por cada proveedor registrado: origen (nacional o extranjero), plazo
+        prometido, fecha de llegada si se pide hoy, tiempo real de sus órdenes recibidas y atrasos abiertos; frente a
+        la cobertura del stock libre y su fecha de agotamiento."""
+        self._permitir()
+        hoy = fields.Date.context_today(self)
+        dia = lambda d: d.strftime('%d/%m/%Y') if d else None
+        prods, total = self._buscar_productos(producto, max(1, min(int(limite), 15)))
+        if not prods:
+            return {'fecha_consulta': dia(hoy), 'productos': [],
+                    'error': _('No hay productos que coincidan con «%s». Prueba con el SKU o con una palabra del nombre.', producto)}
+        Linea = self.env['mys.reposicion.linea'].sudo()
+        PO = self.env['purchase.order'].sudo()
+        historial = {}
+
+        def cumplimiento(partner):
+            if partner.id not in historial:
+                ordenes = PO.search([('partner_id', '=', partner.id), ('state', 'in', ('purchase', 'done'))])
+                recibidas = ordenes.filtered(lambda o: o.effective_date and o.mys_lead_time_real > 0)
+                reales = recibidas.mapped('mys_lead_time_real')
+                a_tiempo = recibidas.filtered(lambda o: o.date_planned and o.effective_date.date() <= o.date_planned.date())
+                historial[partner.id] = {
+                    'ordenes_confirmadas': len(ordenes), 'ordenes_recibidas': len(recibidas),
+                    'tiempo_real_promedio_dias': round(sum(reales) / len(reales), 1) if reales else None,
+                    'tiempo_real_maximo_dias': round(max(reales), 1) if reales else None,
+                    'recibidas_a_tiempo': '%s de %s' % (len(a_tiempo), len(recibidas)) if recibidas else None,
+                    'ordenes_atrasadas_hoy': [{'oc': o.name, 'dias_de_atraso': o.mys_dias_atraso}
+                                              for o in ordenes if o.mys_dias_atraso > 0]}
+            return historial[partner.id]
+
+        # Misma regla que la reposición (ventas confirmadas de los últimos 90 días ÷ 91), leída al momento: no depende
+        # de que Compras haya pulsado «Recalcular» después de cargar productos o ventas.
+        vendidas = {}
+        for l in self.env['sale.order.line'].sudo().search([
+                ('product_id', 'in', prods.ids), ('order_id.state', '=', 'sale'),
+                ('order_id.date_order', '>=', fields.Datetime.to_datetime(hoy - timedelta(days=90)))]):
+            if not (l.order_id.partner_id.ref or '').startswith('CARGA-'):
+                vendidas[l.product_id.id] = vendidas.get(l.product_id.id, 0.0) + l.product_uom_qty
+        # Las consolas del caso del examen tienen cobertura y agotamiento oficiales (conteo físico, promedio de 6 meses,
+        # decisión del 16/12/2026): se usan esas para no dar dos fechas distintas del mismo modelo.
+        oficial = {}
+        if prods.filtered(lambda p: 'Consolas' in (p.categ_id.complete_name or '')):
+            try:
+                oficial = {m['codigo']: m for m in self._abast_calcular()['logistica']['modelos']}
+            except Exception:
+                oficial = {}
+        salida = []
+        for p in prods:
+            linea = Linea.search([('product_id', '=', p.id)], limit=1)
+            diaria = vendidas.get(p.id, 0.0) / 91.0
+            libre = p.free_qty
+            cobertura = round(libre / diaria, 1) if diaria > 0 else None
+            agotamiento = hoy + timedelta(days=math.floor(libre / diaria)) if diaria > 0 else None
+            caso = oficial.get(p.default_code)
+            if caso:
+                cobertura = caso['cobertura_dias']
+                agotamiento = fields.Date.to_date(caso['se_agota']) if caso['se_agota'] else None
+            sin_fecha = (_('no se agota en los próximos 180 días (sobrestock)') if cobertura else
+                         _('no se agota por ventas (sin ventas en 90 días)'))
+            proveedores, vistos = [], set()
+            for s in p.seller_ids.sorted(lambda s: (s.sequence, s.id)):
+                if s.partner_id in vistos:
+                    continue
+                vistos.add(s.partner_id)
+                pais = s.partner_id.country_id
+                h = cumplimiento(s.partner_id)
+                realista = max(s.delay, math.ceil(h['tiempo_real_promedio_dias'] or 0))
+                llegada = hoy + timedelta(days=s.delay)
+                llegada_real = hoy + timedelta(days=realista)
+                proveedores.append({
+                    'proveedor': s.partner_id.name,
+                    'origen': ('Nacional' if pais.code == 'PE' else 'Extranjero (%s)' % pais.name) if pais else 'País no registrado',
+                    'plazo_prometido_dias': s.delay, 'llegada_si_se_pide_hoy': dia(llegada),
+                    'llegada_realista_segun_historial': dia(llegada_real) if realista != s.delay else dia(llegada),
+                    'precio_unitario': s.price, 'moneda': s.currency_id.name, 'compra_minima': s.min_qty,
+                    'llega_antes_de_agotarse': ('sí' if llegada <= agotamiento else 'no') if agotamiento else
+                    _('no aplica: %s', sin_fecha),
+                    'cumplimiento': h})
+            sin_extranjero = not any(x['origen'].startswith('Extranjero') for x in proveedores)
+            salida.append({
+                'sku': p.default_code, 'producto': p.name, 'clase_abc': p.mys_clase_abc,
+                'stock': {'fisico': p.qty_available, 'libre': libre, 'en_camino': p.incoming_qty},
+                'vendidas_ultimos_90_dias': vendidas.get(p.id, 0.0), 'ventas_por_dia': round(diaria, 3),
+                'cobertura_dias': cobertura if cobertura is not None else 'sin ventas en 90 días',
+                'se_agota_el': dia(agotamiento) or sin_fecha,
+                'reposicion_del_sistema': {'calculada_el': fields.Datetime.to_string(linea.calculado_en),
+                                           'minimo_punto_pedido': round(linea.punto_pedido, 1), 'pedir_ahora': linea.pedir,
+                                           'motivo': linea.motivo} if linea else
+                _('Este producto aún no tiene cálculo de reposición: Compras debe pulsar «Recalcular» en Reposición inteligente.'),
+                'proveedores': proveedores,
+                'nota_caso': _('Consola del caso del examen: la cobertura y la fecha de agotamiento son las oficiales del caso '
+                               '(conteo físico de %s unidades y promedio de 6 meses, al 16/12/2026). Las fechas de llegada se '
+                               'cuentan desde hoy.', caso['conteo']) if caso else None,
+                'aviso': (_('Sin proveedor registrado: no se puede estimar el plazo.') if not proveedores else
+                          _('No hay proveedor extranjero registrado para este producto: el plazo de importación no se '
+                            'puede estimar. Compras debe registrarlo en la pestaña Compra del producto.') if sin_extranjero
+                          else None)})
+        return {'fecha_consulta': dia(hoy), 'coincidencias': total, 'mostrados': len(salida),
+                'regla': _('Llegada si se pide hoy = fecha de hoy + plazo prometido del proveedor. Llegada realista = hoy + el '
+                           'mayor entre el plazo prometido y el tiempo real promedio de sus órdenes recibidas. Ventas por día = '
+                           'unidades vendidas en los últimos 90 días ÷ 91. Se agota el = hoy + stock libre ÷ ventas por día.'),
+                'productos': salida}
 
     @api.model
     @_salida

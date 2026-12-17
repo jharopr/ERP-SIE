@@ -26,17 +26,19 @@ def categoria(nombre, padre=None):
     return Cat.search(dominio, limit=1) or Cat.create({'name': nombre, 'parent_id': padre.id if padre else False})
 
 
-def proveedor(nombre):
+def proveedor(nombre, pais):
     P = env['res.partner'].with_context(active_test=False)
-    return P.search([('name', '=', nombre)], limit=1) or P.create({'name': nombre, 'is_company': True, 'supplier_rank': 1,
-                                                                   'comment': 'Proveedor sintético del caso de abastecimiento.'})
+    socio = P.search([('name', '=', nombre)], limit=1) or P.create({'name': nombre, 'is_company': True, 'supplier_rank': 1,
+                                                                    'comment': 'Proveedor sintético del caso de abastecimiento.'})
+    socio.country_id = env.ref('base.' + pais)    # nacional (pe) o extranjero (cn): lo usa el plazo de reposición
+    return socio
 
 
 # 1. Productos y proveedores ---------------------------------------------------------------------------------
 cat_consolas = categoria('Marcos de plástico', categoria('Consolas'))
 cat_pantallas = categoria('Pantallas Android', categoria('Radios y Pantallas'))
-local = proveedor(D['caso']['proveedores']['local'])
-importador = proveedor(D['caso']['proveedores']['importador'])
+local = proveedor(D['caso']['proveedores']['local'], 'pe')
+importador = proveedor(D['caso']['proveedores']['importador'], 'cn')
 T = env['product.template'].with_context(active_test=False)
 plantillas = {t.default_code: t for t in T.search([('default_code', 'in', [p['codigo'] for p in D['productos'] + D['pantallas']])])}
 Info = env['product.supplierinfo']

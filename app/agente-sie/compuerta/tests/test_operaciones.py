@@ -62,6 +62,10 @@ def test_cada_rol_lee_solo_lo_suyo(entorno):
     assert llamar("GET", "/ops/movimientos?tipo=conteos", "ALMACEN", agente="movimientos_almacen").status_code == 200
     assert fuente.llamadas[-1] == ("agente_movimientos", {"tipo": "conteos"})
     assert llamar("GET", "/ops/movimientos", "FINANZAS").status_code == 403
+    assert llamar("GET", "/ops/plazos?producto=amplificador%20black", "COMPRAS", agente="plazo_reposicion").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_plazo_reposicion", {"producto": "amplificador black"})
+    assert llamar("GET", "/ops/plazos?producto=x", "COMPRAS").status_code == 422          # al menos 2 letras
+    assert llamar("GET", "/ops/plazos?producto=BH-114", "VENTAS").status_code == 403
     assert llamar("GET", "/ops/movimientos?tipo=borrar", "ALMACEN").status_code == 422   # solo lecturas conocidas
 
 

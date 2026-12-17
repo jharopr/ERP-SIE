@@ -80,6 +80,7 @@ const AGENTES = {
             'Pago (Finanzas)', 'Mantenimiento de equipos'],
         casos: [
             ['caso', '¿Comprar las consolas en Perú o esperar la importación?', 'Compara la compra local con la importación de las consolas: unidades, costos y si la trimoto puede recoger la compra.'],
+            ['caso', '¿Cuánto demora reponer? Nacional o extranjero', '¿Cuánto demoraría en reponer el amplificador Black Hawk si compro nacional o si compro en el extranjero? Dame las fechas de llegada.'],
             ['caso', 'Qué reponer y con qué inversión', '¿Qué productos tienen riesgo de quiebre? Para cada uno dime disponible, en camino, mínimo, cuánto pedir e inversión.'],
             ['incidencia', 'Proveedor atrasado o recepción parcial', '¿Qué órdenes de compra están atrasadas o recibidas a medias y qué falta recibir?'],
             ['incidencia', 'Comprobante que no coincide', '¿Qué comprobantes de proveedor no coinciden con la orden y la recepción? Detalla cada diferencia.'],

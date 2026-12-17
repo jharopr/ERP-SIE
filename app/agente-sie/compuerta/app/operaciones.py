@@ -5,7 +5,7 @@ El único POST registra una SOLICITUD de escalamiento en la compuerta; Odoo la r
 al gerente. El agente nunca aprueba, paga, recibe ni cambia documentos.
 
 Permisos por rol (sale del contexto firmado por Odoo, nunca del cuerpo):
-  reposición / ubicación ...... ALMACEN, COMPRAS, GERENCIA
+  reposición / plazos / ubic. . ALMACEN, COMPRAS, GERENCIA
   compras / comprobantes ...... COMPRAS, FINANZAS, GERENCIA (+ ALMACEN para compras por recibir)
   rutas ....................... ALMACEN, GERENCIA
   movimientos de almacén ...... ALMACEN, COMPRAS, GERENCIA
@@ -51,6 +51,11 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
                    limite: int = Query(default=10, ge=1, le=30), quien=Depends(exigir("ALMACEN", "COMPRAS", "GERENCIA"))):
         return leer(request, quien, "agente_reposicion", f"{producto}|{solo_pedir}|{limite}",
                     producto=producto, solo_pedir=solo_pedir, limite=limite)
+
+    @app.get("/ops/plazos")
+    def plazos(request: Request, producto: str = Query(min_length=2, max_length=80),
+               quien=Depends(exigir("ALMACEN", "COMPRAS", "GERENCIA"))):
+        return leer(request, quien, "agente_plazo_reposicion", producto, producto=producto)
 
     @app.get("/ops/compras")
     def compras(request: Request, estado: str = Query(default="abiertas", pattern="^(abiertas|atrasadas|todas|borrador)$"),
