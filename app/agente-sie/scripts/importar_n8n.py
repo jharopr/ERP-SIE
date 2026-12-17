@@ -82,7 +82,8 @@ def main():
     compose("exec", "-T", "n8n", "n8n", "import:workflow", "--separate", "--input=/workflows")
     print("✓ definiciones W1/W2/W3 históricas y W4 integrado importadas")
     if nombre == "anthropic":
-        for archivo in ("W4_odoo_integrado.json", "W6_agente_operaciones.json", "W7_agente_ceo.json"):
+        for archivo in ("W4_odoo_integrado.json", "W6_agente_operaciones.json", "W7_agente_ceo.json",
+                        "W8_agente_logistica.json", "W9_agente_finanzas.json"):
             compose("exec", "-T", "n8n", "sh", "-c", "cat > /tmp/w-claude.json", entrada=json.dumps(w4_con_claude(env, archivo)))
             try:
                 compose("exec", "-T", "n8n", "n8n", "import:workflow", "--input=/tmp/w-claude.json")
@@ -93,17 +94,17 @@ def main():
     for historico in ('W1', 'W2', 'W3'):
         compose('exec', '-T', 'n8n', 'n8n', 'unpublish:workflow', f'--id={IDS[historico]}', check=False)
     if not clave:
-        for chat in ('W4', 'W6', 'W7'):
+        for chat in ('W4', 'W6', 'W7', 'W8', 'W9'):
             compose('exec', '-T', 'n8n', 'n8n', 'unpublish:workflow', f"--id={IDS[chat]}", check=False)
         compose('restart', 'n8n')
         print(f'Sin clave de {nombre}: chat deshabilitado; los módulos y reglas de Odoo permanecen disponibles.')
         return
-    for flujo_id in ("W5", "W4", "W6", "W7"):
+    for flujo_id in ("W5", "W4", "W6", "W7", "W8", "W9"):
         r = compose("exec", "-T", "n8n", "n8n", "publish:workflow", f"--id={IDS[flujo_id]}", check=False)
         if r.returncode:  # versiones sin «publish»: activar con update:workflow
             compose("exec", "-T", "n8n", "n8n", "update:workflow", f"--id={IDS[flujo_id]}", "--active=true")
     compose("restart", "n8n")
-    print("✓ chats privados W4 (comercial), W6 (operaciones) y W7 (CEO) activados; el usuario ingresa únicamente por Odoo")
+    print("✓ chats privados W4 (comercial), W6 (operaciones), W7 (CEO), W8 (Logística) y W9 (Finanzas) activados; el usuario ingresa únicamente por Odoo")
 
 
 if __name__ == "__main__":

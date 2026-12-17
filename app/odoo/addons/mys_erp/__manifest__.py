@@ -1,6 +1,6 @@
 {
     'name': 'MYS - Gestión comercial integrada',
-    'version': '18.0.5.0.0',
+    'version': '18.0.6.0.0',
     'category': 'Sales/CRM',
     'summary': 'Comercial, abastecimiento, almacén, despacho, facturación y contabilidad peruana con Agentes SIE',
     'author': 'Grupo 7 - Importaciones MYS Hermanos',
@@ -12,7 +12,8 @@
              'report/reportes.xml', 'views/operaciones.xml', 'views/orquestador.xml'],
     'assets': {
         'web.assets_backend': ['mys_erp/static/src/sistema.js', 'mys_erp/static/src/sistema.xml',
-                               'mys_erp/static/src/sistema.scss'],
+                               'mys_erp/static/src/sistema.scss', 'mys_erp/static/src/centro.js',
+                               'mys_erp/static/src/centro.xml', 'mys_erp/static/src/centro.scss'],
         'web.assets_frontend': ['mys_erp/static/src/login.scss'],
     },
     'application': True,

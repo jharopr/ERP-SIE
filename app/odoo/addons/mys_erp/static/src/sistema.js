@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, onWillStart, useState, useRef, onPatched } from '@odoo/owl';
+import { Component, onWillStart, useState } from '@odoo/owl';
 import { registry } from '@web/core/registry';
 import { rpc } from '@web/core/network/rpc';
 import { useBus, useService } from '@web/core/utils/hooks';
@@ -21,7 +21,7 @@ const NAV = [
     ['evaluations', 'Evaluación comercial', 'fa-exchange', 'mys_erp.action_evaluations', COM],
     ['decisions', 'Decisiones del dueño', 'fa-check-square-o', 'mys_erp.action_decisions', COM],
     ['trace', 'Trazabilidad', 'fa-history', 'mys_erp.action_trace', COM],
-    ['case', 'Caso integrado', 'fa-sitemap', 'mys_erp.action_caso_mys', TODOS, 'CASO INTEGRADO · ORQUESTADOR'],
+    ['centro', 'Centro de Agentes IA', 'fa-comments-o', 'mys_erp.action_agent', TODOS, 'INTELIGENCIA ARTIFICIAL'],
     ['ops', 'Panel de operaciones', 'fa-tachometer', 'mys_erp.action_ops_panel', OPS, 'OPERACIONES Y FINANZAS'],
     ['exceptions', 'Excepciones', 'fa-exclamation-triangle', 'mys_erp.action_excepciones', OPS],
     ['purchases', 'Compras y comprobantes', 'fa-truck', 'mys_erp.action_compras_mys', ['COMPRAS', 'FINANZAS', 'GERENCIA']],
@@ -33,24 +33,6 @@ const NAV = [
     ['bank', 'Conciliación bancaria', 'fa-university', 'mys_erp.action_extractos', ['FINANZAS', 'GERENCIA']],
     ['books', 'Libros contables', 'fa-book', 'mys_erp.action_libros', ['FINANZAS', 'GERENCIA']],
 ];
-// Los agentes de chat no ocupan el menú: acompañan cada pantalla como burbuja.
-const AGENTES = {
-    comercial: {nombre: 'Agente Comercial', corto: 'Comercial', icono: 'fa-handshake-o', roles: COM, pagina: 'agent',
-        accion: 'mys_erp.action_agent', lema: 'Te ayudo con productos, stock, cotizaciones y clientes',
-        sugerencias: ['¿Cuánto stock hay de RAD-10X?', '¿Qué cotizaciones están por vencer?', '¿Qué decisiones me faltan tomar?']},
-    operaciones: {nombre: 'Agente de Operaciones', corto: 'Operaciones', icono: 'fa-cogs', roles: OPS, pagina: 'agent_ops',
-        accion: 'mys_erp.action_agent_ops', lema: 'Te ayudo con compras, almacén, rutas, mantenimiento, facturas y caja',
-        sugerencias: ['¿Ya se puede facturar la S00002?', '¿Qué productos debo reponer?', '¿La trimoto puede salir hoy?']},
-    ceo: {nombre: 'Agente CEO', corto: 'CEO', icono: 'fa-line-chart', roles: ['GERENCIA'], pagina: 'agent_ceo',
-        accion: 'mys_erp.action_agent_ceo', lema: 'Te resumo el negocio: margen, caso integrado, riesgos y recomendaciones',
-        sugerencias: ['¿Cómo va el CASO-2026-001?', '¿Cómo está el margen del mes?', '¿Qué debería decidir hoy?']},
-};
-// Agente que acompaña cada pantalla, en orden de preferencia según lo que el rol pueda usar.
-const VENTA = ['comercial', 'operaciones'], OPERA = ['operaciones', 'comercial'];
-const PAGINA_AGENTE = {home: VENTA, contacts: VENTA, leads: VENTA, crm: VENTA, quotes: VENTA, sales: VENTA, catalog: VENTA,
-    evaluations: VENTA, decisions: VENTA, trace: VENTA, inventory: OPERA, case: ['ceo', ...OPERA], ops: ['ceo', ...OPERA],
-    exceptions: OPERA, purchases: OPERA, replenish: OPERA, warehouse: OPERA, routes: OPERA, maintenance: OPERA,
-    finance: OPERA, bank: OPERA, books: OPERA};
 const ROL_NOMBRE = {GERENCIA: 'Dueño / Gerencia', VENTAS: 'Vendedor', ALMACEN: 'Almacén y despacho', COMPRAS: 'Compras',
     FINANZAS: 'Contabilidad y finanzas'};
 
@@ -79,75 +61,7 @@ export class MysSidebar extends Component {
     }
 }
 
-export class MysAgentBubble extends Component {
-    static template = 'mys.AgentBubble';
-    static props = {};
-    setup() {
-        this.action = useService('action');
-        this.AGENTES = AGENTES;
-        const chat = () => ({messages: [], conversation: null, message: '', sending: false, nuevo: false});
-        this.state = useState({session: null, active: 'home', open: false, elegido: null,
-            chats: {comercial: chat(), operaciones: chat(), ceo: chat()}});
-        this.fin = useRef('fin');
-        onPatched(() => this.fin.el?.scrollIntoView({block: 'nearest'}));
-        useBus(this.env.bus, 'MYS:NAVIGATE', ({detail}) => { this.state.active = detail; this.state.elegido = null; });
-        useBus(this.env.bus, 'MYS:AGENT_STATE', ({detail}) => { if (this.state.session) { this.state.session.agent = {...detail}; } });
-        onWillStart(async () => {
-            try { this.state.session = await rpc('/mys/session'); } catch { /* Sin rol MYS: no hay burbuja. */ }
-        });
-    }
-    get disponibles() {
-        const role = this.state.session?.role;
-        return Object.keys(AGENTES).filter(k => AGENTES[k].roles.includes(role));
-    }
-    get clave() {
-        const disp = this.disponibles;
-        if (this.state.elegido && disp.includes(this.state.elegido)) { return this.state.elegido; }
-        return (PAGINA_AGENTE[this.state.active] || []).find(k => disp.includes(k)) || disp[0];
-    }
-    get agente() { return AGENTES[this.clave]; }
-    get chat() { return this.state.chats[this.clave]; }
-    get visible() {
-        // En la pantalla completa de un agente la burbuja sobra.
-        return this.agente && !Object.values(AGENTES).some(a => a.pagina === this.state.active);
-    }
-    get habilitado() { return !!this.state.session?.agent?.enabled; }
-    get hayNuevo() { return Object.values(this.state.chats).some(c => c.nuevo); }
-    toggle() { this.state.open = !this.state.open; if (this.state.open) { this.chat.nuevo = false; } }
-    elegir(clave) { this.state.elegido = clave; this.state.chats[clave].nuevo = false; }
-    async expandir() {
-        const agente = this.agente;
-        this.state.open = false;
-        this.env.bus.trigger('MYS:NAVIGATE', agente.pagina);
-        await this.action.doAction(agente.accion);
-    }
-    async send(sugerencia) {
-        const clave = this.clave, chat = this.state.chats[clave];
-        const text = (sugerencia || chat.message).trim();
-        if (!text || chat.sending || !this.habilitado) { return; }
-        if (!sugerencia) { chat.message = ''; }
-        chat.messages.push({id: Date.now(), role: 'user', text});
-        chat.sending = true;
-        try {
-            const r = await rpc('/mys/agent/chat', {message: text, conversation: chat.conversation, agente: clave});
-            chat.conversation = r.conversation || chat.conversation;
-            if (!r.ok && ['CUOTA_AGOTADA', 'API_KEY_RECHAZADA', 'MODELO_NO_DISPONIBLE'].includes(r.code)) {
-                Object.assign(this.state.session.agent, {enabled: false, code: r.code, message: r.message});
-                this.env.bus.trigger('MYS:AGENT_STATE', this.state.session.agent);
-            }
-            chat.messages.push({id: Date.now() + 1, role: r.ok ? 'agent' : 'error', text: r.message});
-        } catch (e) {
-            chat.messages.push({id: Date.now() + 1, role: 'error', text: e.data?.message || 'No se pudo contactar al agente. Reintente.'});
-        } finally {
-            chat.sending = false;
-            if (!this.state.open || this.clave !== clave) { chat.nuevo = true; }
-        }
-    }
-    keydown(event) {
-        if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); this.send(); }
-    }
-}
-WebClient.components = { ...WebClient.components, MysSidebar, MysAgentBubble };
+WebClient.components = { ...WebClient.components, MysSidebar };
 
 export class MysWorkspace extends Component {
     static template = 'mys.Workspace';
@@ -160,15 +74,13 @@ export class MysWorkspace extends Component {
             traceFilters: {partner_id: '', user_id: '', date_from: '', date_to: '', version: '', event_type: '', actor_id: ''},
             traceOptions: {customers: [], sellers: [], versions: [], types: [], actors: []},
             events: [], traceOrders: [], traceWarning: '', queried: false, tracing: false,
-            message: '', messages: [], conversation: null, sending: false, ops: null,
+            ops: null,
             caso: null, libro: {tab: 'diario', desde: '', hasta: '', cuenta: '', producto: '', datos: null, cargando: false, abiertos: {}} });
-        this.chatEnd = useRef('chatEnd');
-        onPatched(() => this.chatEnd.el?.scrollIntoView({ block: 'nearest' }));
         onWillStart(async () => {
             try {
                 if (this.state.page === 'ops') { this.state.ops = await rpc('/mys/ops/panel'); }
                 if (this.state.page === 'books') { await this.cargarLibro(); }
-                if (this.state.page === 'case') { await this.cargarCaso(); }
+                if (this.state.page === 'case') { await this.cargarCaso(this.props.action.context?.mys_caso_id); }
                 this.state.data = await rpc('/mys/workspace');
                 this.env.bus.trigger('MYS:AGENT_STATE', this.state.data.agent);
                 if (this.state.page === 'trace') { await this.trace(); }
@@ -183,7 +95,10 @@ export class MysWorkspace extends Component {
     }
     go(key) { this.env.bus.trigger('MYS:NAVIGATE', key); return this.action.doAction(NAV.find(n => n[0] === key)[3]); }
     async cargarCaso(id) {
-        try { this.state.caso = await rpc('/mys/caso', {caso_id: id ? Number(id) : (this.state.caso?.caso?.id || null)}); }
+        try {
+            this.state.caso = await rpc('/mys/caso', {caso_id: id ? Number(id) : (this.state.caso?.caso?.id || null)});
+            this.env.bus.trigger('MYS:CASO', this.state.caso.caso?.id);
+        }
         catch (e) { this.state.error = e.data?.message || e.message; }
     }
     async accionCaso(accion) {
@@ -217,7 +132,6 @@ export class MysWorkspace extends Component {
         return this.cargarLibro();
     }
     soles(v) { return v ? Number(v).toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : ''; }
-    get agente() { return {agent_ops: 'operaciones', agent_ceo: 'ceo'}[this.state.page] || 'comercial'; }
     money(v) { return v === null || v === undefined ? '—' : 'S/ ' + Number(v).toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
     num(v, suf = '') { return v === null || v === undefined ? '—' : Number(v).toLocaleString('es-PE', {maximumFractionDigits: 1}) + suf; }
     get opsCards() {
@@ -275,26 +189,10 @@ export class MysWorkspace extends Component {
             DISPONIBILIDAD_PARCIAL: 'Disponibilidad parcial', SIN_DECISION: 'Sin decisión', COTIZACION_VENCIDA: 'Cotización vencida'};
         return labels[value] || value.replaceAll('_', ' ');
     }
-    async send() {
-        const text = this.state.message.trim();
-        if (!text || this.state.sending || !this.state.data?.agent.enabled) { return; }
-        this.state.message = '';
-        this.state.messages.push({ id: Date.now(), role: 'user', text });
-        this.state.sending = true;
-        try {
-            const r = await rpc('/mys/agent/chat', { message: text, conversation: this.state.conversation, agente: this.agente });
-            this.state.conversation = r.conversation || this.state.conversation;
-            if (!r.ok && ['CUOTA_AGOTADA', 'API_KEY_RECHAZADA', 'MODELO_NO_DISPONIBLE'].includes(r.code)) {
-                Object.assign(this.state.data.agent, {enabled: false, code: r.code, message: r.message});
-                this.env.bus.trigger('MYS:AGENT_STATE', this.state.data.agent);
-            }
-            this.state.messages.push({ id: Date.now() + 1, role: r.ok ? 'agent' : 'error', text: r.message });
-        } catch (e) {
-            this.state.messages.push({ id: Date.now() + 1, role: 'error', text: e.data?.message || 'No se pudo contactar al agente. Reintente.' });
-        } finally { this.state.sending = false; }
-    }
-    keydown(event) {
-        if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); this.send(); }
+    analizar() {
+        return this.action.doAction('mys_erp.action_agent', {
+            additionalContext: {mys_consulta_caso: this.state.caso.caso.id},
+        });
     }
 }
 registry.category('actions').add('mys.workspace', MysWorkspace);

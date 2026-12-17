@@ -1,6 +1,6 @@
 # MYS · Sistema integrado en Odoo
 
-**La entrada única es http://localhost:8088.** Odoo 18 Community muestra el menú lateral de MS Power Audio / Importaciones MYS Hermanos: Contactos, Leads, CRM / Oportunidades, Inventario, Cotizaciones, Ventas, Catálogo, Evaluación comercial, Decisiones del dueño, Trazabilidad y Agente SIE.
+**La entrada única es http://localhost:8088.** Odoo 18 Community muestra el menú lateral de MS Power Audio / Importaciones MYS Hermanos: Contactos, Leads, CRM / Oportunidades, Inventario, Cotizaciones, Ventas, Catálogo, Evaluación comercial, Decisiones del dueño, Trazabilidad y [Centro de Agentes IA](docs/final/CENTRO_DE_AGENTES_IA.md).
 
 El portal anterior fue sustituido por vistas y componentes nativos del addon `mys_erp`. Se conserva como referencia en `legacy/portal/`, sin publicarse. El agente existente continúa en `agente-sie/`; conserva el motor R01–R12, el contrato I03 de nueve campos y los cuatro estados. El catálogo completo (167 productos) procede del Excel suministrado; las primeras 50 referencias son las de demostración. Clientes, stock y operaciones son de prueba. Además se conservan dos SKU académicos.
 
@@ -31,7 +31,7 @@ Requisitos: Docker Desktop iniciado, Docker Compose v2, Python 3.10+ y conexión
 python scripts/iniciar.py
 ```
 
-El script prepara variables faltantes, comprueba PostgreSQL, actualiza el addon en una base existente, sincroniza las contraseñas humanas, inicia los servicios y publica el chat privado W4. **Un arranque normal conserva cotizaciones, versiones, evaluaciones, decisiones y stock existentes**. No refresca operaciones ni inventarios de una instalación ya cargada.
+El script prepara variables faltantes, comprueba PostgreSQL, actualiza el addon en una base existente, sincroniza las contraseñas humanas, inicia los servicios y publica los chats privados W4, W6, W7, W8 y W9. **Un arranque normal conserva cotizaciones, versiones, evaluaciones, decisiones y stock existentes**. No refresca operaciones ni inventarios de una instalación ya cargada.
 
 Para apagar conservando los datos:
 
@@ -135,7 +135,7 @@ Cuando se le pregunta por un descuento, el agente sigue siempre los mismos pasos
 
 ## Agente integrado y estado de Gemini
 
-Abrir **Agente SIE** desde Odoo. Ejemplos: «Busca radios con pantalla» o «Consulta la disponibilidad de RAD-7BT». El chat usa el catálogo y las herramientas existentes; los resultados se leen de Odoo y la compuerta.
+Abrir **Centro de Agentes IA** desde Odoo y elegir Comercial. Ejemplos: «Busca radios con pantalla» o «Consulta la disponibilidad de RAD-7BT». El chat usa el catálogo y las herramientas existentes; los resultados se leen de Odoo y la compuerta.
 
 En `app/.env`:
 
@@ -150,7 +150,7 @@ La clave suministrada está en el `.env` local y en la credencial cifrada de n8n
 
 Odoo consulta la API de Gemini y muestra **habilitado**, **sin clave**, **clave rechazada**, **modelo no disponible**, **sin conexión** o **sin cuota**. La validación se conserva durante un minuto. Una cuota de generación agotada puede aparecer al enviar el mensaje aunque listar modelos haya funcionado; ese estado deshabilita el envío y se conserva una hora para evitar repetir llamadas. Las funciones deterministas de Odoo siguen operativas sin Gemini.
 
-Los antiguos accesos directos W1/W2/W3 están despublicados. W4 recibe llamadas internas firmadas y autenticadas desde Odoo. W5 notifica a Odoo los errores del proveedor mediante una cabecera privada. Las conversaciones se separan por usuario y conversación. El navegador nunca recibe tokens de compuerta ni del webhook.
+Los antiguos accesos directos W1/W2/W3 están despublicados. W4, W6, W7, W8 y W9 reciben llamadas internas firmadas y autenticadas desde Odoo. W5 notifica a Odoo los errores del proveedor mediante una cabecera privada. Los hilos se separan por compañía, usuario y agente. El navegador nunca recibe tokens de compuerta ni del webhook.
 
 ## Verificación y respaldo
 
