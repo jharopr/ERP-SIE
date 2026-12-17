@@ -180,8 +180,10 @@ class CasoAbastecimiento(models.AbstractModel):
                 'regla_sobrecosto': 'Sobrecosto = unidades compradas en Perú × (precio local − costo importado). La compra local '
                                     'cubre hasta que llegue la importación y la importación cubre el ciclo siguiente: no son '
                                     'alternativas por las mismas unidades, así que sus costos no se restan entre sí.',
+                # Estado, cobertura y agotamiento (los mismos de Logística) para explicar por qué se compra en Perú.
                 'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'precio_venta', 'precio_local', 'costo_importado',
-                                               'compra_local', 'costo_compra_local', 'importacion', 'costo_importacion')}
+                                               'compra_local', 'costo_compra_local', 'importacion', 'costo_importacion',
+                                               'estado', 'cobertura_dias', 'se_agota')}
                             for f in orden],
                 'trimoto': trimoto, 'persona': 'El gerente decide sobre la trimoto y aprueba la compra.'},
             'finanzas': {
