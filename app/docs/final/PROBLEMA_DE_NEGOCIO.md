@@ -1,248 +1,258 @@
-# Planificación de compras de consolas automotrices
+# La consola que bloquea la venta
 
-**Problema de negocio de Importaciones MYS Hermanos S.A.C.**
+**Caso integrado de Importaciones MYS Hermanos S.A.C. · GE703 · Examen final · Grupo 7**
 
-La gerencia necesita decidir qué modelos de consola importar con unos tres meses de anticipación. Hoy le cuesta estimar cuánto venderá durante ese plazo, cuántas unidades tiene realmente entre tienda y almacén y cuánto dinero puede comprometer en la compra.
+MYS gana su dinero sobre todo con la **venta de pantallas instaladas**. Para instalar una pantalla hace falta la **consola del modelo exacto del vehículo**. Una consola importada cuesta unos S/ 9, pero si falta, **se pierde una venta de unos S/ 605**.
 
-### Qué ocurre cuando se agota un modelo
+### El problema
 
-Un cliente solicita una consola para su vehículo. El vendedor consulta el inventario, pero la cantidad registrada en tienda no coincide con el conteo físico. Para confirmar si puede atender el pedido, debe consultar al almacén y, en ocasiones, volver a contar las unidades del modelo solicitado.
+MYS tiene **179 modelos de consola** y ninguno sirve para otro vehículo: la de un Kia Rio no entra en un Yaris. La importación desde China tarda unos **90 días**. Si un modelo se agota antes de que llegue, Compras debe comprarlo en Perú a un precio **4 a 5 veces mayor**, o la empresa pierde la venta de la pantalla.
 
-Si el producto se agotó y la siguiente importación aún no llega, Compras debe buscarlo en el mercado peruano. La compra local puede costar más y reducir el margen. Si tampoco hay disponibilidad local, la empresa corre el riesgo de perder la venta.
-
-### Tres obstáculos para planificar la reposición
-
-| Área | Dificultad reportada | Efecto en la compra |
+| Área | Qué falla hoy | Efecto en la compra |
 |---|---|---|
-| Comercial | La selección de modelos no aprovecha de forma sistemática las ventas históricas. | Se puede pedir tarde un modelo de alta rotación. |
-| Logística | Las diferencias entre saldos y conteos obligan a verificar tienda y almacén. | La cantidad por reponer puede estar sobreestimada o subestimada. |
-| Finanzas | Conciliar las dos cajas, el efectivo, Yape, Plin y las cuentas bancarias toma cerca de una hora. | La gerencia desconoce qué saldo puede destinar a nuevas compras durante el cierre. |
+| Comercial | Las ventas no registran qué consola se vendió: el detalle va en un comentario libre. | No se sabe qué modelos rotan, así que se pide tarde el que más se vende. |
+| Logística | El stock del sistema no coincide con el conteo de tienda y almacén. | Se compra de más o de menos. |
+| Finanzas | El 60 % se cobra por Yape y cerrar las dos cajas toma cerca de una hora. | No se sabe con certeza cuánto dinero puede usarse para comprar. |
+
+**Evento inicial.** El **16/12/2026**, el gerente prepara la próxima importación y pide al sistema qué comprar.
 
 > **Decisión central**  
-> ¿Qué modelos conviene comprar hoy en Perú para cubrir la espera y cuáles incluir en la siguiente importación, dadas las existencias verificadas y el dinero disponible?
+> ¿Qué consolas comprar hoy en Perú, aunque cuesten más, para no perder ventas de pantalla mientras llega la importación, y cuáles incluir en la importación?
 
 ---
 
-## Cobertura de inventario a 90 días
+## Lo que muestran los datos reales
 
-**Caso simulado.** El equipo revisa las consolas al preparar un nuevo pedido. Usa un plazo de 90 días como aproximación a los tres meses reportados. Los modelos son ilustrativos y sus compatibilidades deben verificarse por código de producto.
+**Fuentes:** reporte de ventas de la empresa del 25/08 al 13/12/2026, con 321 notas de venta válidas por **S/ 124 768**, y catálogo de 403 productos, de los cuales 179 son consolas.
 
-### 1. Revisar ventas y existencias por ubicación
+### Las pantallas generan el ingreso; las consolas lo hacen posible
 
-Todas las cantidades se expresan en unidades. Las columnas de tienda y almacén muestran los saldos del sistema antes del conteo.
+| Categoría (107 notas con detalle de montos) | Ingreso | % del ingreso | Precio promedio |
+|---|---:|---:|---:|
+| **Pantallas y radios** | S/ 22 369 | **51,6 %** | S/ 361 |
+| Instalación | S/ 5 048 | 11,7 % | S/ 64 |
+| Parlantes y componentes | S/ 4 435 | 10,2 % | S/ 233 |
+| **Consolas** | S/ 2 480 | **5,7 %** | S/ 73 |
+| Otros (arnés, mica, subwoofer) | S/ 9 027 | 20,8 % | — |
 
-| Modelo de referencia | Ventas al mes | Tienda | Almacén | Total registrado | Demanda a 90 días |
-|---|---:|---:|---:|---:|---:|
-| Kia Rio | 30 | 5 | 10 | 15 | 90 |
-| Changan Van | 20 | 2 | 8 | 10 | 60 |
-| Toyota Yaris | 15 | 5 | 20 | 25 | 45 |
-| Hyundai Accent | 10 | 3 | 12 | 15 | 30 |
-| Changan CS35 | 8 | 2 | 30 | 32 | 24 |
-| **Total** | **83** | **17** | **80** | **97** | **249** |
-
-### 2. Corregir las diferencias y estimar la cobertura
-
-El conteo revela tres unidades menos de Kia Rio y tres menos de Changan Van. En este ejercicio no hay reservas ni pedidos en tránsito. La cobertura equivale a las unidades verificadas divididas entre las ventas diarias promedio.
-
-| Modelo | Conteo físico | Diferencia | Cobertura estimada | Faltante a 90 días |
-|---|---:|---:|---:|---:|
-| Kia Rio | 12 | −3 | 12 días | 78 |
-| Changan Van | 7 | −3 | 10,5 días | 53 |
-| Toyota Yaris | 25 | 0 | 50 días | 20 |
-| Hyundai Accent | 15 | 0 | 45 días | 15 |
-| Changan CS35 | 32 | 0 | 120 días | 0 |
-
-> **Faltarían 166 unidades en cuatro modelos** durante la espera (78 + 53 + 20 + 15). Las ocho consolas sobrantes de Changan CS35 no sirven para los otros vehículos. La importación debe cubrir el periodo posterior a su llegada.
-
----
-
-## Cuánto dinero puede destinarse a la compra
-
-**Cierre simulado de las dos cajas.** Finanzas compara los comprobantes de venta con el efectivo contado y los abonos bancarios. Cada cobro se identifica por importe, fecha y referencia de operación. Una diferencia pendiente requiere revisión antes de comprometer ese dinero.
-
-### 3. Consolidar los fondos sin duplicar cobros
-
-| Concepto | Importe | Criterio de validación |
-|---|---:|---|
-| Efectivo de la caja 1 | S/ 3 500 | Arqueo de la primera caja. |
-| Efectivo de la caja 2 | S/ 2 500 | Arqueo de la segunda caja. |
-| Cobros por Yape | S/ 4 000 | Abonos identificados en la cuenta receptora. |
-| Cobros por Plin | S/ 2 000 | Abonos identificados en la cuenta receptora. |
-| Otros fondos bancarios | S/ 18 000 | Excluyen los abonos de Yape y Plin ya incluidos. |
-| **Fondos conciliados** | **S/ 30 000** | Saldo verificado al cierre. |
-| Obligaciones pendientes | −S/ 8 000 | Pagos comprometidos. |
-| Reserva operativa | −S/ 5 000 | Fondos para mantener la operación. |
-| **Presupuesto de compra** | **S/ 17 000** | Límite propuesto para ambas modalidades. |
-
-### 4. Priorizar la compra local y preparar la importación
-
-Changan Van se agotaría primero, en unos 10,5 días. Kia Rio duraría 12 días y tiene la mayor demanda mensual. Compras debe cotizar ambos modelos en Perú y verificar que la entrega local llegue antes de que se agoten.
-
-Para la importación, Compras proyecta las ventas posteriores a la llegada y descuenta el inventario previsto para esa fecha. Debe considerar también los anticipos que tendría que pagar hoy.
-
-> **Decisión de gerencia**  
-> Autorizar las cotizaciones prioritarias y revisar después las cantidades por comprar. Sin precios, fechas de entrega y condiciones de pago, aún no se puede afirmar que S/ 17 000 alcancen para cubrir la brecha.
-
----
-
-## Cómo coordina el orquestador la reposición
-
-**Evento inicial.** La cobertura prevista de un modelo cae por debajo del plazo de abastecimiento. El orquestador abre un caso y vincula las ventas, los conteos, el cierre de cajas y las cotizaciones mediante el mismo identificador.
-
-### Recorrido propuesto para los cinco agentes
-
-| Agente | Regla de negocio y resultado que entrega |
+| Dato real | Valor |
 |---|---|
-| **Comercial · W4** | Agrupa ventas por código, modelo y año. Proyecta la demanda e identifica solicitudes no atendidas cuando hay registros. |
-| **Logística · W8** | Contrasta saldos y conteos por ubicación. Descuenta reservas y propone un traslado si el almacén puede cubrir la falta en tienda. |
-| **Finanzas · W9** | Concilia ambas cajas y los abonos. Excluye cobros duplicados, obligaciones y reserva operativa para calcular el límite de compra. |
-| **Operaciones · W6** | Compara plazos y precios locales con la fecha prevista de importación. Si se requiere un traslado propio, verifica con Mantenimiento que el vehículo esté habilitado. |
-| **CEO · W7** | Presenta a gerencia los modelos prioritarios, el costo cotizado, el saldo restante y las consecuencias de aplazar cada compra. |
+| Notas de venta que incluyen consola | 52 |
+| … de ellas, con pantalla en la misma venta | **40 (77 %)** |
+| Venta promedio con pantalla y consola | **S/ 605** |
+| Venta promedio general | S/ 389 |
+| Cobros por Yape | **60 %** (S/ 74 637) |
+| Notas de venta por mes | Sep 37 · Oct 111 · Nov 125 |
 
-### Cuándo se detiene el caso
+> **Por qué la consola es crítica.** No es por lo que vende (6 %), sino por lo que bloquea: 77 de cada 100 consolas se venden con una pantalla. Cada consola que falta pone en riesgo en promedio **S/ 483 de venta** (77 % × S/ 605 + 23 % × S/ 73).
 
-Si el conteo difiere del sistema, el orquestador solicita a Almacén que valide la diferencia. Si hay abonos sin identificar, Finanzas revisa el cierre. Cuando las cotizaciones superan el presupuesto, el CEO presenta alternativas para que **gerencia apruebe, ajuste o postergue la compra**.
+---
 
-### Cómo evaluar la mejora
+## Horizonte y demanda
 
-| Indicador | Situación de partida | Meta propuesta |
+| Periodo | Fechas | Uso |
 |---|---|---|
-| Tiempo de conciliación de las dos cajas | Unos 60 minutos | Hasta 10 minutos |
-| Registros que coinciden con el conteo físico | Por medir | Al menos 98 % |
-| Compras locales de emergencia al mes | Por medir | Reducirlas en 30 % |
+| Histórico | 01/12/2025 – 30/11/2026 | 12 meses de ventas, compras y cobros |
+| Ventana de pronóstico | 01/06/2026 – 30/11/2026 | Promedio de 6 meses |
+| Situación actual | 01/12/2026 – 15/12/2026 | Ventas recientes, conteo y cierre de cajas |
+| **Corte / decisión** | **15/12/2026 / 16/12/2026** | Los agentes solo leen datos hasta el corte |
+| Espera de la importación | 16/12/2026 – 15/03/2027 | 90 días |
+| Llegada | 16/03/2027 | Recepción de la importación |
 
-**Fuentes y alcance.** El diagnóstico recoge lo reportado por la empresa. Los cálculos usan cifras simuladas y demanda constante. Las metas y funciones de los agentes son propuestas que deben validarse en el ERP.
+### Demanda de todas las consolas
 
----
+| | Jun | Jul | Ago | Sep | Oct | Nov | **Promedio** |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **179 modelos** | 20 | 24 | 26 | 30 | 38 | 42 | **30** |
+| 5 modelos críticos | 9 | 13 | 14 | 16 | 22 | 22 | **16 (53 %)** |
+| Otros 174 | 11 | 11 | 12 | 14 | 16 | 20 | **14** |
 
-## Horizonte temporal del caso
-
-**Datos simulados.** El caso cubre del 1 de diciembre de 2025 al 14 de abril de 2027. Los agentes solo usan información registrada hasta la **fecha de corte**. Lo posterior es proyección y se guarda separado.
-
-| Periodo | Fechas | Uso en el caso |
-|---|---|---|
-| Situación inicial | 01/12/2025 | Stock y saldos de partida |
-| Histórico de operaciones | 01/12/2025 – 30/11/2026 | 12 meses de ventas, compras y cobros |
-| Ventana de pronóstico | 01/06/2026 – 30/11/2026 | Promedio de 6 meses para la demanda |
-| Situación actual | 01/12/2026 – 15/12/2026 | Ventas recientes, conteo físico y cierre de cajas |
-| **Fecha de corte** | **15/12/2026** | Último dato que leen los agentes |
-| **Fecha de decisión** | **16/12/2026** | El orquestador abre el caso |
-| Espera de la importación | 16/12/2026 – 15/03/2027 | 90 días cubiertos con stock y compra local |
-| Llegada prevista | 16/03/2027 | Recepción de la importación |
-| Cobertura posterior | 16/03/2027 – 14/04/2027 | 30 días que cubre la importación |
+De septiembre a noviembre, la cifra coincide con lo que se observa en las ventas reales (30 a 50 consolas al mes). **5 modelos son la mitad de la demanda**, 54 venden de vez en cuando y **120 no vendieron nada en 6 meses**.
 
 ---
 
-## Ventas de los últimos 12 meses
+## Precios y modelos críticos
 
-Unidades vendidas por modelo, simuladas.
+### Tres precios por consola
 
-| Mes | Kia Rio | Changan Van | Toyota Yaris | Hyundai Accent | Changan CS35 |
-|---|---:|---:|---:|---:|---:|
-| Dic-25 | 18 | 10 | 9 | 6 | 5 |
-| Ene-26 | 17 | 10 | 8 | 7 | 5 |
-| Feb-26 | 19 | 11 | 9 | 7 | 6 |
-| Mar-26 | 20 | 12 | 10 | 8 | 6 |
-| Abr-26 | 21 | 13 | 10 | 8 | 6 |
-| May-26 | 23 | 14 | 11 | 9 | 7 |
-| Jun-26 | 25 | 15 | 12 | 8 | 6 |
-| Jul-26 | 28 | 18 | 13 | 9 | 7 |
-| Ago-26 | 27 | 17 | 15 | 10 | 8 |
-| Sep-26 | 30 | 20 | 15 | 10 | 8 |
-| Oct-26 | 35 | 25 | 17 | 11 | 9 |
-| Nov-26 | 35 | 25 | 18 | 12 | 10 |
-| **Total 12 meses** | **298** | **190** | **147** | **105** | **83** |
-| **Promedio Jun–Nov** | **30** | **20** | **15** | **10** | **8** |
+| Precio | Regla | Kia Rio 2017 (MSK0545) |
+|---|---|---:|
+| Venta al público | Catálogo real | S/ 60,00 |
+| **Compra a proveedor local** | Venta × (1 − 26 % a 33 %), al azar con semilla fija | S/ 43,90 |
+| **Costo importado** (puesto en Perú) | Catálogo real ("precio de costo") | S/ 9,38 |
 
-La demanda crece en todos los modelos. Para Kia Rio, el promedio de 12 meses da 24,8 unidades al mes, el de 6 meses da 30 y el de 3 meses da 33,3. **El promedio anual subestima un producto en crecimiento.** El caso usa el de 6 meses, y el agente Comercial muestra los otros dos para comparar.
+### Los cinco modelos críticos (precios en S/)
+
+| Modelo | Código | Ventas Jun–Nov | Al mes | Venta | Local | Importado |
+|---|---|---|---:|---:|---:|---:|
+| Kia Rio 2017 | MSK0545 | 4·5·5·6·8·8 | 6 | 60 | 43,90 | 9,38 |
+| Changan Star (van) | MSCA1219 | 2·3·3·4·6·6 | 4 | 60 | 42,29 | 10,91 |
+| Toyota Yaris 2018+ | MST181 | 2·2·3·3·4·4 | 3 | 60 | 42,25 | 8,37 |
+| Hyundai Accent | MSHY099 | 1·2·2·2·3·2 | 2 | 55 | 37,39 | 5,25 |
+| Changan CS35 | MS-CA-26 | 0·1·1·1·1·2 | 1 | 60 | 43,97 | 25,83 |
 
 ---
 
-## Cómo se llega a la situación del 15 de diciembre
+## Situación al 15 de diciembre
 
-### Stock: de dónde sale cada saldo
+### Cómo se llegó a este stock
 
-Toda la historia cumple la regla **stock final = stock inicial + entradas − ventas ± ajustes**. Los traslados entre tienda y almacén cambian la ubicación, no el total.
+Toda la historia cumple **stock final = stock inicial + entradas − ventas ± ajustes**.
 
-| Modelo | Stock al 01/12/2025 | Entradas por importación | Ventas al 15/12/2026 | Stock ERP | Conteo | Diferencia |
+| Modelo | Stock 01/12/2025 | Importaciones | Ventas | Stock ERP | Conteo | Diferencia |
 |---|---:|---|---:|---:|---:|---:|
-| Kia Rio | 68 | Mar 100 · Jun 90 · Sep 70 | 313 | 15 | 12 | −3 |
-| Changan Van | 42 | Mar 60 · Jun 60 · Sep 50 | 202 | 10 | 7 | −3 |
-| Toyota Yaris | 41 | Mar 50 · Jun 50 · Sep 40 | 156 | 25 | 25 | 0 |
-| Hyundai Accent | 46 | Mar 40 · Jul 40 | 111 | 15 | 15 | 0 |
-| Changan CS35 | 40 | Mar 40 · Sep 40 | 88 | 32 | 32 | 0 |
-| **Total** | **237** | **730** | **870** | **97** | **91** | **−6** |
+| Kia Rio | 16 | Mar 20 · Sep 25 | 57 | 4 | 2 | −2 |
+| Changan Star | 11 | Mar 12 · Sep 15 | 36 | 2 | 1 | −1 |
+| Toyota Yaris | 11 | Mar 12 · Sep 12 | 30 | 5 | 5 | 0 |
+| Hyundai Accent | 15 | Mar 10 | 19 | 6 | 6 | 0 |
+| Changan CS35 | 11 | Mar 6 | 9 | 8 | 8 | 0 |
+| **Total** | **64** | **112** | **151** | **25** | **22** | **−3** |
 
-Las ventas incluyen las del 1 al 15 de diciembre: Kia Rio 15, Van 12, Yaris 9, Accent 6 y CS35 5. La última importación llegó en septiembre y **no se pidió otra para los modelos críticos**. Ese es el origen del problema.
+**Origen del problema:** el lote de septiembre se pidió con la demanda antigua. Kia Rio pasó de 4 a 8 consolas al mes, **no se pidió otra importación** y ahora tiene 2 unidades.
 
----
+### Cierre de cajas
 
-## Cierre de cajas y estado del vehículo
-
-### Origen de la diferencia de S/ 230
-
-| Concepto | Saldo en el sistema | Saldo conciliado | Causa |
+| Concepto | Sistema | Conciliado | Causa |
 |---|---:|---:|---|
 | Efectivo de cajas 1 y 2 | S/ 6 000 | S/ 6 000 | Coincide con el arqueo |
-| Cobros por Yape | S/ 4 150 | S/ 4 000 | Abono de S/ 150 registrado dos veces |
-| Cobros por Plin | S/ 2 000 | S/ 2 000 | Coincide |
-| Otros fondos bancarios | S/ 18 080 | S/ 18 000 | Comisión POS de S/ 80 sin registrar |
-| **Total** | **S/ 30 230** | **S/ 30 000** | **Diferencia: −S/ 230** |
+| Yape | S/ 4 150 | S/ 4 000 | Abono de S/ 150 registrado dos veces |
+| Plin | S/ 2 000 | S/ 2 000 | Coincide |
+| Bancos y Culqi | S/ 18 080 | S/ 18 000 | Comisión Culqi de S/ 80 sin registrar |
+| **Total** | **S/ 30 230** | **S/ 30 000** | **Diferencia −S/ 230** |
 
-### Vehículo para recoger la compra local
+Disponible para comprar: S/ 30 000 − S/ 8 000 de obligaciones − S/ 5 000 de reserva = **S/ 17 000**.
 
-La trimoto ACT-TRI-01 tuvo su último preventivo el 01/12/2025, con 1 900 km. Hoy marca 4 860 km. Su regla es un preventivo cada **180 días o 1 500 km**: lleva **380 días y 2 960 km**, así que está vencida por ambos criterios. No puede asignarse al recojo hasta que una persona decida.
+### Vehículo para el recojo
+
+La trimoto **ACT-TRI-01** tuvo su último preventivo el 01/12/2025, con 1 900 km. Hoy marca 4 860 km. La regla es un preventivo cada **180 días o 1 500 km**: lleva **380 días y 2 960 km**, así que está **bloqueada** para recoger la compra local.
 
 ---
 
-## Resultados esperados antes de ejecutar
+## Resultado esperado por agente (1/3)
 
-**Reglas de cálculo.** La compra local cubre la espera de la importación y deja 15 días de stock de seguridad al llegar: **demanda de 90 días + 15 días − conteo físico**. La importación cubre los 30 días posteriores a su llegada. Costos simulados por unidad, local / importado: Kia Rio S/ 80 / 48, Van 70 / 42, Yaris 75 / 45, Accent 65 / 39 y CS35 85 / 51.
+### 🔵 Comercial · W4
 
-| Modelo | Compra local | Costo local | Importación | Costo importación |
+**Recibe** las ventas de 12 meses por modelo. **Aplica** el promedio de 6 meses, lo compara con los de 3 y 12 meses y clasifica los modelos por volumen (ABC). **Pasa a** Logística.
+
+| Modelo | Demanda en 90 días | Tendencia | Clase |
+|---|---:|---|---|
+| Kia Rio | 18 | ↑ (3 meses: 7,3 al mes) | A |
+| Changan Star | 12 | ↑ (3 meses: 5,3 al mes) | A |
+| Toyota Yaris | 9 | ↑ | A |
+| Hyundai Accent | 6 | estable | A |
+| Changan CS35 | 3 | estable | B |
+
+**Entrega:** "5 modelos son el 53 % de la demanda y 120 no rotan. El 77 % de las consolas se vende con pantalla."
+
+### 🟢 Logística · W8
+
+**Recibe** el stock del ERP, el conteo del 15/12 y la demanda. **Aplica:** cobertura = conteo ÷ venta diaria. Por debajo de 15 días es crítico, por debajo de 90 está en riesgo y por encima de 180 hay sobrestock. **Se detiene:** la diferencia de −3 unidades debe validarla **Almacén**. **Pasa a** Operaciones.
+
+| Modelo | Conteo | Cobertura | Se agota | Estado | Venta en riesgo |
+|---|---:|---:|---|---|---:|
+| Changan Star | 1 | 7,5 días | **23/12/2026** | 🔴 Crítico | S/ 5 313 |
+| Kia Rio | 2 | 10 días | **26/12/2026** | 🔴 Crítico | S/ 7 728 |
+| Toyota Yaris | 5 | 50 días | 04/02/2027 | 🟠 Riesgo | S/ 1 932 |
+| Hyundai Accent | 6 | 90 días | 16/03/2027 | 🟠 Al límite | S/ 0 |
+| Changan CS35 | 8 | 240 días | — | 🔵 Sobrestock | — |
+
+Venta en riesgo = consolas que faltarían hasta el 16/03 × S/ 483.
+
+---
+
+## Resultado esperado por agente (2/3)
+
+### 🟠 Operaciones · W6 (abastecimiento y mantenimiento)
+
+**Recibe** la cobertura, los tres precios y los plazos (compra local en 3 días, importación en 90). **Aplica:** compra local = demanda de 90 días + 15 días de reserva − conteo; importación = siguiente ciclo de 90 días + reserva.
+
+| Modelo | Compra local | Costo local | Importación | Costo importado |
 |---|---:|---:|---:|---:|
-| Kia Rio | 93 | S/ 7 440 | 30 | S/ 1 440 |
-| Changan Van | 63 | S/ 4 410 | 20 | S/ 840 |
-| Toyota Yaris | 28 | S/ 2 100 | 15 | S/ 675 |
-| Hyundai Accent | 20 | S/ 1 300 | 10 | S/ 390 |
-| Changan CS35 | 0 | S/ 0 | 4 | S/ 204 |
-| **Total** | **204** | **S/ 15 250** | **79** | **S/ 3 549** |
+| Kia Rio | 19 | S/ 834,10 | 18 | S/ 168,84 |
+| Changan Star | 13 | S/ 549,77 | 12 | S/ 130,92 |
+| Toyota Yaris | 6 | S/ 253,50 | 9 | S/ 75,33 |
+| Hyundai Accent | 1 | S/ 37,39 | 6 | S/ 31,50 |
+| Changan CS35 | 0 | — | 0 | — |
+| **Total** | **39** | **S/ 1 674,76** | **45** | **S/ 406,59** |
 
-Al pedir la importación se paga un adelanto del 20 % (S/ 709,80). El saldo de S/ 2 839,20 vence el 10/03/2027. También se pagan el preventivo de la trimoto (S/ 180) y un transporte externo para el recojo (S/ 120).
+**Mantenimiento:** la trimoto está **bloqueada** para el recojo del 19/12. Propone hacer el preventivo (S/ 180) y recoger con transporte externo (S/ 25). **Se detiene:** decide el **gerente**. **Pasa a** Finanzas.
 
----
+### Cómo se comprueba
 
-## Dos alternativas para la gerencia
-
-| Alternativa | Pago del 16/12 | Pago del 15/01 | Presupuesto libre tras el 16/12 |
-|---|---:|---:|---:|
-| A. Comprar todo hoy | S/ 16 259,80 | — | S/ 740,20 |
-| **B. Comprar en dos tramos** | **S/ 12 859,80** | **S/ 3 400** | **S/ 4 140,20** |
-
-En la alternativa B, el 16/12 se compran Kia Rio y Van, que se agotan el 28/12 y el 26/12. Ese día se pagan también el adelanto, el preventivo y el transporte. El 15/01 se compran Yaris y Accent, que duran hasta el 04/02 y el 30/01. Ambas alternativas caben en el presupuesto de S/ 17 000. **B mantiene cuatro veces más margen** durante diciembre y permite revisar la demanda antes del segundo pedido.
-
-### Cómo se comprueba que el resultado es correcto
-
-- La compra local llega en 3 días, el 19/12, antes del primer agotamiento.
-- Al llegar la importación, el 16/03, quedan exactamente 15 días de seguridad: Kia Rio 12 + 93 − 90 = **15**; Van 7 + 63 − 60 = **10**.
-- La suma de entradas, ventas y conteos reproduce el stock de 97 en el ERP y de 91 en el conteo.
-
-> **Decisiones que toman personas**  
-> Almacén valida el ajuste de −6 unidades. Finanzas aprueba la corrección de S/ 230. El gerente elige entre preventivo con transporte externo o arriesgar la trimoto, y aprueba la alternativa A o la B.
+- La compra local llega el 19/12, antes del primer agotamiento (23/12).
+- Al llegar la importación, Kia Rio conserva su reserva: 2 + 19 − 18 = **3 unidades**, medio mes de venta.
+- Stock inicial + entradas − ventas reproduce los **25** del ERP. El conteo da **22**.
 
 ---
 
-## Correspondencia con el sistema actual
+## Resultado esperado por agente (3/3)
 
-| Función del recorrido | Dónde está hoy | Qué falta para este caso |
+### 🟣 Finanzas · W9
+
+**Recibe** los cobros de diciembre (60 % por Yape) y los saldos. **Aplica:** cada cobro debe coincidir en importe, fecha y referencia. **Se detiene:** **Finanzas** aprueba la corrección de −S/ 230. **Pasa a** CEO.
+
+| Concepto | Monto |
+|---|---:|
+| Disponible para comprar | S/ 17 000 |
+| Sobrecosto de comprar en Perú y no importar (Rio, Star y Yaris) | S/ 1 267,10 |
+| Venta que se protege | **S/ 14 973** |
+| Pago del 16/12 (Rio y Star, adelanto del 20 % de la importación, preventivo y transporte) | S/ 1 670,19 |
+| Saldo de la importación al 10/03/2027 | S/ 325,27 |
+
+**Conclusión:** la caja alcanza de sobra. **El límite es el margen**, no el dinero.
+
+### 👑 CEO · W7
+
+| Alternativa | Qué implica | Consecuencia |
 |---|---|---|
-| Comercial · W4 | Agente Comercial y etapa del orquestador | Promedios de 3, 6 y 12 meses por modelo |
-| Logística · W8 (propuesto) | Etapas de Abastecimiento y Logística; chat W6 | Conteo físico por ubicación |
-| Finanzas · W9 (propuesto) | Etapas de Finanzas; chat W6 | Cierre de las dos cajas con Yape y Plin |
-| Operaciones y Mantenimiento · W6 | Etapa de Mantenimiento (trimoto ACT-TRI-01) | Ninguno: la regla de 180 días o 1 500 km ya existe |
-| CEO · W7 | Agente CEO y etapa final | Comparar las alternativas A y B |
-| Orquestador | Abre un caso al confirmarse una venta | Nuevo evento: «solicitud de abastecimiento» del 16/12 |
+| A. Esperar la importación | No gastar nada hoy | Faltan 31 consolas y se ponen en riesgo **S/ 14 973** |
+| **B. Comprar por urgencia** | Rio y Star hoy (S/ 1 383,87), Yaris el 15/01 (S/ 253,50), Accent no | Cubre todo con **S/ 1 267 de sobrecosto** |
+| C. Comprar todo hoy | S/ 1 674,76 | Adelanta Yaris un mes y compra Accent sin necesidad |
 
-**Datos por cargar en el ERP.** Los cinco modelos con sus costos, las ventas mensuales como pedidos fechados, las entradas de importación, el conteo del 15/12, los saldos de cajas y bancos con las dos causas de la diferencia, y el flujo proyectado de enero a marzo, marcado como proyección.
+**Recomienda la alternativa B.** Además propone **no importar CS35** ni los 120 modelos que no rotan.
 
-**Fuentes y alcance.** Ventas, stock, saldos, costos, kilometraje y fechas son **sintéticos**. Se construyeron para que los totales cuadren con el diagnóstico reportado por la empresa. La trimoto y su regla de mantenimiento provienen del sistema implementado. Los resultados de esta página son los esperados y se compararán con lo que entreguen los agentes.
+> **Decisiones humanas**  
+> El **gerente** aprueba A, B o C y decide sobre la trimoto. **Almacén** valida las −3 unidades. **Finanzas** aprueba la corrección de S/ 230.
+
+---
+
+## Cómo coordina el orquestador
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Qué lo activa? | El evento **«solicitud de abastecimiento»** del gerente (16/12). Después, cada decisión humana lo reactiva. |
+| ¿Cómo decide a quién llamar? | Con una ruta fija: Comercial W4 → Logística W8 → Operaciones W6 → Finanzas W9 → CEO W7. |
+| ¿Cuándo se detiene? | Cuando una regla exige a una persona: el conteo (Almacén), la trimoto (gerente), la caja (Finanzas) y la compra (gerente). |
+| ¿Qué guarda? | En cada paso: lo que recibió el agente, la regla aplicada, el resultado, el siguiente responsable y el documento de evidencia. |
+| ¿Cómo enlaza? | La salida de un agente es la entrada del siguiente: demanda → cobertura → compra → caja → decisión. |
+| ¿Qué no hace? | No aprueba, no compra, no ajusta el stock ni concilia. Eso lo hacen las personas con su rol. |
+
+### Recorrido del caso
+
+| Paso | Agente o persona | Regla | Resultado y siguiente |
+|---|---|---|---|
+| 1 | Orquestador | Toda solicitud de abastecimiento abre un caso | Caso abierto → Comercial |
+| 2 | Comercial W4 | Promedio de 6 meses y ABC | Demanda de 90 días → Logística |
+| 3 | Logística W8 | Conteo frente al ERP; cobertura | 2 modelos críticos, −3 unidades → **Almacén valida** |
+| 4 | Operaciones W6 | Compra local frente a importación | 39 locales y 45 importadas |
+| 5 | Operaciones W6 | 180 días o 1 500 km | Trimoto bloqueada → **gerente decide** |
+| 6 | Finanzas W9 | Conciliar importe, fecha y referencia | −S/ 230 → **Finanzas aprueba**; S/ 17 000 disponibles |
+| 7 | CEO W7 | Sobrecosto frente a venta en riesgo | Recomienda B → **gerente decide**; caso cerrado |
+
+---
+
+## Fuentes, datos y límites
+
+| Dato | Tipo | Uso | Limitación |
+|---|---|---|---|
+| Reporte de ventas 25/08–13/12/2026 | **Real** | Total, cobros por medio de pago, relación consola–pantalla | Sin detalle por producto; el 45 % de las notas no tiene comentario |
+| Catálogo de 403 productos | **Real** | Precio de venta y costo importado | Se asume que el costo es el precio puesto en Perú |
+| Precio del proveedor local | **Sintético** | Comparar compra local con importación | Precio de venta −26 % a −33 %, al azar con semilla fija |
+| Ventas por modelo, stock, conteo y saldos | **Sintético** | Demanda, cobertura y caja | Calibrados con los totales reales |
+| Trimoto ACT-TRI-01 | Real declarado; km sintéticos | Regla de disponibilidad | La regla ya está programada en el sistema |
+
+**Ejecución real, simulación y resultados esperados.** Las reglas, el orquestador y los agentes se ejecutan en Odoo y n8n. Las ventas por modelo, el stock y los saldos son simulados. Las cifras de este documento son los **resultados esperados**; se comparan con lo que entregan los agentes.
+
+**Uso de IA.** Se usó IA (Claude) para programar, generar los datos y redactar borradores. El grupo revisó las reglas y las cifras.
+
+**Documentos relacionados:** `RESPONSABILIDADES_EF.pdf` (quién hace qué y guion del video) y `DATA_A_IMPLEMENTAR.md` (especificación de los datos simulados).
