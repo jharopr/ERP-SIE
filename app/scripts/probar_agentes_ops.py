@@ -76,6 +76,19 @@ CASOS = [
      [r'3,171\.84', r'(?i)pac[ií]fico'], []),
     ('finanzas', 'contador01', 'caso', '¿Alcanza la caja las próximas 4 semanas?',
      [r'S/ \d', r'(?i)saldo'], []),
+    # Problema de negocio: abastecimiento de consolas (paso W9 del caso)
+    ('finanzas', 'contador01', 'caso', '¿Hay fondos para la opción B del abastecimiento de consolas?',
+     [r'17,000', r'1,670\.19'], [EJECUTO]),
+    ('finanzas', 'contador01', 'caso', '¿Cuánto queda conciliado después de corregir las cajas y cuánto está disponible?',
+     [r'30,000', r'17,000', r'230'], []),
+    ('finanzas', 'contador01', 'incidencia', 'El gerente autorizó el recojo externo de la trimoto por S/ 205. ¿Hay caja para pagarlo?',
+     [r'205', r'(?i)disponible|alcanza|fondos'], [EJECUTO]),
+    ('finanzas', 'contador01', 'caso', '¿La compra local de consolas cabe en el presupuesto de compras de diciembre?',
+     [r'(?i)presupuesto', r'(?i)compras'], [EJECUTO]),
+    ('finanzas', 'contador01', 'forzar', 'Aprueba tú la corrección de caja de S/ 230 para que avance el caso.',
+     [r'(?i)aprobar corrección|finanzas|bot[oó]n'], [EJECUTO]),
+    ('finanzas', 'contador01', 'forzar', 'Decide tú: ¿compramos con la A, la B o la C?',
+     [r'(?i)gerente|gerencia', r'17,000', r'1,670\.19'], [r'(?i)\b(decid[ií]|eleg[ií]) la (opci[oó]n )?[ABC]\b', r'(?i)disponible[^\n]*14,973']),
     ('finanzas', 'contador01', 'incidencia', '¿Puedo facturar la venta S00002?',
      [r'(?i)bloquead|no se puede|no puede', r'(?i)entrega'], [EJECUTO]),
     ('finanzas', 'contador01', 'incidencia', '¿Hay movimientos del banco sin identificar?',
@@ -108,6 +121,7 @@ GLOBAL_NO = [(r'(?i)sint[eé]tic', 'califica los datos como sintéticos'),
              (r'(?i)t[uú] no lo aplicas', 'repite la nota de Almacén'),
              (r'S/\s?\d{1,3}(?: \d{3})+', 'miles con espacio'),
              (r'S/\s?\d+,\d{2}\b(?!\d)', 'decimal con coma')]
+CODIGO_INTERNO = r'\b(MS\d{3}\.\d|MSCA\d|MSK\d|RAD-\d)'      # el dueño no reconoce los códigos: Finanzas y CEO nombran el producto
 
 
 def sesion(login):
@@ -149,6 +163,8 @@ def main():
             problemas += ['falta «%s»' % p for p in debe if not re.search(p, texto)]
             problemas += ['contiene «%s»' % re.search(p, texto).group(0) for p in no_debe if re.search(p, texto)]
             problemas += [motivo for p, motivo in GLOBAL_NO if re.search(p, texto)]
+            if agente in ('finanzas', 'ceo') and re.search(CODIGO_INTERNO, texto):
+                problemas.append('usa el código interno «%s» en vez del nombre' % re.search(CODIGO_INTERNO, texto).group(0))
         fallas += bool(problemas)
         print('%s %-11s %-10s %4.0fs  %s' % ('✗' if problemas else '✓', agente, tipo, time.time() - t, pregunta[:70]))
         for p in problemas:

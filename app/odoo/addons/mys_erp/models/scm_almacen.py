@@ -50,7 +50,7 @@ class ProductProduct(models.Model):
         ingresos = {}
         for move in self.env['stock.move'].sudo().search([('state', '=', 'done'), ('picking_code', '=', 'incoming'),
                                                           ('product_id', 'in', productos.ids)], order='date desc'):
-            ingresos.setdefault(move.product_id.id, move.date.date())
+            ingresos.setdefault(move.product_id.id, fields.Datetime.context_timestamp(self, move.date).date())
         hoy = fields.Date.context_today(self)
         contador = {z: 0 for z, _n in ZONAS}
         reubicar = []
@@ -67,7 +67,7 @@ class ProductProduct(models.Model):
             ritmo = fila['vendidas'] / float(datos['dias'])
             prod.write({'mys_clase_abc': clase, 'mys_valor_vendido_90': fila['vendidas'] * fila['precio'],
                         'mys_ubicacion_id': destino.id, 'mys_ultimo_ingreso': ingreso,
-                        'mys_antiguedad_dias': (hoy - ingreso).days if ingreso else 0,
+                        'mys_antiguedad_dias': max((hoy - ingreso).days, 0) if ingreso else 0,
                         'mys_dias_salida': round(fila['disponible'] / ritmo, 1) if ritmo > 0 else 0.0,
                         'mys_slotting_fecha': fields.Datetime.now()})
             regla = Putaway.search([('product_id', '=', prod.id), ('location_in_id', '=', almacen.lot_stock_id.id)], limit=1)

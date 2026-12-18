@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Vistas de lista y búsqueda con enfoque ERP: columnas de gestión, filtros útiles y agrupaciones.
+         La franja de indicadores de cada lista la agrega kpi_lista.js según el contexto de la acción. -->
+
+    <!-- ============ Leads ============ -->
+    <record id="view_leads_mys_list" model="ir.ui.view">
+        <field name="name">crm.lead.mys.leads.list</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Leads" default_order="create_date desc" decoration-muted="not user_id">
+                <field name="create_date" string="Ingreso" options="{'show_time': false}" width="100px"/>
+                <field name="name" string="Necesidad del cliente"/>
+                <field name="contact_name" string="Contacto"/>
+                <field name="partner_id" string="Cliente" optional="hide"/>
+                <field name="mys_canal" string="Canal" widget="badge"/>
+                <field name="user_id" string="Vendedor" widget="many2one_avatar_user"/>
+                <field name="priority" string="Prioridad" widget="priority" optional="show"/>
+                <field name="expected_revenue" string="Monto estimado" widget="monetary" sum="Total" optional="hide" width="130px"/>
+                <field name="phone" string="Teléfono" optional="hide"/>
+                <field name="email_from" string="Correo" optional="hide"/>
+                <field name="company_currency" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_leads_mys_search" model="ir.ui.view">
+        <field name="name">crm.lead.mys.leads.search</field>
+        <field name="model">crm.lead</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search string="Leads">
+                <field name="name" string="Lead" filter_domain="['|', '|', ('name', 'ilike', self), ('contact_name', 'ilike', self), ('partner_id', 'ilike', self)]"/>
+                <field name="user_id" string="Vendedor"/>
+                <field name="mys_canal" string="Canal"/>
+                <filter name="mis_leads" string="Mis leads" domain="[('user_id', '=', uid)]"/>
+                <filter name="sin_vendedor" string="Sin vendedor" domain="[('user_id', '=', False)]"/>
+                <separator/>
+                <filter name="prioridad" string="Con prioridad" domain="[('priority', '!=', '0')]"/>
+                <separator/>
+                <filter name="ingreso" string="Fecha de ingreso" date="create_date"/>
+                <group expand="0" string="Agrupar por">
+                    <filter name="por_canal" string="Canal" context="{'group_by': 'mys_canal'}"/>
+                    <filter name="por_vendedor" string="Vendedor" context="{'group_by': 'user_id'}"/>
+                    <filter name="por_mes" string="Mes de ingreso" context="{'group_by': 'create_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ============ Inventario ============ -->
+    <record id="view_stock_search" model="ir.ui.view">
+        <field name="name">mys.inventory.search</field>
+        <field name="model">product.template</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search string="Inventario">
+                <field name="name" string="Producto" filter_domain="['|', ('name', 'ilike', self), ('default_code', 'ilike', self)]"/>
+                <field name="categ_id" string="Categoría"/>
+                <filter name="con_stock" string="Con stock" domain="[('qty_available', '&gt;', 0)]"/>
+                <filter name="sin_stock" string="Sin stock" domain="[('qty_available', '&lt;=', 0)]"/>
+                <filter name="stock_bajo" string="Stock bajo (5 o menos)" domain="[('qty_available', '&gt;', 0), ('qty_available', '&lt;=', 5)]"/>
+                <separator/>
+                <filter name="catalogo" string="En catálogo" domain="[('mys_catalogo', '=', True)]"/>
+                <group expand="0" string="Agrupar por">
+                    <filter name="por_categoria" string="Categoría" context="{'group_by': 'categ_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ============ Almacén y ubicaciones ============ -->
+    <record id="view_productos_abc_search" model="ir.ui.view">
+        <field name="name">product.product.abc.search</field>
+        <field name="model">product.product</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search string="Almacén">
+                <field name="name" string="Producto" filter_domain="['|', ('name', 'ilike', self), ('default_code', 'ilike', self)]"/>
+                <field name="mys_ubicacion_id" string="Ubicación"/>
+                <filter name="clase_a" string="Clase A" domain="[('mys_clase_abc', '=', 'A')]"/>
+                <filter name="clase_b" string="Clase B" domain="[('mys_clase_abc', '=', 'B')]"/>
+                <filter name="clase_c" string="Clase C" domain="[('mys_clase_abc', '=', 'C')]"/>
+                <separator/>
+                <filter name="con_stock" string="Con stock" domain="[('qty_available', '&gt;', 0)]"/>
+                <filter name="sin_ubicacion" string="Sin ubicación" domain="[('mys_ubicacion_id', '=', False)]"/>
+                <filter name="antiguo" string="Más de 180 días en almacén" domain="[('mys_antiguedad_dias', '&gt;', 180)]"/>
+                <group expand="0" string="Agrupar por">
+                    <filter name="por_clase" string="Clase ABC" context="{'group_by': 'mys_clase_abc'}"/>
+                    <filter name="por_ubicacion" string="Ubicación" context="{'group_by': 'mys_ubicacion_id'}"/>
+                    <filter name="por_categoria" string="Categoría" context="{'group_by': 'categ_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+</odoo>

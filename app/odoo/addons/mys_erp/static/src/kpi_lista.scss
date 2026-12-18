@@ -1,0 +1,31 @@
+// Franja de indicadores sobre las listas (kpi_lista.js)
+.mys_kpi_lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+    padding: 12px 16px 4px;
+    background: #fbfaf8;
+}
+.mys_kpi_lista_item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #e7e2db;
+    border-left: 4px solid #c9c2ba;
+    border-radius: 8px;
+    padding: 9px 12px 10px;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+    .mys_kpi_lista_t { font-size: 11.5px; color: #6b625b; font-weight: 600; }
+    strong { font-size: 21px; font-weight: 600; color: #282b32; line-height: 1.25; }
+    small { font-size: 11.5px; color: #8a817a; }
+    &:hover { border-color: #bfa18b; box-shadow: 0 1px 4px rgba(40, 43, 50, .08); }
+    &.activo { border-color: #b92331; box-shadow: 0 0 0 1px #b92331 inset; }
+    &.fijo { cursor: default; &:hover { box-shadow: none; border-color: #e7e2db; } }
+    &.mys_kpi_bien { border-left-color: #2e8b57; }
+    &.mys_kpi_atencion { border-left-color: #d08a1e; }
+    &.mys_kpi_critico { border-left-color: #b92331; }
+}

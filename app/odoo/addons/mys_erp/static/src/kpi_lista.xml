@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="web.ListView" t-inherit-mode="extension">
+        <xpath expr="//t[@t-component='props.Renderer']" position="before">
+            <div t-if="mysKpi and mysKpi.items.length" class="mys_kpi_lista">
+                <button t-foreach="mysKpi.items" t-as="k" t-key="k.clave" type="button"
+                        t-att-class="'mys_kpi_lista_item mys_kpi_' + k.estado + (mysKpi.activo === k.clave ? ' activo' : '') + (k.dominio ? '' : ' fijo')"
+                        t-att-title="k.dominio ? (mysKpi.activo === k.clave ? 'Quitar el filtro' : 'Filtrar la lista') : ''"
+                        t-on-click="() => this.mysAplicarKpi(k)">
+                    <span class="mys_kpi_lista_t" t-esc="k.titulo"/>
+                    <strong t-esc="k.valor"/>
+                    <small t-esc="k.detalle"/>
+                </button>
+            </div>
+        </xpath>
+    </t>
+</templates>

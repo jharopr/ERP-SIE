@@ -20,7 +20,7 @@ from datetime import timedelta
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
 
-from .formato import sin_marcas
+from .formato import monto, nombre_producto, sin_marcas
 
 AGENTES = [('operaciones', 'Agente de Operaciones'), ('logistica', 'Agente de Logística'), ('finanzas', 'Agente de Finanzas'),
            ('comercial', 'Agente Comercial'), ('ceo', 'Agente CEO'), ('orquestador', 'Orquestador del caso')]
@@ -285,27 +285,27 @@ class Alerta(models.Model):
                 for o in provs[1:])
             if f['libre'] <= 0:
                 sev = 'urgente'
-                titulo = _('%(sku)s está sin stock libre', sku=_prod(p))
+                titulo = _('%(sku)s está sin stock libre', sku=nombre_producto(p))
                 texto = _('No quedan unidades libres de %(n)s. Lo más rápido es %(prov)s (%(o)s): llegaría el %(l)s si se pide hoy.',
-                          n=p.name, prov=rapido['nombre'], o=rapido['origen'], l=_d(rapido['llega']))
+                          n=nombre_producto(p), prov=rapido['nombre'], o=rapido['origen'], l=_d(rapido['llega']))
             elif margen >= 0:
                 sev = 'urgente' if margen <= 1 else 'aviso'
-                titulo = _('Pedir %(sku)s a más tardar el %(f)s', sku=_prod(p), f=_d(rapido['limite']))
+                titulo = _('Pedir %(sku)s a más tardar el %(f)s', sku=nombre_producto(p), f=_d(rapido['limite']))
                 texto = _('%(n)s se agota el %(a)s. Para que llegue a tiempo hay que pedirlo a %(prov)s (%(o)s, %(lt)s días '
                           'realistas) a más tardar el %(f)s: quedan %(m)s días de margen.',
-                          n=p.name, a=_d(f['agota']), prov=rapido['nombre'], o=rapido['origen'], lt=rapido['lt'],
+                          n=nombre_producto(p), a=_d(f['agota']), prov=rapido['nombre'], o=rapido['origen'], lt=rapido['lt'],
                           f=_d(rapido['limite']), m=margen)
             else:
                 sev = 'urgente'
-                titulo = _('%(sku)s: ya no llega a tiempo', sku=_prod(p))
+                titulo = _('%(sku)s: ya no llega a tiempo', sku=nombre_producto(p))
                 texto = _('%(n)s se agota el %(a)s. Aun pidiéndolo hoy a %(prov)s (el más rápido, %(lt)s días), llegaría el '
-                          '%(l)s: %(d)s días sin stock.', n=p.name, a=_d(f['agota']), prov=rapido['nombre'],
+                          '%(l)s: %(d)s días sin stock.', n=nombre_producto(p), a=_d(f['agota']), prov=rapido['nombre'],
                           lt=rapido['lt'], l=_d(rapido['llega']), d=(rapido['llega'] - f['agota']).days)
             if otros:
                 texto += ' ' + _('Otras vías: %s.', otros)
             salida.append(self._alerta('pedido:%s' % p.id, 'operaciones', 'COMPRAS', sev, titulo, texto,
                                        _('Crear la orden de compra en «Compras y comprobantes».'),
-                                       _('¿Cuánto demora reponer %s y hasta cuándo debo pedirlo?', _prod(p)),
+                                       _('¿Cuánto demora reponer %s y hasta cuándo debo pedirlo?', nombre_producto(p)),
                                        registro=p.product_tmpl_id, referencia=p.default_code, destino='mys_erp.action_compras_mys',
                                        limite=rapido['limite'] if f['libre'] > 0 and margen >= 0 else hoy))
         for po in self.env['purchase.order'].sudo().search([('state', 'in', ('purchase', 'done')),
@@ -335,7 +335,7 @@ class Alerta(models.Model):
                 continue
             salida.append(self._alerta(
                 'conteo:%s' % q.id, 'logistica', 'ALMACEN', 'aviso',
-                _('Conteo por validar: %(sku)s en %(u)s', sku=_prod(q.product_id), u=q.location_id.mys_codigo or q.location_id.name),
+                _('Conteo por validar: %(sku)s en %(u)s', sku=nombre_producto(q.product_id), u=q.location_id.mys_codigo or q.location_id.name),
                 _('El sistema dice %(e)g y se contaron %(c)g (diferencia %(d)+g). El stock no cambia hasta que se aplique el ajuste '
                   'con su causa.', e=q.quantity, c=q.inventory_quantity, d=q.inventory_quantity - q.quantity),
                 _('Revisar la causa y aplicar el ajuste en Inventario.'),
@@ -378,12 +378,12 @@ class Alerta(models.Model):
                 agotado = f['libre'] <= 0
                 salida.append(self._alerta(
                     'agota:%s' % p.id, 'logistica', 'ALMACEN', 'urgente' if f['cobertura'] <= 3 else 'aviso',
-                    _('%s está sin stock libre', _prod(p)) if agotado else
-                    _('%(sku)s se agota el %(f)s', sku=_prod(p), f=_d(f['agota'])),
-                    _('No quedan unidades libres de %s: no prometas entregas hasta que llegue reposición.', p.name) if agotado else
+                    _('%s está sin stock libre', nombre_producto(p)) if agotado else
+                    _('%(sku)s se agota el %(f)s', sku=nombre_producto(p), f=_d(f['agota'])),
+                    _('No quedan unidades libres de %s: no prometas entregas hasta que llegue reposición.', nombre_producto(p)) if agotado else
                     _('Quedan %(l)g libres de %(n)s, con %(c).1f días de cobertura. Reserva con cuidado y avisa a Ventas antes de '
-                      'prometer fechas.', l=f['libre'], n=p.name, c=f['cobertura']),
-                    _('Verificar el conteo físico de este modelo.'), _('¿Cuánto stock real queda de %s y cuándo se agota?', _prod(p)),
+                      'prometer fechas.', l=f['libre'], n=nombre_producto(p), c=f['cobertura']),
+                    _('Verificar el conteo físico de este modelo.'), _('¿Cuánto stock real queda de %s y cuándo se agota?', nombre_producto(p)),
                     registro=p.product_tmpl_id, referencia=p.default_code, limite=max(f['agota'], hoy), destino='mys_erp.action_inventory'))
         return salida
 
@@ -426,7 +426,7 @@ class Alerta(models.Model):
         for e in self.env['mys.excepcion.operativa'].sudo().search([('tipo', '=', 'BANCO_SIN_IDENTIFICAR'),
                                                                      ('estado', 'in', ('abierta', 'escalada'))]):
             salida.append(self._alerta(
-                'exc-banco:%s' % e.id, 'finanzas', 'FINANZAS', 'aviso', _('%s: movimiento sin identificar', e.codigo), e.resumen,
+                'exc-banco:%s' % e.id, 'finanzas', 'FINANZAS', 'aviso', _('Movimiento del banco sin identificar por S/ %s', monto(e.impacto)), e.resumen,
                 _('Identificar al cliente o proveedor y conciliar en «Conciliación bancaria».'),
                 _('¿Qué movimientos del banco están sin identificar?'), registro=e, destino='mys_erp.action_extractos'))
         # Presupuesto frente a lo real: mes en curso y último mes cerrado (desviación desfavorable mayor a la tolerancia)
@@ -463,7 +463,7 @@ class Alerta(models.Model):
                 _('Hacer seguimiento al cliente antes del vencimiento.'),
                 _('¿En qué estado está la %s y cuál es el siguiente paso comercial?', _cot_frase(o)), registro=o, limite=o.validity_date))
         for o in self.env['sale.order'].sudo().search([('state', 'in', ('draft', 'sent'))], limit=40):
-            faltan = [_prod(l.product_id) for l in o.order_line
+            faltan = [nombre_producto(l.product_id) for l in o.order_line
                       if l.product_id.is_storable and l.product_uom_qty > l.product_id.free_qty]
             if faltan:
                 salida.append(self._alerta(
@@ -479,13 +479,13 @@ class Alerta(models.Model):
         for e in self.env['mys.excepcion.operativa'].sudo().search([('estado', '=', 'escalada')]):
             salida.append(self._alerta(
                 'decidir:%s' % e.id, 'ceo', 'GERENCIA', 'urgente' if e.prioridad == 'alta' else 'aviso',
-                _('%(t)s espera tu decisión (%(c)s)', t=dict(e._fields['tipo'].selection).get(e.tipo, e.tipo), c=e.codigo), e.resumen,
+                _('Por decidir: %(t)s', t=dict(e._fields['tipo'].selection).get(e.tipo, e.tipo).lower()), e.resumen,
                 _('Aprobar o rechazar con motivo en «Excepciones».'), _('¿Qué excepciones esperan mi decisión y qué me recomiendas?'),
                 registro=e))
         tarde = [f for f in plazos if f['agota'] and f['proveedores'] and f['producto'].incoming_qty <= 0
                  and f['proveedores'][0]['limite'] < hoy]
         if tarde:
-            nombres = ', '.join(f['producto'].default_code for f in tarde[:6])
+            nombres = ', '.join(nombre_producto(f['producto']) for f in tarde[:6])
             salida.append(self._alerta(
                 'tarde', 'ceo', 'GERENCIA', 'urgente', _('%s producto(s) ya no llegan a tiempo', len(tarde)),
                 _('Aunque se pidan hoy por la vía más rápida, llegarían después de agotarse: %s. Hay que decidir si se compra '

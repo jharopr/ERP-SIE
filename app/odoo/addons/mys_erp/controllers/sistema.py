@@ -161,17 +161,20 @@ class Sistema(http.Controller):
                 warning = str(exc)
                 data = {'politica': {}}
         return {'role': role, 'agent': self._agent_status(), 'warning': warning,
-                'counts': {'contacts': env['res.partner'].search_count([('mys_demo', '=', True)]),
-                           'leads': env['crm.lead'].search_count([('type', '=', 'lead')]),
-                           'opportunities': env['crm.lead'].search_count([('type', '=', 'opportunity')]),
-                           'products': env['product.template'].search_count([('mys_catalogo', '=', True)]),
-                           'quotes': env['sale.order'].search_count(['|', ('client_order_ref', '=like', 'COT-%'), ('client_order_ref', '=', False), ('state', '!=', 'sale'), ('mys_confirmed_at', '=', False)]),
-                           'sales': env['sale.order'].search_count([('client_order_ref', '=like', 'COT-%'), '|', ('state', '=', 'sale'), ('mys_confirmed_at', '!=', False)]),
-                           'evaluations': env['mys.evaluation'].search_count([]),
-                           'decisions': env['mys.decision'].search_count([('state', '=', 'ESPERANDO_DECISION')])},
+                'modulos': env['mys.indicadores'].sudo().resumen_modulos() if role else {},
                 'policy': data['politica'],
                 'evaluations': env['mys.evaluation'].search_read([], ['request_id', 'order_id', 'status', 'code',
-                                                                      'message', 'correlation_id'], limit=20)}
+                                                                      'message', 'correlation_id'], limit=20)
+                               if env['mys.evaluation'].has_access('read') else []}
+
+    @http.route('/mys/kpis_lista', type='json', auth='user')
+    def kpis_lista(self, clave='', modelo=''):
+        """Franja de indicadores sobre una lista: solo si el usuario puede leer ese modelo."""
+        if not request.env['mys.gateway']._role() or modelo not in request.env:
+            return []
+        if not request.env[modelo].has_access('read'):
+            return []
+        return request.env['mys.indicadores'].sudo().kpis_lista(clave, modelo)
 
     @http.route('/mys/estrategicos', type='json', auth='user')
     def estrategicos(self):
