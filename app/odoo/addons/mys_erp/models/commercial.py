@@ -171,9 +171,11 @@ class SaleOrder(models.Model):
             order.opportunity_id._mys_sync_pipeline()
 
     def _action_cancel(self):
+        # El seed (admin técnico con mys_seed) prepara cotizaciones anuladas en una base nueva; admin no tiene rol MYS.
+        privilegiado = self._mys_privileged()
         for order in self:
             order.check_access('write')
-            if not self.env['mys.gateway']._manager():
+            if not privilegiado and not self.env['mys.gateway']._manager():
                 order._mys_seller()
         return super(SaleOrder, self.with_context(_mys_confirmation=CONFIRMATION_TOKEN))._action_cancel()
 
