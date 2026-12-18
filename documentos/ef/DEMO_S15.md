@@ -1,3 +1,5 @@
+> **Archivo histórico de S15.** Para el examen final de consolas, consultar [el guion actualizado](GUION_VIDEO_5MIN.md) y [la guía de revisión](GUIA_CARPETA_AGENTES.md).
+
 # Demostración S15 · 8 minutos + 3 de preguntas · G7 MYS
 
 **Decisión que apoya el agente:** ¿se puede emitir la factura de esta venta? (Agente de Finanzas · facturación).

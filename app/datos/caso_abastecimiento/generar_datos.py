@@ -294,7 +294,10 @@ def calcular(consolas, ventas, stock):
                   'venta_en_riesgo': sum(c['venta_en_riesgo'] for c in criticos.values())},
             'B': {'descripcion': 'Rio y Star hoy, Yaris el 15/01, Accent no', 'pago_hoy': pago,
                   'pago_15_01': criticos['MST181']['costo_local'], 'sobrecosto': sobrecosto, 'recomendada': True},
-            'C': {'descripcion': 'Comprar todo hoy', 'pago_hoy': round(sum(c['costo_local'] for c in criticos.values()), 2)}},
+            'C': {'descripcion': 'Comprar todo hoy', 'compra_local': round(sum(c['costo_local'] for c in criticos.values()), 2),
+                  'pago_hoy': round(sum(c['costo_local'] for c in criticos.values()) + round(costo_imp * float(P['adelanto_importacion']), 2)
+                                    + P['preventivo'] + P['transporte_externo'], 2),
+                  'sobrecosto': round(sum(c['compra_local'] * (c['precio_local'] - c['costo_importado']) for c in criticos.values()), 2)}},
         'sobrecosto_b': sobrecosto, 'pago_16_12': pago,
     }
 
@@ -354,7 +357,8 @@ def main():
     caso = {
         'nombre': 'La consola que bloquea la venta', 'semilla': SEMILLA, 'origen': 'sintetico (calibrado con datos reales)',
         'fechas': {'inicio': INICIO.isoformat(), 'corte': CORTE.isoformat(), 'decision': DECISION.isoformat(),
-                   'llegada_importacion': LLEGADA.isoformat(), 'recojo_compra_local': '2026-12-19'},
+                   'llegada_importacion': LLEGADA.isoformat(), 'recojo_compra_local': '2026-12-19',
+                   'compra_diferida': '2027-01-15', 'saldo_importacion': '2027-03-10'},
         'periodos': PERIODOS, 'parametros': {k: (float(v) if isinstance(v, Fraction) else v) for k, v in PARAMETROS.items()},
         'valor_por_consola_faltante': VALOR_FALTANTE, 'criticos': list(CRITICOS),
         'proveedores': {'local': 'Distribuidora local de consolas · Lima (sintético)',

@@ -76,7 +76,7 @@ Si el orden aleatorio da otros precios para estos cinco, **fijarlos** con los va
 | MSHY099 Hyundai Accent | 1·1·1·1·1·1·1·2·2·2·3·2 | 1 | 19 |
 | MS-CA-26 Changan CS35 | 0·0·1·0·1·0·0·1·1·1·1·2 | 1 | 9 |
 
-**Los otros 174 modelos** se reparten el resto de cada mes con `random.choices` ponderado: peso por marca (Toyota 3; Kia y Hyundai 2,5; Universal 2; Nissan y Chevrolet 1,5; Suzuki y Changan 1,2; otras 0,8) × `lognormvariate(0, 0,8)`. Con la semilla 2026 quedan **113 modelos sin ventas entre junio y noviembre**.
+**Los otros 174 modelos** se reparten el resto de cada mes con `random.choices` ponderado: peso por marca (Toyota 3; Kia y Hyundai 2,5; Universal 2; Nissan y Chevrolet 1,5; Suzuki y Changan 1,2; otras 0,8) × `lognormvariate(0, 0,8)`. Con la semilla 2026 quedan **120 modelos sin ventas entre junio y noviembre**.
 
 **Cómo armar cada venta:**
 - Fecha y hora al azar dentro del mes, en horario de tienda (10:00–19:00). Vendedores: los tres del reporte real.
@@ -145,11 +145,11 @@ Usar la existente **ACT-TRI-01** (de `seed_caso_final.py`): último preventivo e
 
 | Agente | Valor esperado |
 |---|---|
-| W4 | Demanda mensual (promedio de 6 meses): Rio 6, Star 4, Yaris 3, Accent 2, CS35 1 · total de consolas 30 · 5 modelos = 53 % · 113 modelos sin ventas Jun–Nov |
+| W4 | Demanda mensual (promedio de 6 meses): Rio 6, Star 4, Yaris 3, Accent 2, CS35 1 · total de consolas 30 · 5 modelos = 53 % · 120 modelos sin ventas Jun–Nov |
 | W8 | Diferencia −3 · cobertura: Star 7,5 días (23/12), Rio 10 (26/12), Yaris 50 (04/02), Accent 90 (16/03), CS35 240 · venta en riesgo: Rio S/ 7 728, Star S/ 5 313, Yaris S/ 1 932 (S/ 483 por consola) |
-| W6 | Compra local: 19 · 13 · 6 · 1 · 0 = **39 (S/ 1 674,76)** · importación: 18 · 12 · 9 · 6 · 0 = **45 (S/ 406,59)** · trimoto bloqueada (380 días, 2 960 km) |
+| W6 | Compra local con reserva (C): 19 · 13 · 6 · 1 · 0 = **39 (S/ 1 674,76)** · importación: 18 · 12 · 9 · 6 · 0 = **45 (S/ 406,59)** · trimoto bloqueada (380 días, 2 960 km) |
 | W9 | Diferencia −S/ 230 · disponible S/ 17 000 · sobrecosto de B S/ 1 267,10 · pago del 16/12 S/ 1 670,19 |
-| W7 | Recomienda **B**; alternativa A pone en riesgo S/ 14 973; propone no importar CS35 ni los modelos sin ventas |
+| W7 | A arriesga S/ 14 973. B compra 32 hoy y 6 Yaris el 15/01. C añade un Accent local y suma S/ 1 299,24 de sobrecosto. Recomienda **B**. |
 
 **Fórmulas que usan los agentes:**
 - Demanda diaria = promedio de 6 meses ÷ 30.

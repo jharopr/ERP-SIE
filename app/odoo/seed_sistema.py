@@ -299,7 +299,15 @@ def main():
         if config.odoo_db in existing.proxy('/xmlrpc/2/db').list():
             existing.conectar()
             modules = existing.leer('ir.module.module', [('name', '=', 'mys_erp')], ['state'])
-            if modules and modules[0]['state'] == 'installed' and len(existing.buscar('product.template', [('mys_catalogo', '=', True)])) == total:
+            # En bases anteriores las consolas también llevan mys_catalogo. Su presencia
+            # no debe reiniciar el stock del escenario comercial en cada arranque.
+            skus = {p['sku'] for p in data['productos']}
+            if modules and modules[0]['state'] == 'installed':
+                base = existing.leer('product.template', [('mys_catalogo', '=', True),
+                                                         ('default_code', 'in', sorted(skus))], ['default_code'])
+            else:
+                base = []
+            if {p['default_code'] for p in base} == skus:
                 usuarios(existing)
                 existing.x('res.partner', 'action_mys_prepare_demo_contacts')
                 existing.x('crm.lead', 'action_mys_prepare_demo_presentation')

@@ -7,7 +7,9 @@
   "corte": "2026-12-15",
   "decision": "2026-12-16",
   "llegada_importacion": "2027-03-16",
-  "recojo_compra_local": "2026-12-19"
+  "recojo_compra_local": "2026-12-19",
+  "compra_diferida": "2027-01-15",
+  "saldo_importacion": "2027-03-10"
  },
  "periodos": [
   "2025-12",
@@ -262,7 +264,9 @@
    },
    "C": {
     "descripcion": "Comprar todo hoy",
-    "pago_hoy": 1674.76
+    "compra_local": 1674.76,
+    "pago_hoy": 1961.08,
+    "sobrecosto": 1299.24
    }
   },
   "sobrecosto_b": 1267.1,

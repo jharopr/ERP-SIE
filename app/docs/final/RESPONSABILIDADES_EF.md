@@ -17,25 +17,24 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 | Dato | Valor |
 |---|---|
 | Consolas que se venden con pantalla | 77 % · venta promedio S/ 605 · S/ 483 en riesgo por consola que falta |
-| Demanda de consolas | 30 al mes · 5 modelos = 53 % · 113 modelos sin ventas |
+| Demanda de consolas | 30 al mes · 5 modelos = 53 % · 120 modelos sin ventas |
 | Stock ERP frente a conteo | 25 frente a 22 · **−3** (Kia Rio −2, Changan Star −1) |
 | Se agotan | Changan Star el **23/12** · Kia Rio el **26/12** |
-| Compra | 39 en Perú (S/ 1 674,76) · 45 importadas (S/ 406,59) |
+| Compra | B, 38 en Perú (S/ 1 637,37) · C, 39 (S/ 1 674,76) · 45 importadas (S/ 406,59) |
 | Caja | **−S/ 230** (Yape duplicado + comisión Culqi) · S/ 17 000 disponibles |
 | Trimoto | 380 días y 2 960 km → **bloqueada** |
-| Recomendación | **B:** S/ 1 267 de sobrecosto protegen **S/ 14 973** de venta |
+| Recomendación | **B:** S/ 1 267,10 de sobrecosto protegen **S/ 14 973** de venta |
 
 ### Resumen por integrante
 
 | Integrante | A cargo | Secciones del informe | Video |
 |---|---|---|---|
-| **Adrián** | Problema, datos reales e **integración del Word** | Encabezado, 1, 2 y 7 | 0:00–1:00 |
+| **Adrián** | Problema, datos reales, integración del Word y CEO (W7) | Encabezado, 1, 2, 4 (W7), 6, 7 y 8 | 0:00–1:00 y 3:45–5:00 |
 | **Jharo** | **Orquestador y datos simulados**; ZIP | 4 (orquestador), 5 y 9 | 1:00–1:20 y 3:25–3:45 |
 | **Gabriel** | Comercial · W4 | 3 (ficha Comercial) y 4 (W4) | 1:20–1:50 |
 | **Benjamín** | Logística · W8 y **edición del video** | 3 (ficha Logística) y 4 (W8) | 1:50–2:20 |
 | **Shirley** | **Operaciones · W6** (abastecimiento y mantenimiento) | 3 (fichas Abastecimiento y Mantenimiento) y 4 (W6) | 2:20–2:55 |
 | **Ballack** | Finanzas · W9 | 3 (ficha Finanzas), 4 (W9) y 6 (efecto financiero) | 2:55–3:25 |
-| **Darina** | **CEO · W7, decisión humana y cierre del video** | 4 (W7), 6 (decisión) y 8 (conclusiones) | **3:45–5:00** |
 
 ---
 
@@ -115,7 +114,7 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 **Responsabilidad.** La decisión física: qué comprar en Perú, qué importar y si el vehículo puede ir a recoger.
 
 **Informe**
-- **Ficha de Abastecimiento.** Regla: compra local = demanda de 90 días + 15 días de reserva − conteo; importación = siguiente ciclo de 90 días. Resultado: 39 locales (S/ 1 674,76) y 45 importadas (S/ 406,59). **Persona:** Compras cotiza y el gerente aprueba.
+- **Ficha de Abastecimiento.** Regla: compra local = demanda de 90 días + 15 días de reserva − conteo; importación = siguiente ciclo de 90 días. Resultado: 39 locales con reserva (C, S/ 1 674,76) y 45 importadas (S/ 406,59). **Persona:** Compras cotiza y el gerente aprueba.
 - **Ficha de Mantenimiento.** Regla: preventivo cada 180 días o 1 500 km; la trimoto lleva 380 días y 2 960 km. **Persona:** el gerente decide entre preventivo con transporte externo (S/ 180 + S/ 25) o arriesgar el vehículo.
 - **Sección 4:** fila de W6 con `W6_agente_operaciones.json` y `system_prompt_operaciones.md`.
 
@@ -141,7 +140,7 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 
 ---
 
-## Darina · CEO (W7), decisión humana y cierre del video
+## Adrián · CEO (W7), decisión humana y cierre del video
 
 **Responsabilidad.** Convertir todo el recorrido en **una decisión clara para el gerente** y cerrar el video, que es lo último que verá el jurado.
 
@@ -153,7 +152,7 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 **Video (3:45–5:00):**
 1. W7 presenta las alternativas A, B y C (3:45–4:15).
 2. El gerente registra la decisión B en el sistema (4:15–4:35).
-3. Cierre (4:35–5:00): *"S/ 1 267 de sobrecosto protegen S/ 14 973 de venta. El agente recomienda, el gerente decide. Ventas por modelo y stock son simulados; precios y cobros son reales."*
+3. Cierre (4:35–5:00): *"S/ 1 267,10 de sobrecosto protegen S/ 14 973 de venta. El agente recomienda, el gerente decide. Las ventas por modelo, el stock, los saldos y los precios locales son simulados. El catálogo y el reporte agregado son reales."*
 
 **Domina:** por qué B y no C; qué evidencia sostiene la recomendación; los límites del caso.
 
@@ -169,10 +168,10 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 | 1:00–1:20 | Jharo | Caso integrado | El orquestador abre el caso y llama a W4 |
 | 1:20–1:50 | Gabriel | Chat W4 | Demanda de 90 días, promedios, 53 % |
 | 1:50–2:20 | Benjamín | Chat W8 | −3 unidades, 23/12 y 26/12, venta en riesgo |
-| 2:20–2:55 | Shirley | Chat W6 | 39 locales y 45 importadas; trimoto bloqueada |
+| 2:20–2:55 | Shirley | Chat W6 | 39 locales con reserva (C), 38 por urgencia (B) y 45 importadas; trimoto bloqueada |
 | 2:55–3:25 | Ballack | Chat W9 | −S/ 230 y S/ 17 000 |
 | 3:25–3:45 | Jharo | Bitácora del caso | Paradas humanas: Almacén, gerente, Finanzas |
-| 3:45–5:00 | Darina | Chat W7 y decisión | Alternativas, decisión B registrada, cierre |
+| 3:45–5:00 | Adrián | Chat W7 y decisión | Alternativas, decisión B registrada, cierre |
 
 **Cómo grabar.**
 - Cada uno graba **su tramo** en el sistema, con el mismo caso, en 1920 × 1080 y con el zoom al 100 %.
@@ -187,17 +186,17 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 
 | Sección | Redacta | Revisa |
 |---|---|---|
-| Encabezado, 1 y 2 | Adrián | Darina |
+| Encabezado, 1 y 2 | Adrián | Jharo |
 | 3. Ficha Comercial | Gabriel | Adrián |
 | 3. Ficha de Logística | Benjamín | Shirley |
 | 3. Fichas de Abastecimiento y Mantenimiento | Shirley | Benjamín |
-| 3. Ficha de Finanzas | Ballack | Darina |
+| 3. Ficha de Finanzas | Ballack | Adrián |
 | 4. Agentes | Cada uno su fila | Jharo |
-| 4. Orquestador | Jharo | Darina |
+| 4. Orquestador | Jharo | Adrián |
 | 5. Recorrido integrado | Jharo | Todos |
-| 6. Resultados y decisión humana | Darina y Ballack | Adrián |
+| 6. Resultados y decisión humana | Adrián y Ballack | Jharo |
 | 7. Fuentes, datos y límites | Adrián | Jharo |
-| 8. Contribuciones y conclusiones | Cada uno su fila; Darina redacta las conclusiones | Adrián |
+| 8. Contribuciones y conclusiones | Cada uno su fila; Adrián redacta las conclusiones | Adrián |
 | 9. Guía de la carpeta | Jharo | Adrián |
 
 ---
@@ -209,7 +208,7 @@ Este documento asigna a cada integrante lo que redacta en el informe, lo que gra
 | Jue 17/12, 22:00 | Secciones y clips de Gabriel, Benjamín, Shirley y Ballack; secciones de Adrián | Cada uno |
 | Jue 17/12, 23:59 | Datos cargados y caso recorrido completo en el sistema | Jharo |
 | Vie 18/12, 09:00–11:00 | Grabación de los tramos con el caso ya cargado | Todos |
-| Vie 18/12, 11:00 | Secciones de Darina | Darina |
+| Vie 18/12, 11:00 | Secciones de Adrián | Adrián |
 | Vie 18/12, 12:00 | Secciones 4, 5, 9 y ZIP | Jharo |
 | Vie 18/12, 14:00 | Word integrado y PDF | Adrián |
 | Vie 18/12, 14:30 | Video final de 5:00 o menos | Benjamín |

@@ -507,9 +507,8 @@ class Orquestador(models.AbstractModel):
         c = self._abast()['comercial']
         n = self._num
 
-        def tendencia(m):
-            d = m['demanda_3m'] - m['demanda_mensual']
-            return '↑' if d >= 0.5 else '↓' if d <= -0.5 else 'estable'
+        def tendencia(m):   # misma regla que lee el chat W4 (caso_abastecimiento._abast_tendencia)
+            return {'en subida': '↑', 'en bajada': '↓'}.get(m['tendencia'], 'estable')
         filas = ['%s: %s al mes (últimos 3 meses %s, %s), %s en 90 días, clase %s' % (
             m['modelo'], n(m['demanda_mensual']), n(m['demanda_3m']), tendencia(m), n(m['demanda_90d']), m['clase'])
             for m in sorted(c['modelos'], key=lambda m: (-m['demanda_mensual'], m['modelo']))]
@@ -564,6 +563,10 @@ class Orquestador(models.AbstractModel):
                       r=self._fecha(datos['fechas']['recojo_compra_local']), l='; '.join(local), lu=o['compra_local_unidades'],
                       lc=soles(o['compra_local_costo']), i=self._fecha(r['llegada_importacion']), im='; '.join(imp),
                       iu=o['importacion_unidades'], ic=soles(o['importacion_costo']))
+        _espera, b, c = o['plan']['alternativas']
+        resultado += (f" El cálculo con reserva es C, con {soles(c['sobrecosto'])} de sobrecosto. "
+                      f"Por urgencia (B), {b['unidades_locales']} locales por {soles(b['compra_local'])} "
+                      f"y {soles(b['sobrecosto'])} de sobrecosto.")
         return {'entrada': _('Cobertura de Logística (W8), tres precios por consola (venta, proveedor local e importado) y plazos: '
                              'compra local en %(l)s días, importación en %(i)s.', l=P['dias_compra_local'], i=P['dias_importacion']),
                 'regla': o['regla'] + ' ' + _('Reserva de %s días.', P['dias_reserva']), 'estado': 'ok', 'resultado': resultado,
@@ -617,8 +620,8 @@ class Orquestador(models.AbstractModel):
         f = r['finanzas']
         causas = '; '.join('%s %s' % (x['causa'], soles(x['importe'], 0)) for x in f['causas'])
         resultado = _('Cierre de cajas al 15/12: sistema %(s)s, conciliado %(c)s → diferencia de %(d)s (%(x)s). Disponible para comprar: '
-                      '%(c)s − %(o)s de obligaciones − %(r)s de reserva = %(disp)s. Pago del 16/12 (Rio y Star, adelanto del 20 %% de la '
-                      'importación, preventivo y transporte): %(p)s. Sobrecosto de comprar en Perú: %(sc)s. Saldo de la importación: %(si)s.',
+                      '%(c)s − %(o)s de obligaciones − %(r)s de reserva = %(disp)s. Pago de B del 16/12 (Rio y Star, adelanto del 20 %% de la '
+                      'importación, preventivo y transporte): %(p)s. Sobrecosto de B: %(sc)s. Saldo de la importación: %(si)s.',
                       s=soles(f['total_sistema'], 0), c=soles(f['total_conciliado'], 0), d=soles(f['diferencia'], 0), x=causas,
                       o=soles(f['obligaciones'], 0), r=soles(f['reserva_minima'], 0), disp=soles(f['disponible'], 0),
                       p=soles(f['pago_16_12']), sc=soles(f['sobrecosto_compra_local']), si=soles(f['saldo_importacion']))
@@ -634,30 +637,37 @@ class Orquestador(models.AbstractModel):
         """W7 · CEO: alternativas A, B y C con su sobrecosto y la venta que protegen. Propone; decide el gerente."""
         r = self._abast()
         alt = {a['opcion']: a for a in r['ceo']['alternativas']}
-        ops = {m['codigo']: m for m in r['operaciones']['modelos']}
-        faltan = sum(m['faltan_hasta_importacion'] for m in r['logistica']['modelos'])
-        urgentes = [m for m in r['logistica']['modelos'] if m['estado'] == 'crítico']
-        hoy = sum(ops[m['codigo']]['costo_compra_local'] for m in urgentes)
-        tarde = [ops[m['codigo']] for m in r['logistica']['modelos'] if m['estado'] == 'en riesgo' and ops[m['codigo']]['compra_local']]
-        sin_venta = r['comercial']['modelos_sin_venta_6_meses']
-        texto = _('A. Esperar la importación: no gasta nada hoy; faltarían %(n)s consolas y se ponen en riesgo %(v)s. '
-                  'B. Comprar por urgencia: %(u)s hoy (%(h)s)%(t)s; cubre todo con %(sc)s de sobrecosto y protege %(v)s de venta. '
-                  'C. Comprar todo hoy: %(c)s; adelanta la compra de lo que aún no urge. Recomienda la alternativa B; además propone '
-                  'no importar los modelos con sobrestock ni los %(s)s sin ventas.', n=faltan, v=soles(alt['A']['venta_en_riesgo'], 0),
-                  u=' y '.join(m['modelo'] for m in urgentes), h=soles(hoy),
-                  t=''.join(', %s más adelante (%s)' % (m['modelo'], soles(m['costo_compra_local'])) for m in tarde),
-                  sc=soles(alt['B']['sobrecosto']), c=soles(alt['C']['compra_local']), s=sin_venta)
-        decision = _('Gerente: elegir A, B o C con su motivo. El agente recomienda B.')
+        a, b, c = (alt[k] for k in 'ABC')
+        plan = r['ceo']
+
+        def lote(datos):
+            if not datos:
+                return ''
+            modelos = ', '.join('%s %s' % (m['unidades'], m['modelo']) for m in datos['modelos'])
+            return '%s · %s (%s)' % (self._fecha(datos['fecha']), modelos, soles(datos['costo']))
+
+        texto = (
+            f"A. Esperar. Faltarían {a['faltan']} consolas y se arriesgan {soles(a['venta_en_riesgo'], 0)}. "
+            f"B. Comprar por urgencia, {b['unidades_locales']} locales. {lote(b['compra_inicial'])}. "
+            + (f"{lote(b['compra_diferida'])}. " if b['compra_diferida'] else '')
+            + f"Pago inicial {soles(b['pago_hoy'])}. Sobrecosto {soles(b['sobrecosto'])}. "
+            f"C. Comprar {c['unidades_locales']} locales por {soles(c['compra_local'])}. "
+            f"Pago inicial {soles(c['pago_hoy'])}. Sobrecosto {soles(c['sobrecosto'])}. "
+            f"B y C incluyen el adelanto de {soles(plan['adelanto_importacion'])} y servicios de "
+            f"{soles(plan['servicios'])}. Saldo {soles(plan['saldo_importacion'])} el {self._fecha(plan['fecha_saldo'])}. "
+            f"Importación de {plan['importacion_bc']['unidades']} unidades. Llegada {lote(plan['importacion_bc'])}. "
+            f"Recomendación {plan['recomendacion']}")
+        decision = _('Gerente: elegir A, B o C con su motivo. El agente recomienda %s.', plan['opcion_recomendada'])
         base = {'entrada': _('Demanda (W4), cobertura (W8), compra local e importación (W6), caja y sobrecosto (W9).'),
                 'regla': _('Sobrecosto de comprar en Perú frente a la venta en riesgo; el CEO recomienda y la decisión es del gerente.'),
                 'evidencia': caso.codigo}
         if not caso.decision_compra:
             caso.write({'resumen_ceo': texto, 'decision_humana': decision})
-            return dict(base, estado='espera', resultado=texto + ' ' + r['ceo']['recomendacion'],
+            return dict(base, estado='espera', resultado=texto,
                         persona=_('Gerente: decidir la alternativa A, B o C con su motivo.'))
         elegida = dict(caso._fields['decision_compra'].selection)[caso.decision_compra]
         cierre = _('El gerente decidió la alternativa %(o)s (%(u)s, %(f)s). Motivo: %(m)s', o=elegida, u=caso.decidida_por.name,
-                   f=fields.Datetime.context_timestamp(self, caso.decidida_en).strftime('%d/%m/%Y %H:%M'), m=caso.motivo_decision)
+                   f=fields.Datetime.context_timestamp(self.with_context(tz='America/Lima'), caso.decidida_en).strftime('%d/%m/%Y %H:%M'), m=caso.motivo_decision)
         caso.write({'resumen_ceo': texto, 'decision_humana': cierre})
         return dict(base, estado='ok', resultado=texto + ' ' + cierre)
 

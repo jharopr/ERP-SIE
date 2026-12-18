@@ -65,6 +65,8 @@ with mock.patch.object(MailMail, 'send', lambda self, *a, **k: True):
     caso.with_user(gerente).decidir_compra('B', 'Prueba de verificación: protege S/ 14 973 con S/ 1 267 de sobrecosto')
     hito('5 · el gerente elige B: el caso se cierra', caso.etapa == 'cerrado' and caso.estado == 'cerrado'
          and caso.decision_compra == 'B', (caso.etapa, caso.estado, caso.decision_compra))
+    hito('El resumen gerencial distingue B y C y deja las fechas de los pagos',
+         all(v in caso.resumen_ceo for v in ('15/01/2027', '10/03/2027', '1,267.10', '1,299.24', '1,961.08')))
     agentes = {p.agente for p in caso.paso_ids if p.actor == 'agente'}
     hito('quedaron registrados W4, W8, W6, W9 y W7', len(agentes) == 6, sorted(agentes))
     hito('cada paso guarda entrada, regla, resultado y evidencia',
@@ -130,6 +132,23 @@ def parte_a(c):
     comprobar('saldo de la importación', fin['saldo_importacion'], 325.27)
     print(' W7 · CEO')
     alt = {a['opcion']: a for a in ceo['alternativas']}
+    comprobar('Mismo plan en Operaciones, Finanzas y CEO', ope['plan'] == fin['plan'] == ceo, True)
+    comprobar('Una única opción recomendada', [x['opcion'] for x in ceo['alternativas'] if x['recomendada']], ['B'])
+    b, c = alt['B'], alt['C']
+    comprobar('B · compra inmediata (Star y Rio)', [(m['modelo'], m['unidades']) for m in b['compra_inicial']['modelos']],
+              [('Changan Star', 13), ('Kia Rio 2017', 19)])
+    diferida = b['compra_diferida']
+    comprobar('B · solo Yaris en enero', (diferida['fecha'], diferida['modelos']),
+              ('2027-01-15', [{'modelo': 'Toyota Yaris 2018+', 'unidades': 6, 'costo': 253.5}]))
+    comprobar('B · cantidad, local, inicial y total', (b['unidades_locales'], b['compra_local'], b['pago_hoy'], b['total_plan']),
+              (38, 1637.37, 1670.19, 2248.96))
+    comprobar('C · cantidad, sobrecosto e inicial', (c['unidades_locales'], c['sobrecosto'], c['pago_hoy']),
+              (39, 1299.24, 1961.08))
+    comprobar('W6 muestra el sobrecosto con reserva', ope['sobrecosto_compra_local'], c['sobrecosto'])
+    comprobar('Saldo y llegada', (ceo['fecha_saldo'], ceo['importacion_bc']['fecha']), ('2027-03-10', '2027-03-16'))
+    for x in (b, c):
+        comprobar(x['opcion'] + ' · desembolso completo', x['total_plan'],
+                  round(x['compra_local'] + ceo['servicios'] + ceo['importacion_bc']['costo'], 2))
     comprobar('A pone en riesgo', alt['A']['venta_en_riesgo'], 14973, 0)
     comprobar('B recomendada, con sobrecosto', (alt['B'].get('recomendada'), alt['B']['sobrecosto']), (True, 1267.10), 0.005)
     comprobar('C compra todo hoy', alt['C']['compra_local'], 1674.76)
@@ -162,7 +181,7 @@ def main():
     print()
     if fallos:
         raise SystemExit('FALLÓ %d comprobación(es):\n  - %s' % (len(fallos), '\n  - '.join(fallos)))
-    print('CASO OK: las cifras y el recorrido del orquestador coinciden con PROBLEMA_DE_NEGOCIO.pdf')
+    print('CASO OK. Las cifras y el recorrido coinciden con el caso de abastecimiento.')
 
 
 if __name__ == '__main__':
