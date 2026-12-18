@@ -1,0 +1,91 @@
+Caso «La consola que bloquea la venta» · corte 15/12/2026 · decisión 16/12/2026
+
+A · Cifras de los agentes
+ W4 · Comercial
+  ✓ demanda mensual Kia Rio 2017                               obtenido=6.0 esperado=6.0
+  ✓ demanda mensual Changan Star                               obtenido=4.0 esperado=4.0
+  ✓ demanda mensual Toyota Yaris 2018+                         obtenido=3.0 esperado=3.0
+  ✓ demanda mensual Hyundai Accent                             obtenido=2.0 esperado=2.0
+  ✓ demanda mensual Changan CS35                               obtenido=1.0 esperado=1.0
+  ✓ Kia Rio, promedio de 3 meses                               obtenido=7.33 esperado=7.33
+  ✓ Kia Rio, promedio de 12 meses                              obtenido=4.42 esperado=4.42
+  ✓ Changan Star, promedio de 3 meses                          obtenido=5.33 esperado=5.33
+  ✓ demanda en 90 días (Rio, Star, Yaris, Accent, CS35)        obtenido=[18.0, 12.0, 9.0, 6.0, 3.0] esperado=[18.0, 12.0, 9.0, 6.0, 3.0]
+  ✓ consolas al mes                                            obtenido=30.0 esperado=30.0
+  ✓ los 5 modelos son el 53 %                                  obtenido=53 esperado=53
+  ✓ modelos en el catálogo                                     obtenido=179 esperado=179
+  ✓ modelos sin ventas entre junio y noviembre                 obtenido=120 esperado=120
+  ✓ clase A (Rio, Star, Yaris, Accent) y B (CS35)              obtenido=['A', 'A', 'A', 'A', 'B'] esperado=['A', 'A', 'A', 'A', 'B']
+ W8 · Logística
+  ✓ stock ERP / conteo / diferencia                            obtenido=(25, 22, -3) esperado=(25, 22, -3)
+  ✓ Changan Star · cobertura / se agota / venta en riesgo      obtenido=(7.5, '2026-12-23', 5313) esperado=(7.5, '2026-12-23', 5313)
+  ✓ Kia Rio 2017 · cobertura / se agota / venta en riesgo      obtenido=(10.0, '2026-12-26', 7728) esperado=(10.0, '2026-12-26', 7728)
+  ✓ Toyota Yaris 2018+ · cobertura / se agota / venta en riesgo obtenido=(50.0, '2027-02-04', 1932) esperado=(50.0, '2027-02-04', 1932)
+  ✓ Hyundai Accent · cobertura / se agota / venta en riesgo    obtenido=(90.0, '2027-03-16', 0) esperado=(90.0, '2027-03-16', 0)
+  ✓ Changan CS35 · cobertura / se agota / venta en riesgo      obtenido=(240.0, None, 0) esperado=(240.0, None, 0)
+  ✓ venta en riesgo total                                      obtenido=14973 esperado=14973
+ W6 · Operaciones
+  ✓ compra local (Rio, Star, Yaris, Accent, CS35)              obtenido=[19, 13, 6, 1, 0] esperado=[19, 13, 6, 1, 0]
+  ✓ compra local: unidades y costo                             obtenido=(39, 1674.76) esperado=(39, 1674.76)
+  ✓ importación (Rio, Star, Yaris, Accent, CS35)               obtenido=[18, 12, 9, 6, 0] esperado=[18, 12, 9, 6, 0]
+  ✓ importación: unidades y costo                              obtenido=(45, 406.59) esperado=(45, 406.59)
+  ✓ trimoto: días, km y estado                                 obtenido=(380, 2960, 'bloqueada') esperado=(380, 2960, 'bloqueada')
+ W9 · Finanzas
+  ✓ diferencia de caja                                         obtenido=-230 esperado=-230
+  ✓ disponible para comprar                                    obtenido=17000 esperado=17000
+  ✓ sobrecosto de la alternativa B                             obtenido=1267.1 esperado=1267.1
+  ✓ pago del 16/12                                             obtenido=1670.19 esperado=1670.19
+  ✓ saldo de la importación                                    obtenido=325.27 esperado=325.27
+ W7 · CEO
+  ✓ Mismo plan en Operaciones, Finanzas y CEO                  obtenido=True esperado=True
+  ✓ Una única opción recomendada                               obtenido=['B'] esperado=['B']
+  ✓ B · compra inmediata (Star y Rio)                          obtenido=[('Changan Star', 13), ('Kia Rio 2017', 19)] esperado=[('Changan Star', 13), ('Kia Rio 2017', 19)]
+  ✓ B · solo Yaris en enero                                    obtenido=('2027-01-15', [{'modelo': 'Toyota Yaris 2018+', 'unidades': 6, 'costo': 253.5}]) esperado=('2027-01-15', [{'modelo': 'Toyota Yaris 2018+', 'unidades': 6, 'costo': 253.5}])
+  ✓ B · cantidad, local, inicial y total                       obtenido=(38, 1637.37, 1670.19, 2248.96) esperado=(38, 1637.37, 1670.19, 2248.96)
+  ✓ C · cantidad, sobrecosto e inicial                         obtenido=(39, 1299.24, 1961.08) esperado=(39, 1299.24, 1961.08)
+  ✓ W6 muestra el sobrecosto con reserva                       obtenido=1299.24 esperado=1299.24
+  ✓ Saldo y llegada                                            obtenido=('2027-03-10', '2027-03-16') esperado=('2027-03-10', '2027-03-16')
+  ✓ B · desembolso completo                                    obtenido=2248.96 esperado=2248.96
+  ✓ C · desembolso completo                                    obtenido=2286.35 esperado=2286.35
+  ✓ A pone en riesgo                                           obtenido=14973 esperado=14973
+  ✓ B recomendada, con sobrecosto                              obtenido=(True, 1267.1) esperado=(True, 1267.1)
+  ✓ C compra todo hoy                                          obtenido=1674.76 esperado=1674.76
+  ✓ la recomendación es B y no importa los modelos sin rotación obtenido=(True, True) esperado=(True, True)
+
+B · Orquestador (transacción revertida)
+  ✓ el vendedor no puede abrir la solicitud de abastecimiento
+  ✓ 1 · el evento abre el caso, W4 cumple y se detiene en Logística (W8) esperando a Almacén
+  ✓ el vendedor no puede validar el conteo
+  ✓ Finanzas no puede aprobar la caja antes de tiempo
+  ✓ 2 · Almacén valida el conteo: W8 cumple, W6 propone la compra y se detiene en la trimoto
+  ✓ la trimoto bloqueada abre una excepción escalada al gerente
+  ✓ 3 · el gerente aprueba la trimoto: W6 cumple y W9 se detiene esperando a Finanzas
+  ✓ 4 · Finanzas aprueba la corrección: W9 cumple y W7 espera al gerente
+  ✓ Almacén no puede decidir la compra
+  ✓ el gerente no decide sin motivo
+  ✓ 5 · el gerente elige B: el caso se cierra
+  ✓ El resumen gerencial distingue B y C y deja las fechas de los pagos
+  ✓ quedaron registrados W4, W8, W6, W9 y W7
+  ✓ cada paso guarda entrada, regla, resultado y evidencia
+  ✓ el caso de venta CASO-2026-001 no se tocó
+
+  Bitácora del caso:
+    1 · orquestador · Orquestador                            · ok        · Caso CASO-2026-007 abierto. Envía el caso a Comercial (W4).
+    2 · agente      · Agente Comercial · W4                  · ok        · Kia Rio 2017: 6 al mes (últimos 3 meses 7.33, ↑), 18 en 90 días, clase A; Changan Star: 4 al mes (últimos 3 me
+    3 · orquestador · Orquestador                            · ok        · Envía el caso a Agente de Logística · W8.
+    4 · agente      · Agente de Logística · W8               · espera    · Changan Star: ERP 2, conteo 1 (−1), cobertura 7.5 días, se agota el 23/12/2026, crítico, venta en riesgo S/ 5,
+    5 · agente      · Agente de Logística · W8               · ok        · Changan Star: ERP 2, conteo 1 (−1), cobertura 7.5 días, se agota el 23/12/2026, crítico, venta en riesgo S/ 5,
+    6 · orquestador · Orquestador                            · ok        · Envía el caso a Agente de Operaciones · W6 (compra).
+    7 · agente      · Agente de Operaciones · W6 (compra)    · ok        · Compra local en Perú (llega en 3 días; recojo el 19/12/2026): Changan Star 13 (S/ 549.77); Kia Rio 2017 19 (S/
+    8 · orquestador · Orquestador                            · ok        · Envía el caso a Agente de Operaciones · W6 (trimoto).
+    9 · agente      · Agente de Operaciones · W6 (trimoto)   · bloqueado · Trimoto BLOQUEADA (380 días y 2960 km). Propone el preventivo (S/ 180) y el recojo con transporte externo (S/ 
+   10 · agente      · Agente de Operaciones · W6 (trimoto)   · ok        · El gerente aprobó (EXC-2026-0012): preventivo de la trimoto (S/ 180) y recojo con transporte externo (S/ 25).
+   11 · orquestador · Orquestador                            · ok        · Envía el caso a Agente de Finanzas · W9.
+   12 · agente      · Agente de Finanzas · W9                · espera    · Cierre de cajas al 15/12: sistema S/ 30,230, conciliado S/ 30,000 → diferencia de −S/ 230 (Yape YP-88412 regis
+   13 · agente      · Agente de Finanzas · W9                · ok        · Cierre de cajas al 15/12: sistema S/ 30,230, conciliado S/ 30,000 → diferencia de −S/ 230 (Yape YP-88412 regis
+   14 · orquestador · Orquestador                            · ok        · Envía el caso a Agente CEO · W7.
+   15 · agente      · Agente CEO · W7                        · espera    · A. Esperar. Faltarían 31 consolas y se arriesgan S/ 14,973. B. Comprar por urgencia, 38 locales. 16/12/2026 · 
+   16 · agente      · Agente CEO · W7                        · ok        · A. Esperar. Faltarían 31 consolas y se arriesgan S/ 14,973. B. Comprar por urgencia, 38 locales. 16/12/2026 · 
+   17 · orquestador · Orquestador                            · ok        · Envía el caso a Caso cerrado.
+
+CASO OK. Las cifras y el recorrido coinciden con el caso de abastecimiento.

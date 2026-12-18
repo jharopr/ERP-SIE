@@ -5,10 +5,11 @@ El único POST registra una SOLICITUD de escalamiento en la compuerta; Odoo la r
 al gerente. El agente nunca aprueba, paga, recibe ni cambia documentos.
 
 Permisos por rol (sale del contexto firmado por Odoo, nunca del cuerpo):
-  reposición / ubicación ...... ALMACEN, COMPRAS, GERENCIA
+  reposición / plazos / ubic. . ALMACEN, COMPRAS, GERENCIA
   compras / comprobantes ...... COMPRAS, FINANZAS, GERENCIA (+ ALMACEN para compras por recibir)
   rutas ....................... ALMACEN, GERENCIA
-  caja ........................ FINANZAS, GERENCIA
+  movimientos de almacén ...... ALMACEN, COMPRAS, GERENCIA
+  caja / situación financiera . FINANZAS, GERENCIA
   indicadores / excepciones ... todos los de operaciones (Odoo recorta lo financiero si no corresponde)
 """
 from __future__ import annotations
@@ -51,6 +52,11 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
         return leer(request, quien, "agente_reposicion", f"{producto}|{solo_pedir}|{limite}",
                     producto=producto, solo_pedir=solo_pedir, limite=limite)
 
+    @app.get("/ops/plazos")
+    def plazos(request: Request, producto: str = Query(min_length=2, max_length=80),
+               quien=Depends(exigir("ALMACEN", "COMPRAS", "GERENCIA"))):
+        return leer(request, quien, "agente_plazo_reposicion", producto, producto=producto)
+
     @app.get("/ops/compras")
     def compras(request: Request, estado: str = Query(default="abiertas", pattern="^(abiertas|atrasadas|todas|borrador)$"),
                 sobre: str = Query(default="", max_length=80), quien=Depends(exigir(*OPS))):
@@ -83,6 +89,40 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
     def rutas(request: Request, fecha: str = Query(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$"),
               quien=Depends(exigir("ALMACEN", "GERENCIA"))):
         return leer(request, quien, "agente_rutas", fecha, fecha=fecha or False)
+
+    @app.get("/ops/movimientos")
+    def movimientos(request: Request, tipo: str = Query(default="todos", pattern="^(todos|recepciones|despachos|conteos)$"),
+                    quien=Depends(exigir("ALMACEN", "COMPRAS", "GERENCIA"))):
+        return leer(request, quien, "agente_movimientos", tipo, tipo=tipo)
+
+    @app.get("/ops/finanzas")
+    def finanzas(request: Request, tipo: str = Query(default="todo", pattern="^(todo|cobrar|pagar|bancos)$"),
+                 texto: str = Query(default="", max_length=80), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_finanzas", f"{tipo}|{texto}", tipo=tipo, texto=texto)
+
+    @app.get("/ops/resultados")
+    def resultados(request: Request, meses: int = Query(default=1, ge=1, le=6), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_resultados", str(meses), meses=meses)
+
+    @app.get("/ops/trazabilidad")
+    def trazabilidad(request: Request, documento: str = Query(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9 /\-]+$"),
+                     quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_trazabilidad", documento, documento=documento)
+
+    @app.get("/ops/entrega-factura")
+    def entrega_factura(request: Request, dias: int = Query(default=90, ge=7, le=365), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_entrega_factura", str(dias), dias=dias)
+
+    @app.get("/ops/simular-caja")
+    def simular_caja(request: Request, documento: str = Query(default="", max_length=40, pattern=r"^[A-Za-z0-9 /\-]*$"),
+                     dias: int = Query(default=0, ge=-120, le=120), fecha: str = Query(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$"),
+                     quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_simular_caja", f"{documento}|{dias}|{fecha}", documento=documento, dias=dias, fecha=fecha)
+
+    @app.get("/ops/presupuesto")
+    def presupuesto(request: Request, mes: str = Query(default="", pattern=r"^(\d{4}-\d{2})?$"),
+                    quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_presupuesto", mes or "actual", mes=mes)
 
     @app.get("/ops/caja")
     def caja(request: Request, semanas: int = Query(default=6, ge=1, le=12), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
@@ -127,6 +167,19 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
             return duda
         venta = elegido["clave"]
         return leer(request, quien, "agente_factura", venta, venta=venta)
+
+    # Caso del examen final «La consola que bloquea la venta»: cada rol lee la parte que le corresponde.
+    VISTA_CASO = {"VENTAS": "comercial", "ALMACEN": "logistica", "COMPRAS": "operaciones", "FINANZAS": "finanzas"}
+
+    @app.get("/ops/abastecimiento")
+    def abastecimiento(request: Request, agente: str = Query(default="", pattern="^(comercial|logistica|operaciones|finanzas|ceo)?$"),
+                       quien=Depends(exigir("VENTAS", "ALMACEN", "COMPRAS", "FINANZAS", "GERENCIA"))):
+        if quien.rol != "GERENCIA":
+            propio = VISTA_CASO[quien.rol]
+            if agente and agente != propio:
+                raise HTTPException(403, f"Su rol solo puede ver la parte «{propio}» del caso.")
+            agente = propio
+        return leer(request, quien, "agente_abastecimiento", agente or "todo", agente=agente)
 
     @app.post("/ops/escalamientos")
     async def escalar(datos: SolicitudEscalamiento, request: Request, quien=Depends(exigir("ALMACEN", "COMPRAS", "FINANZAS"))):

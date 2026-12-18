@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+<t t-name="mys.Centro">
+    <main class="mys_workspace mys_centro">
+        <div t-if="!chat" class="alert alert-warning" role="alert">Necesitas un rol MYS para consultar el centro.</div>
+        <div t-else="" class="ia_contenido" t-att-style="'--ia:' + agente.color">
+            <header class="ia_cab">
+                <div><span class="mys_eyebrow">IMPORTACIONES MYS HERMANOS</span>
+                    <h1>Centro de Agentes IA</h1></div>
+                <div class="ia_tools">
+                    <span><i class="fa fa-user-o"/> <t t-esc="rol"/></span>
+                    <select class="form-select" aria-label="Periodo de los indicadores" t-on-change="periodo" t-att-disabled="chat.sending">
+                        <option t-foreach="[7,30,90]" t-as="n" t-key="n" t-att-value="n" t-att-selected="chat.dias === n">Últimos <t t-esc="n"/> días</option>
+                    </select>
+                    <button title="Actualizar datos y estado del servicio" aria-label="Actualizar" t-on-click="actualizar"><i class="fa fa-refresh" t-att-class="{'fa-spin':chat.loading}"/></button>
+                    <button class="ia_campana" t-on-click="irAlertas"
+                            t-att-title="(alertas.resumen and alertas.resumen.activas ? alertas.resumen.activas + ' alerta(s) de tus agentes' : 'Sin alertas') + ' · Ver y resolver en la Vista general'"
+                            t-att-aria-label="'Alertas de tus agentes: ' + (alertas.resumen ? alertas.resumen.nuevas : 0) + ' sin leer'">
+                        <i class="fa fa-bell"/>
+                        <b t-if="alertas.resumen and alertas.resumen.nuevas" t-att-class="{urgente: alertas.resumen.urgentes_nuevas}" t-esc="alertas.resumen.nuevas"/>
+                    </button>
+                </div>
+            </header>
+            <nav class="ia_tabs" aria-label="Agentes autorizados">
+                <button t-foreach="disponibles" t-as="k" t-key="k" t-att-class="{activo:clave === k}"
+                        t-att-aria-pressed="clave === k" t-att-style="'--ia:' + AGENTES[k].color" t-on-click="() => this.elegir(k)">
+                    <i t-att-class="'fa ' + AGENTES[k].icono"/> <t t-esc="AGENTES[k].corto"/>
+                    <span t-if="state.chats[k].nuevo">●</span>
+                </button>
+            </nav>
+            <div t-if="chat.error" class="alert alert-danger" role="alert" t-esc="chat.error"/>
+            <div t-if="!datos and !chat.error" role="status">Consultando Odoo…</div>
+            <t t-if="datos">
+                <div class="ia_metricas">
+                    <button t-foreach="datos.tarjetas.slice(0,4)" t-as="t" t-key="t.label" t-att-disabled="t.value === null" t-on-click="() => this.ver(t)"
+                            t-att-title="t.date + ' · ' + datos.periodo + (t.value === null ? '' : ' · Ver documentos')">
+                        <i t-if="t.value !== null" class="fa fa-angle-right"/><span t-esc="t.label"/>
+                        <b t-att-class="{vacio:t.value === null}" t-esc="valor(t)"/>
+                    </button>
+                </div>
+                <div class="ia_grid">
+                    <aside class="ia_hist">
+                        <h3>Historial</h3>
+                        <button class="ia_new" t-on-click="() => this.nuevoChat()" t-att-disabled="chat.sending"><i class="fa fa-plus"/> Nuevo chat</button>
+                        <p t-if="!datos.historial.length">Aquí aparecerán tus conversaciones con este agente.</p>
+                        <button class="ia_item" t-foreach="datos.historial" t-as="h" t-key="h.id"
+                                t-att-class="{actual:h.id === chat.conversation}" t-att-disabled="chat.sending"
+                                t-att-title="h.titulo" t-on-click="() => this.cargar(h.id)">
+                            <i class="fa fa-comment-o"/> <t t-esc="h.titulo"/>
+                        </button>
+                    </aside>
+                    <section class="ia_chat">
+                        <header><i t-att-class="'ia_avatar fa ' + agente.icono"/>
+                            <div><h2 t-esc="agente.nombre"/>
+                                <small><span class="mys_dot" t-att-class="{enabled:habilitado}"/>
+                                    <t t-esc="habilitado ? 'Disponible' : 'IA no disponible'"/> · <t t-esc="datos.periodo"/>
+                                </small>
+                            </div>
+                        </header>
+                        <div class="ia_mensajes" aria-live="polite">
+                            <div t-if="!chat.messages.length" class="ia_bienvenida">
+                                <h2>¿En qué te ayudo?</h2>
+                                <p t-esc="agente.lema + '.'"/>
+                                <button t-if="datos.sugerencia" class="ia_sugerencia" t-on-click="sugerir" title="Editar consulta antes de enviar">
+                                    <i class="fa fa-lightbulb-o"/><span t-esc="datos.sugerencia"/><i class="fa fa-arrow-right"/>
+                                </button>
+                                <small t-else="">No hay documentos disponibles para sugerir una consulta en este periodo.</small>
+                            </div>
+                            <article t-foreach="chat.messages" t-as="msg" t-key="msg.id" t-att-class="msg.role">
+                                <small t-esc="msg.role === 'user' ? 'Tú' : msg.role === 'agent' ? 'Respuesta de IA' : 'Aviso'"/>
+                                <small t-if="msg.fecha" t-esc="' · ' + msg.fecha"/>
+                                <div t-if="msg.role === 'agent'" class="ia_md" t-out="respuesta(msg)"/><t t-if="msg.role === 'agent'" t-call="mys.AgentExtras"><t t-set="m" t-value="msg"/><t t-set="ocupado" t-value="chat.sending"/></t>
+                                <div t-else="" t-esc="respuesta(msg)"/>
+                                <details t-if="msg.fuentes?.length"><summary>Documentos de contexto</summary>
+                                    <button t-foreach="msg.fuentes" t-as="f" t-key="f.model+f.id" t-on-click="() => this.ver(f)" t-esc="f.name"/>
+                                </details>
+                            </article>
+                            <p t-if="chat.sending" role="status"><i class="fa fa-circle-o-notch fa-spin"/> Consultando al agente…</p>
+                            <div t-ref="fin"/>
+                        </div>
+                        <small t-if="!habilitado" class="ia_aviso" t-esc="state.session.agent.message"/>
+                        <form t-on-submit.prevent="() => this.send()">
+                            <textarea rows="2" t-model="chat.message" t-on-keydown="keydown" maxlength="4000" aria-label="Mensaje al agente" placeholder="Escribe tu consulta…"/>
+                            <button aria-label="Enviar consulta" type="submit" t-att-disabled="chat.loading || chat.sending || !chat.message.trim()"><i class="fa fa-paper-plane"/></button>
+                        </form>
+                    </section>
+                    <aside class="ia_info">
+                        <h3>Información</h3>
+                        <h4>Capacidades</h4><p t-esc="agente.lema + '.'"/>
+                        <h4>Módulos</h4><p t-esc="agente.modulos"/>
+                        <t t-if="agente.proceso">
+                            <h4>Proceso</h4>
+                            <ol class="ia_pasos"><li t-foreach="agente.proceso" t-as="paso" t-key="paso_index" t-esc="paso"/></ol>
+                        </t>
+                        <t t-if="agente.casos">
+                            <h4>Casos e incidencias</h4>
+                            <button t-foreach="agente.casos" t-as="c" t-key="c_index" type="button" t-att-class="'ia_caso ' + c[0]"
+                                    t-att-title="'Usar como consulta: ' + c[2]" t-att-disabled="chat.sending" t-on-click="() => this.usarCaso(c[2])">
+                                <i t-att-class="c[0] === 'caso' ? 'fa fa-briefcase' : 'fa fa-exclamation-triangle'"/>
+                                <span t-esc="c[1]"/>
+                            </button>
+                        </t>
+                        <t t-if="datos.tarjetas.length > 4">
+                            <h4>Movimientos del periodo</h4>
+                            <button t-foreach="datos.tarjetas.slice(4)" t-as="t" t-key="t.label" class="ia_doc" t-att-disabled="t.value === null" t-on-click="() => this.ver(t)">
+                                <t t-esc="t.label"/> · <t t-esc="valor(t)"/>
+                            </button>
+                        </t>
+                        <h4>Documentos</h4>
+                        <p t-if="!documentos.length">Sin documentos vinculados.</p>
+                        <button t-foreach="documentos" t-as="d" t-key="d.model+d.id" class="ia_doc" t-on-click="() => this.ver(d)">
+                            <i class="fa fa-file-text-o"/> <t t-esc="d.name"/>
+                        </button>
+                        <h4 t-esc="clave === 'ceo' and datos.caso ? 'Excepciones del caso' : 'Excepciones del área'"/>
+                        <p t-if="!datos.excepciones.length">Sin excepciones visibles.</p>
+                        <button t-foreach="datos.excepciones" t-as="e" t-key="e.id" class="ia_doc" t-on-click="() => this.ver(e)">
+                            <t t-esc="e.name"/> · <t t-esc="e.estado"/>
+                            <span t-if="e.decision" t-esc="' · Decisión humana · ' + e.decision"/>
+                        </button>
+                    </aside>
+                </div>
+                <section class="ia_actividad">
+                    <header><h2>Actividad y trazabilidad de agentes</h2>
+                        <t t-if="datos.caso">
+                            <button t-if="clave === 'ceo' and datos.responsable" class="ia_etapa" t-on-click="consultarResponsable"
+                                    t-att-disabled="state.chats[datos.responsable].sending"><i class="fa fa-comments-o"/> Consultar a <t t-esc="AGENTES[datos.responsable].corto"/></button>
+                            <span t-else="" class="ia_etapa" t-esc="datos.caso.etapa"/>
+                            <select t-if="datos.casos.length" class="form-select" aria-label="Caso a consultar" t-att-disabled="chat.sending"
+                                    t-on-change="ev => this.cambiarCaso(ev.target.value)">
+                                <option t-foreach="datos.casos" t-as="c" t-key="c.id" t-att-value="c.id" t-att-selected="datos.caso.id === c.id" t-esc="c.codigo"/>
+                            </select>
+                            <span t-else="" t-esc="datos.caso.codigo"/>
+                            <button class="ia_link" t-on-click="() => this.orquestador(datos.caso.id)">Ver orquestador <i class="fa fa-arrow-right"/></button>
+                        </t>
+                        <button t-else="" class="ia_link" t-on-click="() => this.orquestador(false)">Ver casos <i class="fa fa-arrow-right"/></button>
+                    </header>
+                    <p t-if="datos.caso?.pendiente" t-esc="datos.caso.pendiente"/>
+                    <p t-if="!datos.pasos.length"><t t-esc="datos.caso ? 'Sin intervenciones registradas para esta área.' : 'No hay un caso vinculado al documento seleccionado.'"/></p>
+                    <details t-foreach="datos.pasos" t-as="p" t-key="p.id">
+                        <summary><b t-esc="p.agente"/> · <t t-esc="p.fecha"/> · <t t-esc="p.actor === 'persona' ? 'Intervención humana' : 'Registro de Odoo'"/>
+                            <div t-esc="p.resultado"/></summary>
+                        <p t-if="p.entrada"><b>Entrada</b> · <t t-esc="p.entrada"/></p>
+                        <p t-if="p.regla"><b>Regla</b> · <t t-esc="p.regla"/></p>
+                        <p><b>Evidencia</b> · <t t-esc="p.evidencia || 'Sin referencia registrada'"/></p>
+                        <p t-if="p.siguiente"><b>Siguiente paso</b> · <t t-esc="p.siguiente"/></p>
+                    </details>
+                </section>
+            </t>
+        </div>
+    </main>
+</t>
+</templates>

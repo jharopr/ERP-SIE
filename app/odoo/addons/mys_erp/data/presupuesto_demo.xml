@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Metas de prueba para octubre a diciembre de 2026, basadas en el promedio real de los meses anteriores.
+         La utilidad bruta supone un margen de 57 %. Gerencia o Finanzas las cambian desde Finanzas > Presupuesto. -->
+    <record id="pre_2026_10_ventas" model="mys.presupuesto"><field name="mes">2026-10-01</field><field name="concepto">ventas</field><field name="monto">22000</field><field name="nota">Meta de prueba: tendencia de junio a septiembre</field></record>
+    <record id="pre_2026_10_utilidad" model="mys.presupuesto"><field name="mes">2026-10-01</field><field name="concepto">utilidad_bruta</field><field name="monto">12540</field><field name="nota">Margen esperado de 57 %</field></record>
+    <record id="pre_2026_10_compras" model="mys.presupuesto"><field name="mes">2026-10-01</field><field name="concepto">compras</field><field name="monto">10000</field><field name="nota">Reposición de las líneas de mayor rotación</field></record>
+
+    <record id="pre_2026_11_ventas" model="mys.presupuesto"><field name="mes">2026-11-01</field><field name="concepto">ventas</field><field name="monto">27000</field><field name="nota">Meta de prueba: octubre más campaña de fin de año</field></record>
+    <record id="pre_2026_11_utilidad" model="mys.presupuesto"><field name="mes">2026-11-01</field><field name="concepto">utilidad_bruta</field><field name="monto">15390</field><field name="nota">Margen esperado de 57 %</field></record>
+    <record id="pre_2026_11_gastos" model="mys.presupuesto"><field name="mes">2026-11-01</field><field name="concepto">gastos</field><field name="monto">3500</field><field name="nota">Alquiler del local</field></record>
+    <record id="pre_2026_11_compras" model="mys.presupuesto"><field name="mes">2026-11-01</field><field name="concepto">compras</field><field name="monto">9000</field><field name="nota">Reposición de las líneas de mayor rotación</field></record>
+    <record id="pre_2026_11_cobros" model="mys.presupuesto"><field name="mes">2026-11-01</field><field name="concepto">cobros</field><field name="monto">20000</field><field name="nota">Cobrar en el mes la mayor parte de lo vendido</field></record>
+    <record id="pre_2026_11_pagos" model="mys.presupuesto"><field name="mes">2026-11-01</field><field name="concepto">pagos</field><field name="monto">12000</field><field name="nota">Proveedores del mes y alquiler</field></record>
+
+    <record id="pre_2026_12_ventas" model="mys.presupuesto"><field name="mes">2026-12-01</field><field name="concepto">ventas</field><field name="monto">30000</field><field name="nota">Meta de prueba: noviembre más campaña navideña</field></record>
+    <record id="pre_2026_12_utilidad" model="mys.presupuesto"><field name="mes">2026-12-01</field><field name="concepto">utilidad_bruta</field><field name="monto">17100</field><field name="nota">Margen esperado de 57 %</field></record>
+    <record id="pre_2026_12_gastos" model="mys.presupuesto"><field name="mes">2026-12-01</field><field name="concepto">gastos</field><field name="monto">3500</field><field name="nota">Alquiler del local</field></record>
+    <record id="pre_2026_12_compras" model="mys.presupuesto"><field name="mes">2026-12-01</field><field name="concepto">compras</field><field name="monto">9000</field><field name="nota">Reposición de las líneas de mayor rotación</field></record>
+    <record id="pre_2026_12_cobros" model="mys.presupuesto"><field name="mes">2026-12-01</field><field name="concepto">cobros</field><field name="monto">20000</field><field name="nota">Cobrar en el mes la mayor parte de lo vendido</field></record>
+    <record id="pre_2026_12_pagos" model="mys.presupuesto"><field name="mes">2026-12-01</field><field name="concepto">pagos</field><field name="monto">12000</field><field name="nota">Proveedores del mes y alquiler</field></record>
+</odoo>

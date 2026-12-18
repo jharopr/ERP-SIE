@@ -127,6 +127,6 @@ def registrar_analisis(app, config, repo, exigir, fuente, huella_agente):
                 "segmentos": {s: {"clientes": v["clientes"], "monto_6_meses": dinero(v["monto_6_meses"])}
                               for s, v in segmentos.items() if v["clientes"]},
                 "clientes": [{k: v for k, v in c.items() if k != "_monto"} for c in clientes_[:limite]],
-                "reglas": "Capacidad por monto comprado en 6 meses: ALTA desde S/ 5 000, MEDIA desde S/ 1 000, "
+                "reglas": "Capacidad por monto comprado en 6 meses: ALTA desde S/ 5,000, MEDIA desde S/ 1,000, "
                           "BAJA con alguna compra, SIN_COMPRAS sin compras confirmadas. Perfil calculado por Odoo cada día.",
                 "nota": "Es una sugerencia para el vendedor; no autoriza descuentos ni cambia los topes."}

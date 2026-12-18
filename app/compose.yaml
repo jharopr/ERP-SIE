@@ -80,7 +80,7 @@ services:
       ODOO_OWNER_PASSWORD: ${ODOO_OWNER_PASSWORD}
       CORREO_DUENO: ${CORREO_DUENO:-dueno@mys-demo.local}
       ODOO_IDIOMA: ${ODOO_IDIOMA:-es_PE}
-      ODOO_TIMEOUT: '15'
+      ODOO_TIMEOUT: '30'   # la primera consulta tras reiniciar puede pasar de 15 s
       TOKEN_VENTAS: ${TOKEN_VENTAS}
       TOKEN_GERENCIA: ${TOKEN_GERENCIA}
       TOKEN_ADMIN: ${TOKEN_ADMIN}

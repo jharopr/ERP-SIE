@@ -4,6 +4,7 @@ El agente nunca escribe en Odoo: solo registra la propuesta en la compuerta. Apl
 del vendedor, con su usuario y sus permisos. Si algo falla, la transacción completa se deshace.
 """
 import html
+from .formato import monto as _monto
 
 from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -44,7 +45,7 @@ class OrderPropuesta(models.Model):
             '<tr%s><td>%s</td><td style="text-align:right">%g</td><td style="text-align:right">S/ %s</td>'
             '<td style="text-align:right">%g %%</td><td style="text-align:right">S/ %s</td></tr>' % (
                 ' style="color:#b42318;font-weight:bold"' if l['supera_tope'] else '',
-                e('%s %s' % (l['sku'], l['producto'] or '')), l['cantidad'], l['precio'], l['descuento'], l['subtotal'])
+                e('%s %s' % (l['sku'], l['producto'] or '')), l['cantidad'], _monto(l['precio']), l['descuento'], _monto(l['subtotal']))
             for l in v['lineas'])
         aviso = ('<p style="color:#b42318;margin:6px 0 0">Algún descuento pasa el tope del vendedor (%g %%): '
                  'al evaluar la nueva versión se necesitará la decisión del gerente.</p>' % v['tope_vendedor']
@@ -54,7 +55,7 @@ class OrderPropuesta(models.Model):
                 '<th style="text-align:right">Precio</th><th style="text-align:right">Desc.</th>'
                 '<th style="text-align:right">Subtotal</th></tr>%s</table>'
                 '<p style="margin:6px 0 0">Total actual: <b>S/ %s</b> → total propuesto: <b>S/ %s</b></p>%s') % (
-                    e(p['propuesta_id']), e(p['motivo']), cambios, filas, v['total_actual'], v['total_propuesto'], aviso)
+                    e(p['propuesta_id']), e(p['motivo']), cambios, filas, _monto(v['total_actual']), _monto(v['total_propuesto']), aviso)
 
     def _mys_remitente(self):
         # La nota del historial no debe fallar si el usuario no tiene correo configurado.

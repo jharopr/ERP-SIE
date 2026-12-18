@@ -1,0 +1,108 @@
+<odoo>
+    <!-- Alertas internas de los agentes: cada rol ve solo las de su parte del flujo; el gerente ve todas. -->
+    <record id="rule_alerta_ventas" model="ir.rule">
+        <field name="name">Alertas: Ventas</field><field name="model_id" ref="model_mys_alerta"/>
+        <field name="groups" eval="[(4, ref('mys_erp.group_mys_seller'))]"/>
+        <field name="domain_force">[('rol', '=', 'VENTAS')]</field>
+    </record>
+    <record id="rule_alerta_compras" model="ir.rule">
+        <field name="name">Alertas: Compras</field><field name="model_id" ref="model_mys_alerta"/>
+        <field name="groups" eval="[(4, ref('mys_erp.group_mys_compras'))]"/>
+        <field name="domain_force">[('rol', '=', 'COMPRAS')]</field>
+    </record>
+    <record id="rule_alerta_almacen" model="ir.rule">
+        <field name="name">Alertas: Almacén</field><field name="model_id" ref="model_mys_alerta"/>
+        <field name="groups" eval="[(4, ref('mys_erp.group_mys_almacen'))]"/>
+        <field name="domain_force">[('rol', '=', 'ALMACEN')]</field>
+    </record>
+    <record id="rule_alerta_finanzas" model="ir.rule">
+        <field name="name">Alertas: Finanzas</field><field name="model_id" ref="model_mys_alerta"/>
+        <field name="groups" eval="[(4, ref('mys_erp.group_mys_finanzas'))]"/>
+        <field name="domain_force">[('rol', '=', 'FINANZAS')]</field>
+    </record>
+    <record id="rule_alerta_gerente" model="ir.rule">
+        <field name="name">Alertas: Gerencia ve todas</field><field name="model_id" ref="model_mys_alerta"/>
+        <field name="groups" eval="[(4, ref('mys_erp.group_mys_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <record id="cron_mys_alertas" model="ir.cron">
+        <field name="name">MYS: alertas de los agentes</field>
+        <field name="model_id" ref="model_mys_alerta"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_generar()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="view_alerta_list" model="ir.ui.view">
+        <field name="name">mys.alerta.list</field><field name="model">mys.alerta</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" decoration-danger="severidad == 'urgente' and estado == 'activa'"
+                  decoration-warning="severidad == 'aviso' and estado == 'activa'" decoration-muted="estado == 'resuelta'"
+                  decoration-bf="not leida and estado == 'activa'">
+                <header><button name="action_actualizar" type="object" string="Actualizar alertas" class="btn-primary" display="always"/></header>
+                <field name="severidad" widget="badge" decoration-danger="severidad == 'urgente'" decoration-warning="severidad == 'aviso'" decoration-info="severidad == 'info'"/>
+                <field name="name"/>
+                <field name="agente"/>
+                <field name="rol"/>
+                <field name="fecha_limite"/>
+                <field name="detectada_en" string="Detectada"/>
+                <field name="estado" widget="badge" optional="hide"/>
+                <field name="leida" optional="hide"/>
+                <button name="action_resolver" type="object" icon="fa-arrow-right" string="Resolver" title="Ir a donde se resuelve" invisible="estado != 'activa'"/>
+                <button name="action_preguntar_agente" type="object" icon="fa-comments-o" title="Preguntar al agente" invisible="estado != 'activa'"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_alerta_form" model="ir.ui.view">
+        <field name="name">mys.alerta.form</field><field name="model">mys.alerta</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" edit="0">
+                <header>
+                    <button name="action_resolver" type="object" string="Resolver" class="btn-primary" icon="fa-arrow-right" invisible="estado != 'activa'"/>
+                    <button name="action_preguntar_agente" type="object" string="Preguntar al agente" icon="fa-comments-o" invisible="estado != 'activa'"/>
+                    <button name="action_marcar_leida" type="object" string="Marcar como leída" invisible="leida"/>
+                    <field name="estado" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1>
+                        <h3><field name="agente"/> · para <field name="rol"/></h3></div>
+                    <group>
+                        <group><field name="severidad" widget="badge"/><field name="fecha_limite"/><field name="referencia"/></group>
+                        <group><field name="detectada_en"/><field name="resuelta_en" invisible="estado != 'resuelta'"/><field name="leida"/>
+                            <field name="res_model" invisible="1"/><field name="res_id" invisible="1"/></group>
+                    </group>
+                    <separator string="Qué dice el agente"/><field name="mensaje"/>
+                    <separator string="Qué hacer"/><field name="accion"/>
+                    <separator string="Pregunta sugerida"/><field name="pregunta"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_alerta_search" model="ir.ui.view">
+        <field name="name">mys.alerta.search</field><field name="model">mys.alerta</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="referencia"/>
+                <filter name="activas" string="Activas" domain="[('estado', '=', 'activa')]"/>
+                <filter name="no_leidas" string="No leídas" domain="[('leida', '=', False)]"/>
+                <filter name="urgentes" string="Urgentes" domain="[('severidad', '=', 'urgente')]"/>
+                <separator/>
+                <filter name="resueltas" string="Resueltas" domain="[('estado', '=', 'resuelta')]"/>
+                <group>
+                    <filter name="g_agente" string="Agente" context="{'group_by': 'agente'}"/>
+                    <filter name="g_rol" string="Rol" context="{'group_by': 'rol'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_alertas" model="ir.actions.act_window">
+        <field name="name">Alertas de los agentes</field><field name="res_model">mys.alerta</field>
+        <field name="view_mode">list,form</field><field name="context">{'search_default_activas': 1}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Sin alertas activas.</p>
+            <p>Cada agente vigila su parte del flujo y te avisa aquí cuando debes actuar.</p></field>
+    </record>
+    <menuitem id="menu_mys_alertas" name="Alertas de los agentes" parent="menu_mys_ops" action="action_alertas" sequence="1"/>
+</odoo>

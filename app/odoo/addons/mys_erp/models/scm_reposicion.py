@@ -18,6 +18,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
 from .algoritmos import RegresionLogistica, politica_reposicion
+from .formato import monto as _monto
 
 VARIABLES = ['log_cantidad', 'descuento', 'precio_relativo', 'ocasional', 'frecuente', 'mayorista',
              'log_compras_previas', 'tuvo_espera', 'campana']
@@ -237,6 +238,12 @@ class ReposicionLinea(models.Model):
         for pl in self.env['purchase.order.line'].sudo().search([('order_id.state', 'in', ('purchase', 'done')),
                                                                  ('product_id', 'in', productos.ids)]):
             camino[pl.product_id.id] += max(0.0, pl.product_qty - pl.qty_received)
+        # Plazo realista: lo que cada proveedor tardó de verdad en sus órdenes recibidas. Si tarda más de lo que
+        # promete, la reposición usa el plazo real (pedir con el plazo prometido deja al producto sin stock).
+        reales = defaultdict(list)
+        for po in self.env['purchase.order'].sudo().search([('state', 'in', ('purchase', 'done')), ('effective_date', '!=', False)]):
+            if po.mys_lead_time_real > 0:
+                reales[po.partner_id.id].append(po.mys_lead_time_real)
         self.sudo().search([]).unlink()
         filas, alertas = [], []
         for prod in productos:
@@ -245,7 +252,10 @@ class ReposicionLinea(models.Model):
             media_sem = sum(semanas) / 13.0
             desvio = math.sqrt(sum((s - media_sem) ** 2 for s in semanas) / 12.0) / math.sqrt(7) if sum(semanas) else 0.0
             vendedor = prod.seller_ids[:1]
-            lt = vendedor.delay or company.mys_lead_time_defecto
+            prometido = vendedor.delay or company.mys_lead_time_defecto
+            historial = reales.get(vendedor.partner_id.id)
+            real = sum(historial) / len(historial) if historial else 0.0
+            lt = max(prometido, math.ceil(real)) if real else prometido
             fisico, reservado = stock.get(prod.id, (0.0, 0.0))
             disponible = fisico - reservado
             posicion = disponible + camino[prod.id]
@@ -267,6 +277,9 @@ class ReposicionLinea(models.Model):
                            pos=posicion, min=r['punto_pedido'], q=r['pedir'], lt=lt, rev=company.mys_dias_revision)
             else:
                 motivo = _('Posición %(pos)g sobre el mínimo %(min).0f: no pedir todavía.', pos=posicion, min=r['punto_pedido'])
+            if lt > prometido:
+                motivo += ' ' + _('Plazo realista %(lt)s días: el proveedor promete %(p)s, pero tarda %(r).1f en promedio.',
+                                  lt=lt, p=prometido, r=real)
             if r['tope_cobertura'] is not None and r['maximo'] >= r['tope_cobertura'] - 1e-6:
                 motivo += ' ' + _('Máximo limitado a %s días de venta para no sobre-stockear.', company.mys_cobertura_max)
             filas.append({'product_id': prod.id, 'clase': clase, 'proveedor_id': vendedor.partner_id.id, 'lead_time': lt,
@@ -297,8 +310,8 @@ class ReposicionLinea(models.Model):
         resumen = self.mys_calcular()
         return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
             'title': _('Reposición recalculada'), 'type': 'success', 'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
-            'message': _('%(n)s productos · %(p)s por pedir · inversión S/ %(i).2f · %(r)s con riesgo de quiebre.',
-                         n=resumen['productos'], p=resumen['pedir'], i=resumen['inversion'], r=resumen['riesgo_quiebre'])}}
+            'message': _('%(n)s productos · %(p)s por pedir · inversión S/ %(i)s · %(r)s con riesgo de quiebre.',
+                         n=resumen['productos'], p=resumen['pedir'], i=_monto(resumen['inversion']), r=resumen['riesgo_quiebre'])}}
 
     def action_aplicar_reglas(self):
         """Guarda mín./máx. como reglas de reposición de Odoo (la persona decide cuáles)."""

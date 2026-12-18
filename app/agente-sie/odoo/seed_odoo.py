@@ -211,7 +211,7 @@ def poner_estado(odoo, oid, estado_actual, objetivo):
         except xmlrpc.client.Fault:
             odoo.x("sale.order", "write", [oid], {"state": "sent"})
     elif objetivo == "cancel":
-        llamar_tolerante(odoo, "sale.order", "action_cancel", [oid], {"disable_cancel_warning": True})
+        llamar_tolerante(odoo, "sale.order", "action_cancel", [oid], {"disable_cancel_warning": True, "mys_seed": True})
 
 
 def asegurar_cotizacion(odoo, cot, productos, clientes, oportunidades, vendedor, hoy, tiene_opp):
@@ -241,7 +241,7 @@ def anular_versiones_extra(odoo, conocidas):
     for base in {c["id"] for c in E.COTIZACIONES}:
         for so in odoo.leer("sale.order", [("client_order_ref", "=like", f"{base} v%")], ["client_order_ref", "state"]):
             if so["client_order_ref"] not in conocidas and so["state"] != "cancel":
-                llamar_tolerante(odoo, "sale.order", "action_cancel", [so["id"]], {"disable_cancel_warning": True})
+                llamar_tolerante(odoo, "sale.order", "action_cancel", [so["id"]], {"disable_cancel_warning": True, "mys_seed": True})
                 log(f"anulada versión extra {so['client_order_ref']}")
 
 

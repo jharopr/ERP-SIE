@@ -6,11 +6,11 @@
 
     <!-- Caso integrado: vista MYS (página con línea de tiempo) y vista nativa -->
     <record id="action_caso_mys" model="ir.actions.client"><field name="name">Caso integrado</field><field name="tag">mys.workspace</field><field name="params" eval="{'page': 'case'}"/></record>
-    <record id="action_agent_ceo" model="ir.actions.client"><field name="name">Agente CEO</field><field name="tag">mys.workspace</field><field name="params" eval="{'page': 'agent_ceo'}"/></record>
-    <record id="action_gemelo" model="ir.actions.client"><field name="name">Gemelo digital del local</field><field name="tag">mys.gemelo</field></record>
+        <record id="action_gemelo" model="ir.actions.client"><field name="name">Gemelo digital del local</field><field name="tag">mys.gemelo</field></record>
+    <record id="action_agent_ceo" model="ir.actions.client"><field name="name">Agente CEO</field><field name="tag">mys.centro</field></record>
     <record id="view_caso_list" model="ir.ui.view">
         <field name="name">mys.caso.list</field><field name="model">mys.caso</field>
-        <field name="arch" type="xml"><list><field name="codigo"/><field name="nombre"/><field name="sale_id"/><field name="cliente"/>
+        <field name="arch" type="xml"><list><field name="codigo"/><field name="tipo" widget="badge"/><field name="nombre"/><field name="sale_id"/><field name="cliente"/>
             <field name="etapa" widget="badge"/><field name="estado" widget="badge"/><field name="pendiente"/></list></field>
     </record>
     <record id="view_caso_form" model="ir.ui.view">
@@ -21,14 +21,25 @@
                     <button name="action_avanzar" type="object" string="Avanzar (orquestador)" class="btn-primary" invisible="estado == 'cerrado'"/>
                     <button name="action_entrega_tercero" type="object" string="Registrar entrega por tercero" invisible="transporte != 'tercero' or etapa != 'logistica'"/>
                     <button name="action_emitir_factura" type="object" string="Emitir factura" invisible="etapa != 'factura'" groups="mys_erp.group_mys_finanzas"/>
-                    <button name="action_abrir_venta" type="object" string="Ver venta"/>
-                    <field name="etapa" widget="statusbar"/>
+                    <button name="action_validar_conteo" type="object" string="Validar conteo (Almacén)" class="btn-secondary" invisible="etapa != 'a_logistica'"/>
+                    <button name="action_aprobar_caja" type="object" string="Aprobar corrección de caja" class="btn-secondary" invisible="etapa != 'a_finanzas'"/>
+                    <button name="action_decidir_a" type="object" string="A · Esperar la importación" invisible="etapa != 'a_ceo'" groups="mys_erp.group_mys_manager"/>
+                    <button name="action_decidir_b" type="object" string="B · Comprar por urgencia" class="btn-primary" invisible="etapa != 'a_ceo'" groups="mys_erp.group_mys_manager"/>
+                    <button name="action_decidir_c" type="object" string="C · Comprar todo hoy" invisible="etapa != 'a_ceo'" groups="mys_erp.group_mys_manager"/>
+                    <button name="action_abrir_venta" type="object" string="Ver venta" invisible="tipo != 'venta'"/>
+                    <field name="etapa" widget="statusbar" statusbar_visible="comercial,abastecimiento,mantenimiento,logistica,factura,cobro,ceo,cerrado" invisible="tipo != 'venta'"/>
+                    <field name="etapa" widget="statusbar" statusbar_visible="a_comercial,a_logistica,a_compra,a_mantenimiento,a_finanzas,a_ceo,cerrado" invisible="tipo != 'abastecimiento'"/>
                 </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="codigo"/></h1><h3><field name="nombre"/></h3></div>
                     <div class="alert alert-warning" role="status" invisible="not pendiente"><strong>Espera a una persona: </strong><field name="pendiente" nolabel="1"/></div>
-                    <group><group><field name="sale_id"/><field name="cliente"/><field name="total"/><field name="currency_id" invisible="1"/></group>
-                        <group><field name="estado"/><field name="transporte"/><field name="costo_transporte"/></group></group>
+                    <group><group><field name="tipo"/><field name="sale_id" invisible="tipo != 'venta'"/><field name="cliente" invisible="tipo != 'venta'"/>
+                        <field name="total" invisible="tipo != 'venta'"/><field name="currency_id" invisible="1"/></group>
+                        <group><field name="estado"/><field name="transporte" invisible="tipo != 'venta'"/><field name="costo_transporte" invisible="tipo != 'venta'"/></group></group>
+                    <group string="Paradas humanas del caso de abastecimiento" invisible="tipo != 'abastecimiento'">
+                        <group><field name="conteo_validado_por"/><field name="conteo_validado_en"/><field name="caja_aprobada_por"/><field name="caja_aprobada_en"/></group>
+                        <group><field name="decision_compra"/><field name="motivo_decision" readonly="decision_compra"/><field name="decidida_por"/><field name="decidida_en"/></group>
+                    </group>
                     <notebook>
                         <page string="Recorrido del caso">
                             <field name="paso_ids" readonly="1">
@@ -81,9 +92,16 @@
         <field name="name">Órdenes de mantenimiento</field><field name="res_model">maintenance.request</field><field name="view_mode">kanban,list,form</field>
     </record>
 
-    <menuitem id="menu_mys_caso" name="Caso integrado (orquestador)" parent="menu_mys_ops" action="action_caso_mys" sequence="0"/>
+    <menuitem id="menu_mys_caso" name="Centro de Agentes IA" parent="menu_mys_ops" action="action_agent" sequence="0"/>
     <menuitem id="menu_mys_casos" name="Casos (lista)" parent="menu_mys_ops" action="action_casos" sequence="4"/>
     <menuitem id="menu_mys_gemelo" name="Gemelo digital del local" parent="menu_mys_alm" action="action_gemelo" sequence="1" groups="mys_erp.group_mys_almacen,mys_erp.group_mys_compras,mys_erp.group_mys_manager"/>
+    <!-- Evento «solicitud de abastecimiento»: el gerente pide qué comprar y el orquestador abre el caso -->
+    <record id="action_solicitar_abastecimiento" model="ir.actions.server">
+        <field name="name">Solicitar abastecimiento</field><field name="model_id" ref="model_mys_caso"/>
+        <field name="state">code</field><field name="code">action = model.action_solicitar_abastecimiento()</field>
+    </record>
+    <menuitem id="menu_mys_solicitar_abast" name="Solicitar abastecimiento" parent="menu_mys_ops" action="action_solicitar_abastecimiento"
+              sequence="5" groups="mys_erp.group_mys_manager"/>
     <menuitem id="menu_mys_mant" name="Mantenimiento" parent="menu_mys_ops" sequence="25"/>
     <menuitem id="menu_mys_mant_eq" name="Equipos" parent="menu_mys_mant" action="action_equipos_mys" sequence="1"/>
     <menuitem id="menu_mys_mant_ord" name="Órdenes de mantenimiento" parent="menu_mys_mant" action="action_ordenes_mant" sequence="2"/>

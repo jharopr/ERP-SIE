@@ -17,3 +17,8 @@ from . import fin_contabilidad, fin_tesoreria, fin_libros
 from . import gemelo
 from . import ops_api
 from . import mantenimiento, orquestador
+
+from . import centro
+from . import caso_abastecimiento
+from . import alertas
+from . import presupuesto

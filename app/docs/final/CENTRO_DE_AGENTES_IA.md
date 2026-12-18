@@ -1,14 +1,23 @@
 # Centro de Agentes IA y chat por módulo
 
-**Estado** · Pendiente de implementación
+**Estado** · Centro integrado en Odoo 18 y cinco flujos publicados en n8n. Las tablas de capacidades distinguen la base funcional y las ampliaciones que aún requieren validación específica.
 
-El objetivo es que cada trabajador pueda consultar a su agente sin abandonar la operación que tiene abierta. Desde el menú principal, el gerente podrá entrar al Centro de Agentes IA para revisar el negocio con el CEO y profundizar en cada área.
+## Acceso y funcionamiento
 
-## Punto de partida
+En el menú lateral, **Centro de Agentes IA** ocupa el lugar de Caso integrado. En **Actividad y trazabilidad de agentes**, el gerente puede seleccionar un caso, consultar al especialista de la etapa actual o abrir **Ver orquestador**. Las acciones operativas y las aprobaciones siguen en sus pantallas de Odoo.
 
-La [interfaz actual](../../odoo/addons/mys_erp/static/src/sistema.js) selecciona la burbuja de chat según la pantalla y el rol. Define tres asistentes conversacionales, Comercial, Operaciones y CEO. Falta separar Logística y Finanzas de Operaciones y añadir el centro al menú.
+El centro obtiene datos de la sesión, del documento abierto y de los registros accesibles del periodo. Al pulsar la sugerencia se copia una pregunta editable al cuadro de texto. Se envía únicamente al pulsar Enviar o Intro. Cambiar el caso inicia una consulta con su propia referencia. Si no hay registros, el centro indica la ausencia de datos.
 
-El [prototipo HTML](../prototipo-agentes.html) ilustra la vista gerencial con datos simulados y respuestas preparadas. No está conectado a Odoo ni a n8n.
+El selector cubre 7, 30 o 90 días, con 30 como valor inicial. Las cifras representan documentos del periodo según su fecha de venta, compra, creación, emisión o movimiento. El saldo por cobrar corresponde a las facturas de ese periodo que aún tienen saldo. La etapa y los documentos del caso se consultan independientemente de la ventana de los indicadores. Un clic en un indicador con registros abre la lista que lo sustenta.
+
+- [Interfaz OWL](../../odoo/addons/mys_erp/static/src/centro.js) y [vista](../../odoo/addons/mys_erp/static/src/centro.xml).
+- [Permisos, indicadores e historial](../../odoo/addons/mys_erp/models/centro.py). Los hilos y turnos se consultan desde métodos privados con filtros por compañía, usuario y agente. Los mensajes se guardan después de una respuesta correcta.
+- [Controlador de Odoo](../../odoo/addons/mys_erp/controllers/sistema.py) y [generador de flujos](../../agente-sie/scripts/generar_workflows.py). El CEO consolida registros de las cuatro áreas y usa herramientas especializadas. La actividad operativa proviene de los pasos del orquestador. Las conversaciones privadas permanecen separadas.
+- [Prototipo HTML](../prototipo-agentes.html) conservado como referencia visual.
+
+## Comprobaciones reproducibles
+
+Con la demo iniciada, desde la carpeta `app`, ejecutar `python scripts/verificar_centro.py` para revisar permisos, historial, sugerencias y selección de caso. La prueba revierte sus registros al terminar. `node scripts/verificar_plantillas.cjs` comprueba el funcionamiento de las vistas con Owl y requiere la instalación local de jsdom descrita en el script.
 
 ## Dos formas de consultar al mismo agente
 
@@ -29,13 +38,13 @@ El centro solo muestra los agentes autorizados. Odoo debe validar el acceso a ca
 
 ## Módulos y capacidades de los cinco agentes
 
-El color del encabezado identifica al agente. El símbolo de cada fila indica el estado de la funcionalidad según el código revisado.
+El color identifica al agente. Las tablas conservan el inventario original de capacidades como guía para las pruebas funcionales.
 
 - 🟢 **Base existente** en el ERP. Falta verificar qué consultas puede responder el chat de cada rol.
 - 🟡 **Integración pendiente**. Requiere configurar, ampliar o conectar la función con el agente.
 - 🔴 **Fuera de alcance**. Se detalla al final del documento.
 
-Las tablas describen lo que deberá responder la IA. Odoo calcula y registra las operaciones. Los agentes explican los resultados, recomiendan acciones y derivan las excepciones al gerente.
+Las tablas describen el alcance de las consultas por área. Odoo calcula y registra las operaciones. Los agentes explican los resultados, recomiendan acciones y derivan las excepciones al gerente.
 
 ### 🔵 Comercial · W4
 
@@ -66,7 +75,7 @@ Las tablas describen lo que deberá responder la IA. Odoo calcula y registra las
 
 **Consulta a otras áreas.** Comercial aporta los pedidos comprometidos, Logística confirma existencias y recepciones, y Finanzas informa el estado de pago al proveedor. Operaciones recomienda la compra y Logística valida el ingreso físico.
 
-### 🟢 Logística · W8 propuesto
+### 🟢 Logística · W8
 
 | Estado | Módulo | Capacidad del agente |
 |---|---|---|
@@ -80,7 +89,7 @@ Las tablas describen lo que deberá responder la IA. Odoo calcula y registra las
 
 **Consulta a otras áreas.** Comercial confirma los pedidos y Operaciones informa las compras en tránsito registradas y la disponibilidad de vehículos. La planificación de rutas usa datos registrados, sin rastreo en vivo.
 
-### 🟣 Finanzas · W9 propuesto
+### 🟣 Finanzas · W9
 
 | Estado | Módulo | Capacidad del agente |
 |---|---|---|
@@ -117,13 +126,14 @@ Por ejemplo, ante «¿Por qué está pendiente SO001?», el CEO relacionará las
 
 ## Criterios de aceptación
 
-- [ ] Cada rol abre el centro con el agente indicado y solo puede consultar los datos autorizados.
-- [ ] Al cambiar de módulo, la burbuja ofrece el agente correspondiente. Logística y Finanzas tienen chats independientes de Operaciones.
-- [ ] Al ampliar el chat se conserva el hilo, sin mezclar conversaciones entre usuarios o agentes.
-- [ ] El gerente entra por el CEO y puede cambiar a cualquiera de los cuatro especialistas.
-- [ ] El CEO explica la organización del equipo y reconstruye un pedido con documentos verificables, distinguiendo propuestas de acciones ejecutadas.
-- [ ] Los indicadores e historiales usan registros reales y muestran cuándo no hay información disponible.
+- [x] Cada rol abre el centro con el agente indicado y solo puede consultar los datos autorizados.
+- [x] Al cambiar de módulo, la burbuja ofrece el agente correspondiente. Logística y Finanzas tienen chats independientes de Operaciones.
+- [x] Al ampliar el chat se conserva el hilo, sin mezclar conversaciones entre usuarios o agentes.
+- [x] El gerente entra por el CEO y puede cambiar a cualquiera de los cuatro especialistas.
+- [x] El CEO consulta el pedido, los documentos relacionados, las intervenciones y el responsable de la etapa.
+- [ ] Validar el recorrido completo con decisiones humanas, factura, cobro y conciliación en un caso cerrado. Las pruebas del centro preservan el estado de los casos abiertos.
+- [x] Los indicadores e historiales usan registros reales y muestran cuándo no hay información disponible.
 
 ## 🔴 Fuera de alcance
 
-Se excluyen la gestión y los costos de importación, la evaluación avanzada de proveedores, el seguimiento de transporte en tiempo real, la logística inversa, las mermas y pérdidas, las proyecciones de caja, los presupuestos, la rentabilidad detallada y el riesgo crediticio. El CEO tampoco incluirá simulaciones, gestión predictiva de riesgos ni monitoreo técnico en vivo de los agentes.
+Se excluyen la gestión y los costos de importación, la evaluación avanzada de proveedores, el seguimiento de transporte en tiempo real, la logística inversa, las mermas y pérdidas, la rentabilidad por cliente y el riesgo crediticio. El Agente de Finanzas sí cubre, en lectura, la proyección de caja semanal con simulación de fechas, el presupuesto maestro mensual frente a lo real (estado de resultados presupuestado, presupuesto de compras y presupuesto de caja) y el margen por línea de producto; las metas las cargan Gerencia o Finanzas. El CEO tampoco incluirá simulaciones, gestión predictiva de riesgos ni monitoreo técnico en vivo de los agentes.

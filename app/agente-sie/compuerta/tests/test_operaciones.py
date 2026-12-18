@@ -59,6 +59,32 @@ def test_cada_rol_lee_solo_lo_suyo(entorno):
     assert llamar("GET", "/ops/comprobantes", "ALMACEN").status_code == 403
     assert llamar("GET", "/ops/caja?semanas=4", "FINANZAS").status_code == 200
     assert llamar("GET", "/ops/reposicion", "VENTAS").status_code == 403          # el vendedor usa el agente comercial
+    assert llamar("GET", "/ops/movimientos?tipo=conteos", "ALMACEN", agente="movimientos_almacen").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_movimientos", {"tipo": "conteos"})
+    assert llamar("GET", "/ops/movimientos", "FINANZAS").status_code == 403
+    assert llamar("GET", "/ops/plazos?producto=amplificador%20black", "COMPRAS", agente="plazo_reposicion").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_plazo_reposicion", {"producto": "amplificador black"})
+    assert llamar("GET", "/ops/plazos?producto=x", "COMPRAS").status_code == 422          # al menos 2 letras
+    assert llamar("GET", "/ops/plazos?producto=BH-114", "VENTAS").status_code == 403
+    assert llamar("GET", "/ops/finanzas?tipo=cobrar&texto=lucia", "FINANZAS", agente="situacion_financiera").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_finanzas", {"tipo": "cobrar", "texto": "lucia"})
+    assert llamar("GET", "/ops/finanzas", "COMPRAS").status_code == 403                   # lo financiero es de Finanzas
+    assert llamar("GET", "/ops/finanzas?tipo=pagar_ya", "FINANZAS").status_code == 422
+    assert llamar("GET", "/ops/resultados?meses=3", "FINANZAS", agente="resultados_gerenciales").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_resultados", {"meses": 3})
+    assert llamar("GET", "/ops/resultados?meses=24", "GERENCIA").status_code == 422
+    assert llamar("GET", "/ops/trazabilidad?documento=B001-00000001", "FINANZAS", agente="trazabilidad_financiera").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_trazabilidad", {"documento": "B001-00000001"})
+    assert llamar("GET", "/ops/trazabilidad?documento=x;drop", "FINANZAS").status_code == 422
+    assert llamar("GET", "/ops/entrega-factura", "ALMACEN").status_code == 403
+    assert llamar("GET", "/ops/simular-caja?documento=F001-00000263&dias=14", "FINANZAS", agente="simular_caja").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_simular_caja", {"documento": "F001-00000263", "dias": 14, "fecha": ""})
+    assert llamar("GET", "/ops/simular-caja?fecha=31/12/2026", "FINANZAS").status_code == 422
+    assert llamar("GET", "/ops/presupuesto?mes=2026-11", "GERENCIA", agente="presupuesto_vs_real").status_code == 200
+    assert fuente.llamadas[-1] == ("agente_presupuesto", {"mes": "2026-11"})
+    assert llamar("GET", "/ops/presupuesto", "ALMACEN").status_code == 403
+    assert llamar("GET", "/ops/presupuesto?mes=11/2026", "FINANZAS").status_code == 422
+    assert llamar("GET", "/ops/movimientos?tipo=borrar", "ALMACEN").status_code == 422   # solo lecturas conocidas
 
 
 def test_indicadores_ocultan_lo_financiero_a_almacen_y_compras(entorno):

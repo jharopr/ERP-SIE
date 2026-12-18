@@ -17,7 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from configurar import leer_env  # noqa: E402
 
 BASE = "http://127.0.0.1:8088"      # no «localhost»: en Windows prueba IPv6 primero y suma unos 2 s
-MENSAJES = [("almacen01", "operaciones", "¿la moto puede salir hoy?"), ("vendedor01", "comercial", "¿qué tienen de subwoofer jbl?"),
+MENSAJES = [("almacen01", "logistica", "¿la moto puede salir hoy?"), ("vendedor01", "comercial", "¿qué tienen de subwoofer jbl?"),
+            ("compras01", "operaciones", "¿qué hay que reponer?"),
+            ("contador01", "finanzas", "Explícame el cierre de cajas del 15/12: cuánto difiere y por qué."),
             ("gerente", "ceo", "¿qué pasa hoy en la empresa?")]
 
 
@@ -56,8 +58,11 @@ def main():
         if "s" not in caja:
             continue
         medir("  sesión y rol", lambda: caja["s"].pedir("/mys/session")["agent"]["message"])
-        if usuario != "vendedor01":
+        medir("  centro de agentes", lambda: caja["s"].pedir("/mys/agent/centro", agente=agente) and "")
+        if usuario in ("almacen01", "compras01", "gerente"):
             medir("  gemelo digital", lambda: caja["s"].pedir("/mys/gemelo") and "")
+        if usuario == "gerente":
+            medir("  caso de abastecimiento", lambda: caja["s"].pedir("/mys/caso") and "")
         if con_ia:
             def hablar():
                 for intento in range(5):      # n8n tarda hasta un minuto en publicar sus flujos al arrancar

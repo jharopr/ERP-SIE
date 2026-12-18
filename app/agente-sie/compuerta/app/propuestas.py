@@ -271,8 +271,8 @@ def registrar_propuestas(app, config, repo, exigir, fuente, huella_agente, reloj
         sentido = "sube" if total_nuevo > total_antes else "baja" if total_nuevo < total_antes else "no cambia"
         numero = vigente.get("numero_odoo") or f"{quotation_id} v{vigente['version']}"
         resumen = "\n".join([f"Propuesta {proposal_id} para {numero}:",
-                             f"- Total actual: S/ {dinero(total_antes)}",
-                             f"- Total propuesto: S/ {dinero(total_nuevo)} (el total {sentido})",
+                             f"- Total actual: S/ {float(dinero(total_antes)):,.2f}",
+                             f"- Total propuesto: S/ {float(dinero(total_nuevo)):,.2f} (el total {sentido})",
                              *[f"- {l['sku']}: {l['cambio']}" for l in detalle if l["cambio"] != "sin cambio"],
                              *[f"- {a}" for a in advertencias],
                              "La cotización todavía NO cambió: ábrala en Odoo y pulse «Aplicar como nueva versión» o «Descartar»."])

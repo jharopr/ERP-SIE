@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
+from .formato import monto as _monto
 
 TOL_PRECIO = 0.01      # 1 % de tolerancia en el precio unitario frente a la OC
 TOL_MONTO = 0.10       # S/ 0,10 de redondeo en totales
@@ -206,29 +207,29 @@ class ComprobanteProveedor(models.Model):
                     problemas.append(_('%(sku)s: facturaron %(f)g pero el almacén recibió %(r)g (pedido %(p)g).',
                                        sku=f['sku'], f=f['facturado'], r=f['recibido'], p=f['pedido']))
                 if not f['precio_ok']:
-                    problemas.append(_('%(sku)s: precio facturado S/ %(pf).2f mayor al de la OC S/ %(po).2f.',
-                                       sku=f['sku'], pf=f['precio_facturado'], po=f['precio_oc']))
+                    problemas.append(_('%(sku)s: precio facturado S/ %(pf)s mayor al de la OC S/ %(po)s.',
+                                       sku=f['sku'], pf=_monto(f['precio_facturado']), po=_monto(f['precio_oc'])))
             base_calc = round(sum(f['facturado'] * f['precio_facturado'] for f in filas), 2)
             if abs(base_calc - c.base) > TOL_MONTO:
-                problemas.append(_('La base declarada S/ %(b).2f no coincide con el detalle S/ %(d).2f.', b=c.base, d=base_calc))
+                problemas.append(_('La base declarada S/ %(b)s no coincide con el detalle S/ %(d)s.', b=_monto(c.base), d=_monto(base_calc)))
             if abs(round(c.base * IGV, 2) - c.igv) > TOL_MONTO:
-                problemas.append(_('El IGV declarado S/ %(i).2f no es el 18 %% de la base (S/ %(e).2f).',
-                                   i=c.igv, e=round(c.base * IGV, 2)))
+                problemas.append(_('El IGV declarado S/ %(i)s no es el 18 %% de la base (S/ %(e)s).',
+                                   i=_monto(c.igv), e=_monto(round(c.base * IGV, 2))))
             if abs(c.base + c.igv - c.total) > TOL_MONTO:
-                problemas.append(_('El total S/ %(t).2f no es base + IGV.', t=c.total))
+                problemas.append(_('El total S/ %(t)s no es base + IGV.', t=_monto(c.total)))
             justo = round(sum(min(f['facturado'], f['recibido']) * min(f['precio_facturado'], f['precio_oc']) for f in filas), 2)
             diferencia = round(max(0.0, c.base - justo) * (1 + IGV), 2)
-            detalle = '\n'.join('%s · pedido %g · recibido %g · facturado %g · S/ %.2f (OC S/ %.2f)' % (
-                f['sku'], f['pedido'], f['recibido'], f['facturado'], f['precio_facturado'], f['precio_oc']) for f in filas)
+            detalle = '\n'.join('%s · pedido %g · recibido %g · facturado %g · S/ %s (OC S/ %s)' % (
+                f['sku'], f['pedido'], f['recibido'], f['facturado'], _monto(f['precio_facturado']), _monto(f['precio_oc'])) for f in filas)
             if problemas:
                 texto = '\n'.join(problemas)
                 c.write({'estado': 'observado', 'diferencia': diferencia,
                          'resultado': _('NO COINCIDE\n%s\n\nDetalle:\n%s', texto, detalle)})
                 c.excepcion_id = self.env['mys.excepcion.operativa']._registrar(
                     'DIFERENCIA_FACTURA_PROVEEDOR', c.nombre,
-                    _('%(prov)s emitió %(doc)s por S/ %(t).2f para %(oc)s, pero no coincide con lo recibido:\n%(p)s\n'
-                      'Si se pagara tal cual, se pagarían S/ %(d).2f de más.', prov=c.partner_id.name,
-                      doc='%s-%s' % (c.serie, c.numero), t=c.total, oc=c.purchase_id.name, p=texto, d=diferencia),
+                    _('%(prov)s emitió %(doc)s por S/ %(t)s para %(oc)s, pero no coincide con lo recibido:\n%(p)s\n'
+                      'Si se pagara tal cual, se pagarían S/ %(d)s de más.', prov=c.partner_id.name,
+                      doc='%s-%s' % (c.serie, c.numero), t=_monto(c.total), oc=c.purchase_id.name, p=texto, d=_monto(diferencia)),
                     impacto=diferencia, registro=c, opciones='registrar_solo_lo_recibido,rechazar_comprobante')
             else:
                 c.write({'estado': 'conforme', 'diferencia': 0.0, 'resultado': _('COINCIDE: OC = recepción = comprobante.\n%s', detalle)})
@@ -266,7 +267,7 @@ class ComprobanteProveedor(models.Model):
                                                          'res_model': 'account.move', 'res_id': move.id})
             move.action_post()
             c.write({'estado': 'facturado', 'move_id': move.id})
-            c.message_post(body=_('Factura de proveedor %s registrada por S/ %.2f.', move.name, move.amount_total))
+            c.message_post(body=_('Factura de proveedor %s registrada por S/ %s.', move.name, _monto(move.amount_total)))
         return {'type': 'ir.actions.act_window', 'res_model': 'account.move', 'res_id': self[:1].move_id.id,
                 'views': [[False, 'form']]}
 
