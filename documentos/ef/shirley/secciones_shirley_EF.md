@@ -30,7 +30,9 @@ Contenido para el Word (sección 3: dos fichas; sección 4: fila de W6). Revisa:
 | Toyota Yaris 2018+ | 6 | S/ 253,50 | 9 | S/ 75,33 |
 | Hyundai Accent | 1 | S/ 37,39 | 6 | S/ 31,50 |
 | Changan CS35 | 0 | — | 0 | — |
-| **Total** | **39** | **S/ 1 674,76** | **45** | **S/ 406,59** |
+| **Total C** | **39** | **S/ 1 674,76** | **45** | **S/ 406,59** |
+
+En B se compran 32 unidades locales el 16/12 y 6 Yaris el 15/01. El Accent queda fuera de la compra local. El sobrecosto es S/ 1 267,10 en B y S/ 1 299,24 en C.
 
 ## 3. Ficha de Mantenimiento
 
@@ -50,6 +52,6 @@ Contenido para el Word (sección 3: dos fichas; sección 4: fila de W6). Revisa:
 
 | Agente | Archivos | Qué lo activa | Qué recibe | Regla que aplica | Qué entrega y a quién | Parada humana |
 |---|---|---|---|---|---|---|
-| **W6 · Operaciones** (abastecimiento y mantenimiento) | `W6_agente_operaciones.json` (flujo n8n con 9 herramientas: `caso_abastecimiento`, `reposicion_sugerida`, `plazo_reposicion`, `ordenes_compra`, `comprobantes_proveedor`, `movimientos_almacen`, `mantenimiento_equipos`, `excepciones_abiertas`, `escalar_excepcion`) · `system_prompt_operaciones.md` | El orquestador le pasa el caso después de W8, o una persona le pregunta en el chat de Odoo | Demanda de 90 días (W4), conteo físico y fechas de agotamiento (W8), estado de la trimoto | Compra local = 90 días + 15 de reserva − conteo; importación = siguiente ciclo de 90 días. Preventivo cada 180 días o 1 500 km | Propone 39 consolas locales (S/ 1 674,76) y 45 importadas (S/ 406,59), y la trimoto bloqueada. Pasa el caso a W9 (Finanzas) | Compras cotiza y el gerente aprueba la compra. El gerente decide entre el preventivo con transporte externo (S/ 180 + S/ 25) o arriesgar el vehículo |
+| **W6 · Operaciones** (abastecimiento y mantenimiento) | `W6_agente_operaciones.json` (flujo n8n con 9 herramientas: `caso_abastecimiento`, `reposicion_sugerida`, `plazo_reposicion`, `ordenes_compra`, `comprobantes_proveedor`, `movimientos_almacen`, `mantenimiento_equipos`, `excepciones_abiertas`, `escalar_excepcion`) · `system_prompt_operaciones.md` | El orquestador le pasa el caso después de W8, o una persona le pregunta en el chat de Odoo | Demanda de 90 días (W4), conteo físico y fechas de agotamiento (W8), estado de la trimoto | Compra local = 90 días + 15 de reserva − conteo; importación = siguiente ciclo de 90 días. Preventivo cada 180 días o 1 500 km | Calcula con reserva (C) 39 consolas locales (S/ 1 674,76) y 45 importadas (S/ 406,59), y la trimoto bloqueada. Pasa el caso a W9 (Finanzas) | Compras cotiza y el gerente aprueba la compra. El gerente decide entre el preventivo con transporte externo (S/ 180 + S/ 25) o arriesgar el vehículo |
 
 **Límites del agente W6.** Solo usa cifras que entrega una herramienta: si un dato no está en Odoo, responde que no lo tiene. No aprueba compras, no mueve stock y no decide sobre la trimoto. Si Odoo no responde (error 503), no supone que no hay stock. Las ventas por modelo, el stock y los kilómetros son datos simulados. Los precios son reales.

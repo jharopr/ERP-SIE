@@ -67,7 +67,7 @@ MYS tiene **179 modelos de consola** y ninguno sirve para otro vehículo: la de 
 | 5 modelos críticos | 9 | 13 | 14 | 16 | 22 | 22 | **16 (53 %)** |
 | Otros 174 | 11 | 11 | 12 | 14 | 16 | 20 | **14** |
 
-De septiembre a noviembre, la cifra coincide con lo que se observa en las ventas reales (30 a 50 consolas al mes). **5 modelos son la mitad de la demanda**, 61 venden de vez en cuando y **113 no vendieron nada en 6 meses**.
+De septiembre a noviembre, la cifra coincide con lo que se observa en las ventas reales (30 a 50 consolas al mes). **5 modelos son la mitad de la demanda**, 54 venden de vez en cuando y **120 no vendieron nada en 6 meses**.
 
 ---
 
@@ -142,7 +142,7 @@ La trimoto **ACT-TRI-01** tuvo su último preventivo el 01/12/2025, con 1 900 km
 | Hyundai Accent | 6 | estable | A |
 | Changan CS35 | 3 | estable | B |
 
-**Entrega:** "5 modelos son el 53 % de la demanda y 113 no rotan. El 77 % de las consolas se vende con pantalla."
+**Entrega:** "5 modelos son el 53 % de la demanda y 120 no rotan. El 77 % de las consolas se vende con pantalla."
 
 ### 🟢 Logística · W8
 
@@ -206,10 +206,10 @@ Venta en riesgo = consolas que faltarían hasta el 16/03 × S/ 483.
 | Alternativa | Qué implica | Consecuencia |
 |---|---|---|
 | A. Esperar la importación | No gastar nada hoy | Faltan 31 consolas y se ponen en riesgo **S/ 14 973** |
-| **B. Comprar por urgencia** | Rio y Star hoy (S/ 1 383,87), Yaris el 15/01 (S/ 253,50), Accent no | Cubre todo con **S/ 1 267 de sobrecosto** |
-| C. Comprar todo hoy | S/ 1 674,76 | Adelanta Yaris un mes y compra Accent sin necesidad |
+| **B. Comprar por urgencia** | 32 Rio y Star el 16/12 y 6 Yaris el 15/01. Total local S/ 1 637,37 | Pago inicial S/ 1 670,19. Sobrecosto **S/ 1 267,10** |
+| C. Comprar todo hoy | 39 locales por S/ 1 674,76, incluido un Accent de reserva | Pago inicial S/ 1 961,08. Sobrecosto S/ 1 299,24 |
 
-**Recomienda la alternativa B.** Además propone **no importar CS35** ni los 113 modelos que no rotan.
+**Recomienda B.** El pago inicial de B y C incluye S/ 81,32 de adelanto y S/ 205 de servicios. Se excluyen CS35 y los 120 modelos sin ventas de la importación.
 
 > **Decisiones humanas**  
 > El **gerente** aprueba A, B o C y decide sobre la trimoto. **Almacén** valida las −3 unidades. **Finanzas** aprueba la corrección de S/ 230.
@@ -234,7 +234,7 @@ Venta en riesgo = consolas que faltarían hasta el 16/03 × S/ 483.
 | 1 | Orquestador | Toda solicitud de abastecimiento abre un caso | Caso abierto → Comercial |
 | 2 | Comercial W4 | Promedio de 6 meses y ABC | Demanda de 90 días → Logística |
 | 3 | Logística W8 | Conteo frente al ERP; cobertura | 2 modelos críticos, −3 unidades → **Almacén valida** |
-| 4 | Operaciones W6 | Compra local frente a importación | 39 locales y 45 importadas |
+| 4 | Operaciones W6 | Compra local frente a importación | 39 locales con reserva (C), 38 por urgencia (B) y 45 importadas |
 | 5 | Operaciones W6 | 180 días o 1 500 km | Trimoto bloqueada → **gerente decide** |
 | 6 | Finanzas W9 | Conciliar importe, fecha y referencia | −S/ 230 → **Finanzas aprueba**; S/ 17 000 disponibles |
 | 7 | CEO W7 | Sobrecosto frente a venta en riesgo | Recomienda B → **gerente decide**; caso cerrado |
@@ -251,8 +251,8 @@ Venta en riesgo = consolas que faltarían hasta el 16/03 × S/ 483.
 | Ventas por modelo, stock, conteo y saldos | **Sintético** | Demanda, cobertura y caja | Calibrados con los totales reales |
 | Trimoto ACT-TRI-01 | Real declarado; km sintéticos | Regla de disponibilidad | La regla ya está programada en el sistema |
 
-**Ejecución real, simulación y resultados esperados.** Las reglas, el orquestador y los agentes se ejecutan en Odoo y n8n. Las ventas por modelo, el stock y los saldos son simulados. Las cifras de este documento son los **resultados esperados**; se comparan con lo que entregan los agentes.
+**Ejecución real, simulación y resultados esperados.** Las reglas, el orquestador y los agentes se ejecutan en Odoo y n8n. Las ventas por modelo, el stock y los saldos son simulados. Las cifras son resultados esperados que se contrastan con la bitácora del ensayo.
 
-**Uso de IA.** Se usó IA (Claude) para programar, generar los datos y redactar borradores. El grupo revisó las reglas y las cifras.
+**Uso de IA.** Se usó IA (Claude y Codex) para programar, generar los datos y redactar borradores. El grupo debe validar las cifras y la decisión antes de la entrega.
 
 **Documentos relacionados:** `RESPONSABILIDADES_EF.pdf` (quién hace qué y guion del video) y `DATA_A_IMPLEMENTAR.md` (especificación de los datos simulados).

@@ -122,7 +122,7 @@ Orden de los clips, cada uno sin editar:
 | 2:20–2:55 | Shirley | Chat W6 |
 | 2:55–3:25 | Ballack | Chat W9 |
 | 3:25–3:45 | Jharo | Bitácora del caso, paradas humanas |
-| 3:45–5:00 | Darina | Chat W7, decisión B y cierre |
+| 3:45–5:00 | Adrián | Chat W7, decisión B y cierre |
 
 **Checklist**
 1. Importar los 8 clips y colocarlos en ese orden. Recortar silencios y tiempos de carga, sin cambiar la voz.

@@ -22,7 +22,7 @@ Pregunta 1, «¿Qué consolas compro en Perú y cuáles importo?»: tabla por mo
 | Changan CS35 | 0 | S/ 0.00 | 0 | S/ 0.00 |
 | **Total** | **39** | **S/ 1,674.76** | **45** | **S/ 406.59** |
 
-Además menciona el sobrecosto de S/ 1,267.10 y que la trimoto está bloqueada.
+Distingue el sobrecosto de C (39 locales, S/ 1,299.24) del de B (38 locales, S/ 1,267.10). La trimoto está bloqueada.
 
 Pregunta 2, «¿La trimoto puede recoger la compra?»: «no puede, está bloqueada», 380 días y 2,960 km frente a 180 días o 1,500 km, y una tabla con dos alternativas: preventivo S/ 180.00 + transporte externo S/ 25.00 = S/ 205.00, o usar la trimoto sin preventivo (S/ 0.00, con riesgo). Cierra con «Decide el gerente».
 
@@ -65,7 +65,7 @@ Para cubrir la demora de la compra local y los errores de conteo. El ERP decía 
 Está vencida por los dos criterios, días y kilómetros. Si se avería en diciembre, la compra no llega y se pierde la venta que se quería proteger. Por eso la regla la bloquea y la decisión pasa a una persona.
 
 **¿Qué es simulado?**
-Las ventas por modelo, el stock y los km de la trimoto son simulados. Los precios, el catálogo y los cobros son reales. Usar la misma frase que Darina en el cierre.
+Las ventas por modelo, el stock y los km de la trimoto son simulados. Los precios, el catálogo y los cobros son reales. Usar la misma frase que Adrián en el cierre.
 
 ## Recorrido completo en 75 segundos (para el turno individual)
 1. El 16/12 llega una solicitud de abastecimiento y el orquestador abre el caso.
@@ -73,5 +73,5 @@ Las ventas por modelo, el stock y los km de la trimoto son simulados. Los precio
 3. **W8 (Logística):** el conteo da 22 y el ERP decía 25 (−3). Star se agota el 23/12 y Rio el 26/12. Hay S/ 14 973 de venta en riesgo. Almacén valida el ajuste.
 4. **W6 (Operaciones):** 39 consolas en Perú y 45 importadas. La trimoto queda bloqueada (380 días, 2 960 km). Compras cotiza y el gerente aprueba.
 5. **W9 (Finanzas):** −S/ 230 (Yape duplicado y comisión Culqi). Hay S/ 17 000 disponibles: la caja alcanza y el límite es el margen. Finanzas aprueba la corrección.
-6. **W7 (CEO):** presenta A, B y C y recomienda B. S/ 1 267 de sobrecosto protegen S/ 14 973 de venta. El gerente decide.
+6. **W7 (CEO):** presenta A, B y C y recomienda B. S/ 1 267,10 de sobrecosto protegen S/ 14 973 de venta. El gerente decide.
 7. Las ventas por modelo y el stock son simulados. Los precios y los cobros son reales.

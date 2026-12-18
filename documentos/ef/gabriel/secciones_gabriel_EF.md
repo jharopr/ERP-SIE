@@ -4,7 +4,7 @@ Caso: **«La consola que bloquea la venta»**, evento del 16/12/2026. Las cifras
 
 Contenido para el Word (sección 3: ficha Comercial; sección 4: fila de W4; sección 8: fila de contribución). Revisa: Adrián.
 
-> **Cifra corregida.** Los datos cargados dan **120 modelos sin ventas entre junio y noviembre** (y 54 modelos más con ventas ocasionales). Algunos `.md` de la carpeta todavía dicen 113 y 61: son de una versión anterior de los datos. El PDF vigente y el sistema dicen 120. Comprobado con `python documentos/ef/gabriel/verificar_w4.py`.
+> **Cifra corregida.** Los datos cargados dan **120 modelos sin ventas entre junio y noviembre** (y 54 modelos más con ventas ocasionales). El PDF vigente y el sistema dicen 120. Comprobado con `python documentos/ef/gabriel/verificar_w4.py`.
 
 ---
 

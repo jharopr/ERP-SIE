@@ -74,6 +74,70 @@ class CasoAbastecimiento(models.AbstractModel):
         d = mes3 - mes6
         return 'en subida' if d >= 0.5 else 'en bajada' if d <= -0.5 else 'estable'
 
+    @staticmethod
+    def _abast_alternativas(filas, caso, disponible, costo_imp):
+        """Un único plan para Compras, Finanzas, Gerencia y la bitácora del caso."""
+        parametros, fechas = caso['parametros'], caso['fechas']
+        hoy = date.fromisoformat(fechas['decision'])
+        diferida = date.fromisoformat(fechas.get('compra_diferida', '2027-01-15'))
+        adelanto = round(costo_imp * parametros['adelanto_importacion'], 2)
+        servicios = parametros['preventivo'] + parametros['transporte_externo']
+        riesgo = sum(f['venta_en_riesgo'] for f in filas)
+        faltan = sum(f['faltan_hasta_importacion'] for f in filas)
+        con_reserva = [f for f in filas if f['compra_local']]
+        # B cubre faltantes. Si el pedido de enero llegaría tarde, se compra hoy.
+        plazo = parametros['dias_compra_local']
+        faltantes = [f for f in con_reserva if f['faltan_hasta_importacion']]
+        urgentes = [f for f in faltantes if f['estado'] == 'crítico' or
+                    f['cobertura_dias'] <= (diferida - hoy).days + plazo]
+        posteriores = [f for f in faltantes if f not in urgentes]
+
+        def lote(items, fecha, campo='compra_local'):
+            return {'fecha': fecha, 'unidades': sum(f[campo] for f in items),
+                    'costo': round(sum(f['costo_' + campo] for f in items), 2),
+                    'modelos': [{'modelo': f['modelo'], 'unidades': f[campo],
+                                 'costo': f['costo_' + campo]} for f in items]}
+
+        def compra(opcion, descripcion, ahora, despues):
+            local = ahora + despues
+            inicial = lote(ahora, fechas['decision'])
+            siguiente = lote(despues, diferida.isoformat()) if despues else None
+            costo = round(sum(f['costo_compra_local'] for f in local), 2)
+            extra = round(sum(f['compra_local'] * (f['precio_local'] - f['costo_importado'])
+                              for f in local), 2)
+            pago = round(inicial['costo'] + adelanto + servicios, 2)
+            total = round(costo + costo_imp + servicios, 2)
+            return {'opcion': opcion, 'descripcion': descripcion, 'compra_inicial': inicial,
+                    'compra_diferida': siguiente, 'unidades_locales': sum(f['compra_local'] for f in local),
+                    'compra_local': costo, 'pago_hoy': pago, 'total_plan': total, 'sobrecosto': extra,
+                    'venta_protegida': riesgo, 'recomendada': False}
+
+        a = {'opcion': 'A', 'descripcion': 'Esperar sin compra local', 'pago_hoy': 0,
+             'unidades_locales': 0, 'compra_local': 0, 'sobrecosto': 0, 'faltan': faltan,
+             'venta_en_riesgo': riesgo, 'recomendada': False}
+        b = compra('B', 'Comprar por urgencia', urgentes, posteriores)
+        c = compra('C', 'Comprar todo con reserva', con_reserva, [])
+        # Entre los planes financiables que cubren el faltante, minimizar el
+        # sobrecosto y después el pago inicial. Las ventas expuestas no son utilidad.
+        viables = [x for x in (b, c) if x['total_plan'] <= disponible and
+                   x['sobrecosto'] < riesgo and all(f['precio_local'] is not None and
+                   f['cobertura_dias'] >= plazo for f in faltantes)]
+        elegida = min(viables, key=lambda x: (x['sobrecosto'], x['pago_hoy'])) if viables else a
+        elegida['recomendada'] = True
+        if elegida is a:
+            mensaje = ('A: sin faltantes previstos.' if not faltan else
+                       'A: escalar a Gerencia. Revisar caja, costos y plazos antes de comprometer fondos.')
+        else:
+            mensaje = ('{}: S/ {:,.2f} de sobrecosto protegen S/ {:,} de venta estimada. '
+                       'Excluir de la importación los modelos sin rotación o con sobrestock.').format(
+                           elegida['opcion'], elegida['sobrecosto'], riesgo)
+        return {'alternativas': [a, b, c], 'opcion_recomendada': elegida['opcion'],
+                'recomendacion': mensaje, 'persona': 'El gerente decide A, B o C y registra el motivo.',
+                'importacion_bc': lote([f for f in filas if f['importacion']], fechas['llegada_importacion'], 'importacion'),
+                'adelanto_importacion': adelanto, 'saldo_importacion': round(costo_imp - adelanto, 2),
+                'fecha_saldo': fechas.get('saldo_importacion', '2027-03-10'), 'servicios': servicios,
+                'regla_pago': 'En B y C el pago inicial suma la compra local inmediata, el adelanto y los servicios.'}
+
     def _abast_calcular(self):
         caso = self._caso_abast()
         P, criticos = caso['parametros'], caso['criticos']
@@ -126,16 +190,13 @@ class CasoAbastecimiento(models.AbstractModel):
                 'importacion': imp, 'costo_importacion': round(imp * costo, 2)}
         orden = sorted(filas.values(), key=lambda f: (f['cobertura_dias'] is None, f['cobertura_dias'] or 0))
         costo_imp = round(sum(f['costo_importacion'] for f in orden), 2)
-        urgentes = [f for f in orden if f['estado'] == 'crítico']
-        compra_tardia = [f for f in orden if f['estado'] == 'en riesgo' and f['compra_local']]
-        sobrecosto = round(sum(f['compra_local'] * ((f['precio_local'] or 0) - f['costo_importado'])
-                               for f in urgentes + compra_tardia), 2)
-        adelanto = round(costo_imp * P['adelanto_importacion'], 2)
-        pago_hoy = round(sum(f['costo_compra_local'] for f in urgentes) + adelanto + P['preventivo'] + P['transporte_externo'], 2)
         riesgo = sum(f['venta_en_riesgo'] for f in orden)
         caja = caso['caja']
         sistema = sum(c['sistema'] for c in caja['saldos'])
         conciliado = sum(c['conciliado'] for c in caja['saldos'])
+        disponible = conciliado - caja['obligaciones'] - caja['reserva_minima']
+        plan = self._abast_alternativas(orden, caso, disponible, costo_imp)
+        _espera, b, c = plan['alternativas']
         equipo = self.env['maintenance.equipment'].sudo().search([('mys_codigo', '=', caso['trimoto']['codigo'])], limit=1)
         trimoto = dict(caso['trimoto'])
         # Cifras al 16/12/2026 (fecha de la decisión); las alternativas que propone W6 y decide el gerente.
@@ -201,7 +262,7 @@ class CasoAbastecimiento(models.AbstractModel):
                 'proveedores': caso['proveedores'], 'compra_local_unidades': sum(f['compra_local'] for f in orden),
                 'compra_local_costo': round(sum(f['costo_compra_local'] for f in orden), 2),
                 'importacion_unidades': sum(f['importacion'] for f in orden), 'importacion_costo': costo_imp,
-                'sobrecosto_compra_local': sobrecosto,
+                'sobrecosto_compra_local': c['sobrecosto'], 'plan': plan,
                 'regla_sobrecosto': 'Sobrecosto = unidades compradas en Perú × (precio local − costo importado). La compra local '
                                     'cubre hasta que llegue la importación y la importación cubre el ciclo siguiente: no son '
                                     'alternativas por las mismas unidades, así que sus costos no se restan entre sí.',
@@ -215,21 +276,12 @@ class CasoAbastecimiento(models.AbstractModel):
                 'saldos': caja['saldos'], 'total_sistema': sistema, 'total_conciliado': conciliado,
                 'diferencia': conciliado - sistema, 'causas': caja['diferencias'],
                 'obligaciones': caja['obligaciones'], 'reserva_minima': caja['reserva_minima'],
-                'disponible': conciliado - caja['obligaciones'] - caja['reserva_minima'],
+                'disponible': disponible,
                 'regla': 'Cada cobro debe coincidir en importe, fecha y referencia.',
                 'persona': 'Finanzas aprueba la corrección antes de usar el saldo.',
-                'adelanto_importacion': adelanto, 'saldo_importacion': round(costo_imp - adelanto, 2),
-                'sobrecosto_compra_local': sobrecosto, 'pago_16_12': pago_hoy},
-            'ceo': {
-                'alternativas': [
-                    {'opcion': 'A', 'descripcion': 'Esperar la importación', 'pago_hoy': 0, 'venta_en_riesgo': riesgo},
-                    {'opcion': 'B', 'descripcion': 'Comprar en Perú los críticos hoy y los en riesgo antes de agotarse',
-                     'pago_hoy': pago_hoy, 'sobrecosto': sobrecosto, 'venta_protegida': riesgo, 'recomendada': True},
-                    {'opcion': 'C', 'descripcion': 'Comprar todo en Perú hoy',
-                     'compra_local': round(sum(f['costo_compra_local'] for f in orden), 2)}],
-                'recomendacion': 'B: S/ {:,.2f} de sobrecosto protegen S/ {:,} de venta. No importar los modelos sin rotación '
-                                 'ni los que tienen sobrestock.'.format(sobrecosto, riesgo),
-                'persona': 'El gerente decide A, B o C.'},
+                'adelanto_importacion': plan['adelanto_importacion'], 'saldo_importacion': plan['saldo_importacion'],
+                'sobrecosto_compra_local': b['sobrecosto'], 'pago_16_12': b['pago_hoy'], 'plan': plan},
+            'ceo': plan,
         }
 
     @api.model
