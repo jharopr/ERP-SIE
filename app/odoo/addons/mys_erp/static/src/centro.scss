@@ -107,8 +107,10 @@
         .ia_aviso { padding:7px 20px; color:#9f3525; }
         form { border:1px solid #d8d3ce; border-radius:12px; margin:0 18px 18px; padding:9px 12px;
             &:focus-within { border-color:var(--ia); }
-            textarea { flex:1; resize:none; padding:4px; outline:none; border:0; min-width:0; background:transparent; }
-            button { color:white; background:var(--ia); width:36px; height:36px; border-radius:9px; text-align:center; }
+            display:flex; align-items:flex-end; gap:10px;
+            textarea { flex:1; resize:none; padding:6px 4px; outline:none; border:0; min-width:0; background:transparent;
+                field-sizing:content; min-height:3em; max-height:40vh; overflow-y:auto; font-size:14px; line-height:1.5; color:#282b32; }
+            button { flex:none; color:white; background:var(--ia); width:36px; height:36px; border-radius:9px; text-align:center; }
         }
     }
     .ia_actividad { padding:18px 22px;
@@ -146,4 +148,86 @@
             color:#fff; font-size:10px; line-height:18px; font-weight:700; &.urgente { background:#b92331; } }
         &:hover { border-color:#b92331 !important; i { color:#b92331; } }
     }
+}
+
+/* ---------- Caso desde el problema del gerente: propuesta del CEO y tarjeta del caso ---------- */
+.mys_workspace.mys_centro {
+    .ia_propuesta { margin-top:12px; padding:14px 16px; border:1px solid #e7dccd; border-left:4px solid var(--ia); border-radius:10px;
+        background:#fdfaf6; font-size:13px; color:#353a43;
+        > b { display:block; font-size:14px; margin-bottom:6px; color:#282b32; }
+        p { margin:0 0 6px; }
+        ul { margin:0 0 8px; padding-left:18px; li { margin-bottom:3px; } small { color:#8b8279; } }
+        .ia_propuesta_nota { color:#6f6259; font-size:12px; }
+        .ia_abrir { margin-top:4px; background:var(--ia); color:#fff; border-radius:8px; padding:8px 16px; font-weight:600;
+            i { margin-right:6px; } &:disabled { opacity:.6; } }
+        .ia_abierto { display:inline-block; margin-top:4px; color:#387354; font-weight:600; i { margin-right:4px; } }
+    }
+    .ia_caso_card { margin:0 0 16px; padding:12px 14px; border:1px solid #e7e2db; border-left:4px solid var(--ia); border-radius:10px;
+        background:#fff; font-size:12.5px; line-height:1.4;
+        > b { display:block; font-size:14px; margin:2px 0 6px; color:#282b32; }
+        p { margin:0 0 6px; }
+        .ia_cita { color:#6f6259; font-style:italic; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+        .ia_espera { color:#a86a12; i { margin-right:4px; } }
+        .ia_link { padding:0; }
+        &.vacio { border-left-color:#d8d1c8; color:#6f6259; }
+    }
+}
+.mys_case_solicitud { margin:6px 0 0; padding:8px 12px; border-left:3px solid #b92331; background:#faf6f2; font-style:italic;
+    color:#4a4540; font-size:13px; i { color:#b92331; margin-right:4px; } }
+
+/* ---------- Orquestador en vivo: mapa de agentes y pasos reproducidos ---------- */
+@keyframes ia-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(152,98,24,.45); } 50% { box-shadow:0 0 0 7px rgba(152,98,24,0); } }
+@keyframes ia-espera { 0%,100% { box-shadow:0 0 0 0 rgba(168,106,18,.5); } 50% { box-shadow:0 0 0 6px rgba(168,106,18,0); } }
+@keyframes ia-viaje { from { left:-30%; } to { left:100%; } }
+@keyframes ia-entra { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@keyframes ia-escribe { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+@keyframes ia-mano { 0%,100% { transform:rotate(0); } 50% { transform:rotate(-14deg); } }
+.mys_workspace.mys_centro .ia_recorrido { margin-top:16px; background:#fff; border:1px solid #e7e2db; border-radius:14px; padding:18px 22px;
+    > header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:14px;
+        h2 { font-size:18px; margin:2px 0 0; small { font-size:13px; color:#8b8279; font-weight:400; } } }
+    .ia_rec_ctrl { display:flex; gap:8px; button { border:1px solid #e7e2db; border-radius:8px; padding:6px 11px; font-size:12px; color:#5d5650; background:#fff;
+        &:hover:not(:disabled) { border-color:#986218; color:#986218; } &:disabled { opacity:.45; } i { margin-right:4px; } } }
+    .ia_mapa { list-style:none; display:flex; align-items:center; padding:0; margin:0 0 16px; overflow-x:auto; }
+    .nodo { flex:0 0 auto; min-width:92px; text-align:center; border:1.5px solid #e2dcd4; border-radius:12px; padding:9px 8px; background:#faf8f5;
+        color:#9a928a; transition:all .35s ease;
+        i { display:block; font-size:16px; margin-bottom:3px; } b { display:block; font-size:13px; color:inherit; }
+        span { display:block; font-size:10.5px; line-height:1.2; max-width:110px; }
+        &.orq { background:#282b32; border-color:#282b32; color:#d9d3cc; b { color:#fff; } }
+        &.orq.activo { animation:ia-pulso 1s ease-in-out infinite; }
+        &.activo { border-color:#986218; color:#986218; background:#fdf6ec; animation:ia-pulso 1s ease-in-out infinite; transform:translateY(-2px); }
+        &.ok { border-color:#387354; color:#387354; background:#eef6f0; }
+        &.espera { border-color:#a86a12; color:#a86a12; background:#fdf3e2; animation:ia-espera 1.6s ease-in-out infinite; }
+    }
+    .flecha { flex:1 1 18px; min-width:18px; height:3px; background:#e2dcd4; position:relative; overflow:hidden; border-radius:2px;
+        span { position:absolute; top:0; bottom:0; width:30%; left:-30%; background:#986218; }
+        &.fluye span { animation:ia-viaje .6s linear infinite; } }
+    .ia_rec_pasos { max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
+    .ia_rec_orq { font-size:12.5px; color:#6f6259; padding:6px 10px; border-left:3px solid #282b32; background:#f6f4f1; border-radius:6px;
+        animation:ia-entra .35s ease both; i { margin-right:4px; } &.activo { background:#efe9e1; } }
+    .ia_rec_agente { border:1px solid #ebe4dc; border-left:4px solid #387354; border-radius:10px; padding:10px 14px; font-size:12.5px; line-height:1.45;
+        animation:ia-entra .35s ease both;
+        header { display:flex; justify-content:space-between; gap:10px; margin-bottom:4px; b { font-size:13.5px; color:#282b32; } }
+        p { margin:2px 0; color:#4a4540; animation:ia-escribe .5s steps(28, end) both; b { color:#8b8279; font-weight:600; margin-right:6px; } }
+        .ia_rec_titular { color:#282b32; font-weight:600; }
+        details { margin-top:4px; font-size:12px; color:#986218; p { animation:none; color:#4a4540; } }
+        .ia_rec_estado { font-size:11px; padding:2px 8px; border-radius:10px; background:#eef6f0; color:#387354; white-space:nowrap; }
+        .ia_rec_fase { font-size:11px; color:#986218; white-space:nowrap; }
+        .ia_rec_barra { height:3px; background:#f1ece5; border-radius:2px; margin:2px 0 6px; overflow:hidden;
+            span { display:block; height:100%; background:#986218; transition:width .45s ease; } }
+        &.activo { border-left-color:#986218; background:#fffaf3; }
+        &.espera, &.bloqueado { border-left-color:#a86a12; .ia_rec_estado { background:#fdf3e2; color:#a86a12; } }
+    }
+    .ia_rec_espera { display:flex; gap:12px; margin-top:12px; padding:12px 14px; border-radius:10px; background:#fdf6e9; border:1px solid #f0dcb4;
+        animation:ia-entra .35s ease both;
+        > i { font-size:22px; color:#a86a12; animation:ia-mano 1.4s ease-in-out infinite; }
+        b { color:#7a4d0c; } p { margin:2px 0 8px; color:#5d4a2c; font-size:13px; }
+        .ia_rec_acciones { display:flex; flex-wrap:wrap; gap:8px; align-items:center; input { max-width:280px; font-size:12.5px; } small { color:#8b8279; } } }
+    .ia_rec_btn { background:#986218; color:#fff; border-radius:8px; padding:7px 13px; font-size:12.5px; font-weight:600;
+        &.sec { background:#fff; color:#986218; border:1px solid #986218; } &:disabled { opacity:.5; } }
+    .ia_rec_fin { margin-top:12px; padding:10px 14px; border-radius:10px; background:#eef6f0; color:#2e5f45; font-size:13px; animation:ia-entra .35s ease both;
+        i { margin-right:6px; } }
+    .ia_rec_nota { display:block; margin-top:10px; font-size:11px; color:#9a928a; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mys_workspace.mys_centro .ia_recorrido * { animation:none !important; transition:none !important; }
 }

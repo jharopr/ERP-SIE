@@ -42,7 +42,21 @@ with mock.patch.object(MailMail, 'send', lambda self, *a, **k: True):
     Caso.sudo().search([('tipo', '=', 'abastecimiento')]).unlink()          # se revierte al final
     hito('el vendedor no puede abrir la solicitud de abastecimiento',
          falla(AccessError, lambda: Caso.with_user(vendedor).action_solicitar_abastecimiento()))
-    caso = Caso.browse(Caso.with_user(gerente).action_solicitar_abastecimiento()['res_id'])
+    # El gerente plantea el problema al Agente CEO: el chat propone abrir el caso, pero no lo crea.
+    from odoo.addons.mys_erp.models.centro import PROBLEMA_GERENTE as problema
+    panel = env['mys.ia.hilo'].with_user(gerente)._panel('ceo', 30, None, None, problema)
+    propuesta = panel.get('propuesta') or {}
+    hito('el problema del gerente hace que el CEO proponga abrir el caso, sin crearlo',
+         [m['codigo'] for m in propuesta.get('modelos_que_se_agotan_antes', [])] == ['MSCA1219', 'MSK0545', 'MST181']
+         and not Caso.sudo().search_count([('tipo', '=', 'abastecimiento')]),
+         [m['codigo'] for m in propuesta.get('modelos_que_se_agotan_antes', [])])
+    hito('la sugerencia del CEO es el problema de negocio, sin códigos', panel['sugerencia'] == problema, panel['sugerencia'])
+    caso = Caso.browse(Caso.with_user(gerente).action_solicitar_abastecimiento(problema)['res_id'])
+    hito('el gerente confirma: la solicitud queda en el caso y en el primer paso de la bitácora',
+         caso.solicitud == problema and problema in (caso.paso_ids.sorted('secuencia')[:1].entrada or ''), caso.codigo)
+    panel = env['mys.ia.hilo'].with_user(gerente)._panel('ceo', 30, None, None, '¿Qué falta para decidir y quién debe actuar?')
+    hito('el CEO responde sobre ese caso sin que el gerente escriba el código',
+         (panel['caso'] or {}).get('id') == caso.id and not panel.get('propuesta'), (panel['caso'] or {}).get('codigo'))
     hito('1 · el evento abre el caso, W4 cumple y se detiene en Logística (W8) esperando a Almacén',
          caso.tipo == 'abastecimiento' and caso.etapa == 'a_logistica' and caso.estado == 'espera', (caso.etapa, caso.estado))
     hito('el vendedor no puede validar el conteo', falla(AccessError, lambda: caso.with_user(vendedor).action_validar_conteo()))
@@ -130,6 +144,11 @@ def parte_a(c):
     comprobar('sobrecosto de la alternativa B', fin['sobrecosto_compra_local'], 1267.10)
     comprobar('pago del 16/12', fin['pago_16_12'], 1670.19)
     comprobar('saldo de la importación', fin['saldo_importacion'], 325.27)
+    er = fin['estado_resultados']
+    comprobar('estado de resultados: ventas, consolas, pantallas', (er['ingresos'], round(er['costo_consolas_local']),
+              round(er['costo_pantallas'])), (14973, 1337, 4373))
+    comprobar('estado de resultados: margen bruto y utilidad operativa', (round(er['margen_bruto']), round(er['utilidad_operativa'])),
+              (9264, 9059))
     print(' W7 · CEO')
     alt = {a['opcion']: a for a in ceo['alternativas']}
     comprobar('Mismo plan en Operaciones, Finanzas y CEO', ope['plan'] == fin['plan'] == ceo, True)

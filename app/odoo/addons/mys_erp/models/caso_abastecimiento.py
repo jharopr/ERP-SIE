@@ -138,6 +138,42 @@ class CasoAbastecimiento(models.AbstractModel):
                 'fecha_saldo': fechas.get('saldo_importacion', '2027-03-10'), 'servicios': servicios,
                 'regla_pago': 'En B y C el pago inicial suma la compra local inmediata, el adelanto y los servicios.'}
 
+    def _abast_resultados(self, filas, caso, sobrecosto):
+        """Estado de resultados estimado de comprar en Perú (B) frente a esperar (A), solo por las consolas que faltarían.
+
+        Ingresos = venta en riesgo. Del total, la parte que se vende con pantalla sale del valor por consola faltante:
+        (valor − consola sola) ÷ (kit − consola sola) = 77 %. Costo = consolas al precio local + pantallas a su costo importado.
+        Gastos = preventivo y transporte externo. No incluye instalación (sin dato de costo) ni IGV.
+        """
+        P = caso['parametros']
+        kit, sola, valor = P['venta_kit'], P['venta_consola_sola'], caso['valor_por_consola_faltante']
+        con_pantalla = (valor - sola) / (kit - sola)
+        faltan = sum(f['faltan_hasta_importacion'] for f in filas)
+        kits = faltan * con_pantalla
+        cat = self.env['product.category'].sudo().search([('name', '=', 'Pantallas Android')], limit=1)
+        # Solo las pantallas del caso (las que compra el importador del caso), no las de otros escenarios de prueba.
+        pantallas = self.env['product.product'].sudo().with_context(active_test=False).search(
+            [('categ_id', '=', cat.id), ('seller_ids.partner_id.name', '=', caso['proveedores']['importador'])])
+        costo_pantalla = round(sum(pantallas.mapped('standard_price')) / len(pantallas), 2) if pantallas else 0
+        ingresos = sum(f['venta_en_riesgo'] for f in filas)
+        costo_consolas = round(sum(f['faltan_hasta_importacion'] * (f['precio_local'] or 0) for f in filas), 2)
+        costo_pantallas = round(kits * costo_pantalla, 2)
+        margen = round(ingresos - costo_consolas - costo_pantallas, 2)
+        gastos = P['preventivo'] + P['transporte_externo']
+        utilidad = round(margen - gastos, 2)
+        return {
+            'alcance': 'Estimación de B frente a A, solo por las %s consolas que faltarían hasta la importación. '
+                       'Con A esas ventas se pierden: su utilidad es 0.' % faltan,
+            'consolas': faltan, 'kits_con_pantalla': round(kits, 2), 'porcentaje_con_pantalla': round(con_pantalla, 4),
+            'ingresos': ingresos, 'costo_consolas_local': costo_consolas,
+            'costo_pantallas': costo_pantallas, 'costo_promedio_pantalla': costo_pantalla,
+            'margen_bruto': margen, 'margen_bruto_pct': round(margen / ingresos, 4) if ingresos else 0,
+            'gastos_operativos': gastos, 'utilidad_operativa': utilidad,
+            'sobrecosto_b': sobrecosto, 'utilidad_por_sol_de_sobrecosto': round(utilidad / sobrecosto, 2) if sobrecosto else None,
+            'no_incluye': 'Costo de instalación (sin dato), IGV y las consolas que sobran en B (quedan como inventario, no son gasto). '
+                          'Los S/ 150 del Yape duplicado corrigen un cobro, no son gasto; la comisión de S/ 80 sí es gasto financiero.',
+            'regla': 'Utilidad operativa = ventas protegidas − costo de consolas locales − costo de pantallas − preventivo y transporte.'}
+
     def _abast_calcular(self):
         caso = self._caso_abast()
         P, criticos = caso['parametros'], caso['criticos']
@@ -197,6 +233,7 @@ class CasoAbastecimiento(models.AbstractModel):
         disponible = conciliado - caja['obligaciones'] - caja['reserva_minima']
         plan = self._abast_alternativas(orden, caso, disponible, costo_imp)
         _espera, b, c = plan['alternativas']
+        plan['estado_resultados'] = self._abast_resultados(orden, caso, b['sobrecosto'])
         equipo = self.env['maintenance.equipment'].sudo().search([('mys_codigo', '=', caso['trimoto']['codigo'])], limit=1)
         trimoto = dict(caso['trimoto'])
         # Cifras al 16/12/2026 (fecha de la decisión); las alternativas que propone W6 y decide el gerente.
@@ -280,7 +317,8 @@ class CasoAbastecimiento(models.AbstractModel):
                 'regla': 'Cada cobro debe coincidir en importe, fecha y referencia.',
                 'persona': 'Finanzas aprueba la corrección antes de usar el saldo.',
                 'adelanto_importacion': plan['adelanto_importacion'], 'saldo_importacion': plan['saldo_importacion'],
-                'sobrecosto_compra_local': b['sobrecosto'], 'pago_16_12': b['pago_hoy'], 'plan': plan},
+                'sobrecosto_compra_local': b['sobrecosto'], 'pago_16_12': b['pago_hoy'],
+                'estado_resultados': plan['estado_resultados'], 'plan': plan},
             'ceo': plan,
         }
 

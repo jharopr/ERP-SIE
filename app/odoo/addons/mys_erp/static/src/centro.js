@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, onWillStart, useState, useRef, onPatched, onMounted, markup } from '@odoo/owl';
+import { Component, onWillStart, onWillUnmount, useState, useRef, onPatched, onMounted, markup } from '@odoo/owl';
 import { registry } from '@web/core/registry';
 import { rpc } from '@web/core/network/rpc';
 import { useBus, useService } from '@web/core/utils/hooks';
@@ -16,8 +16,10 @@ function enLinea(t) {
 function celdas(linea) {
     return linea.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
 }
+// Acepta tablas con o sin barras laterales («Modelo | Días» o «| Modelo | Días |»).
+const FILA = /\S\s*\|\s*\S|^\s*\|.*\|\s*$/;
 function esTabla(lineas, i) {
-    return /^\s*\|.*\|\s*$/.test(lineas[i]) && i + 1 < lineas.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lineas[i + 1]);
+    return FILA.test(lineas[i]) && i + 1 < lineas.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lineas[i + 1]);
 }
 function markdownAHtml(texto) {
     const lineas = (texto || '').replace(/\r\n/g, '\n').split('\n');
@@ -35,7 +37,7 @@ function markdownAHtml(texto) {
             const cab = celdas(linea), alinear = celdas(lineas[i + 1]).map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : 'left');
             let html = '<div class="ia_tabla"><table><thead><tr>' + cab.map((c, k) => '<th style="text-align:' + (alinear[k] || 'left') + '">' + enLinea(c) + '</th>').join('') + '</tr></thead><tbody>';
             i += 2;
-            while (i < lineas.length && /^\s*\|.*\|\s*$/.test(lineas[i])) {
+            while (i < lineas.length && FILA.test(lineas[i])) {
                 html += '<tr>' + celdas(lineas[i]).map((c, k) => '<td style="text-align:' + (alinear[k] || 'left') + '">' + enLinea(c) + '</td>').join('') + '</tr>';
                 i++;
             }
@@ -221,7 +223,11 @@ class Chat extends Component {
             } else if (r.code) {
                 Object.assign(this.state.session.agent, {enabled:false, code:r.code, message:r.message});
             }
-            chat.messages.push({id:id+1, role:r.ok ? 'agent' : 'error', text:r.message, fuentes:r.fuentes, fecha:new Date().toLocaleString("es-PE", {dateStyle:"short", timeStyle:"short"})});
+            // Si el CEO propone abrir el caso, la respuesta lleva la propuesta y la solicitud del gerente: el caso
+            // solo se abre cuando el gerente pulsa «Abrir caso» (la IA no crea registros).
+            chat.messages.push({id:id+1, role:r.ok ? 'agent' : 'error', text:r.message, fuentes:r.fuentes,
+                propuesta:r.ok ? r.propuesta || null : null, solicitud:message,
+                fecha:new Date().toLocaleString("es-PE", {dateStyle:"short", timeStyle:"short"})});
             if (r.ok && agente === this.clave && this.chat.conversation === r.conversation) await this.cargar(null, chat.contexto);
         } catch(e) {
             chat.messages.push({id:id+1, role:'error', text:e.data?.message || 'El agente no pudo responder.'});
@@ -232,6 +238,32 @@ class Chat extends Component {
     }
     keydown(ev) {
         if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); this.send(); }
+    }
+    fecha(iso) {
+        if (!iso) return 'después de la llegada de la importación';
+        const [a, m, d] = String(iso).slice(0, 10).split('-');
+        return `${d}/${m}/${a}`;
+    }
+    dias(n) { return n === null || n === undefined ? '—' : Number(n).toLocaleString('es-PE', {maximumFractionDigits:1}) + ' días'; }
+    async abrirCaso(msg) {
+        // El gerente confirma su propia solicitud: el orquestador abre el caso con ese texto y llama a Comercial (W4).
+        if (msg.abriendo || msg.abierto) return;
+        msg.abriendo = true;
+        msg.errorCaso = '';
+        try {
+            const r = await rpc('/mys/caso', {accion:'solicitar_abastecimiento', solicitud:msg.solicitud});
+            const caso = r.caso;
+            msg.abierto = caso ? `${caso.codigo} · ${caso.nombre.split(' · ')[0]}` : 'Caso abierto';
+            this.env.bus.trigger('MYS:CASO', caso?.id);
+            this.chat.contexto = caso ? {model:'mys.caso', id:caso.id} : null;
+            await this.cargar(null, this.chat.contexto);
+            // Lleva la vista al recorrido animado del orquestador, que empieza a reproducirse.
+            setTimeout(() => document.querySelector('.ia_recorrido')?.scrollIntoView({behavior:'smooth', block:'start'}), 300);
+        } catch (e) {
+            msg.errorCaso = e.data?.message || e.message;
+        } finally {
+            msg.abriendo = false;
+        }
     }
 }
 
@@ -293,13 +325,146 @@ class MysAgentBubble extends Chat {
 }
 WebClient.components = {...WebClient.components, MysAgentBubble};
 
+// ---------------------------------------------------------------------------------------------------------------
+// Recorrido del orquestador en vivo. Odoo ejecuta y registra cada paso (la evidencia); esta vista los REPRODUCE uno
+// a uno, con animación, a un ritmo legible (≈1,5 s por agente, 0,6 s por traspaso del orquestador). No inventa pasos:
+// solo muestra los que devuelve /mys/caso. Consulta el caso cada 3 s, así que lo que hace otra persona en su sesión
+// (Almacén, Finanzas, el gerente) reanuda la animación en todas las pantallas.
+const RUTA_ABAST = [
+    ['a_comercial', 'W4', 'Comercial', 'fa-handshake-o'], ['a_logistica', 'W8', 'Logística', 'fa-truck'],
+    ['a_compra', 'W6', 'Operaciones · compra', 'fa-cogs'], ['a_mantenimiento', 'W6', 'Operaciones · trimoto', 'fa-wrench'],
+    ['a_finanzas', 'W9', 'Finanzas', 'fa-university'], ['a_ceo', 'W7', 'CEO', 'fa-line-chart'],
+];
+const FASES = ['Recibe los datos', 'Aplica la regla', 'Entrega el resultado'];
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const recortar = (t, n=170) => !t ? '' : t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t;
+
+class Recorrido extends Component {
+    static template = 'mys.Recorrido';
+    static props = ['*'];
+    setup() {
+        this.FASES = FASES;
+        this.recortar = recortar;
+        this.state = useState({caso:null, vistos:0, activo:-1, fase:0, motivo:'', error:'', ocupado:false});
+        this.lista = useRef('lista');
+        this.vivo = true;
+        this.reducido = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        onWillStart(() => this.cargar(true));
+        onMounted(() => { this.timer = setInterval(() => this.cargar(), 3000); });
+        onWillUnmount(() => { this.vivo = false; clearInterval(this.timer); });
+        onPatched(() => { const el = this.lista.el; if (el && this.state.activo >= 0) el.scrollTop = el.scrollHeight; });
+        useBus(this.env.bus, 'MYS:CASO', () => this.cargar());
+    }
+    async cargar(inicial=false) {
+        if (this.cargando || !this.vivo) return;
+        this.cargando = true;
+        try {
+            this.recibir((await rpc('/mys/caso', {tipo:'abastecimiento'})).caso, inicial);
+        } catch (e) {
+            this.state.error = e.data?.message || e.message;
+        } finally {
+            this.cargando = false;
+        }
+    }
+    recibir(caso, inicial=false) {
+        caso = caso && caso.tipo === 'abastecimiento' ? caso : null;
+        const otro = (caso && caso.id) !== (this.state.caso && this.state.caso.id);
+        this.state.caso = caso;
+        if (!caso) { this.state.vistos = 0; return; }
+        // Al entrar con un caso ya avanzado se muestra lo hecho al instante; un caso nuevo se reproduce desde el inicio.
+        if (otro) this.state.vistos = inicial ? caso.pasos.length : 0;
+        this.reproducir();
+    }
+    async reproducir() {
+        if (this.reproduciendo) return;
+        this.reproduciendo = true;
+        const gen = this.gen = (this.gen || 0) + 1;     // «Repetir» o «Ver al instante» cambian la generación y la cortan
+        try {
+            while (this.vivo && gen === this.gen && this.state.caso && this.state.vistos < this.state.caso.pasos.length) {
+                const i = this.state.vistos, p = this.state.caso.pasos[i];
+                if (this.reducido) { this.state.vistos = this.state.caso.pasos.length; break; }
+                this.state.activo = i;
+                const agente = p.actor !== 'orquestador';
+                for (let f = 1; f <= (agente ? 3 : 1); f++) {
+                    this.state.fase = f;
+                    await esperar(agente ? 520 : 600);
+                    if (gen !== this.gen) return;
+                }
+                this.state.vistos = i + 1;
+                this.state.activo = -1;
+                this.state.fase = 0;
+                await esperar(140);
+            }
+        } finally {
+            if (gen === this.gen) this.reproduciendo = false;
+        }
+    }
+    repetir() {
+        this.gen = (this.gen || 0) + 1;
+        this.reproduciendo = false;
+        this.state.activo = -1;
+        this.state.vistos = 0;
+        this.reproducir();
+    }
+    alInstante() {
+        this.gen = (this.gen || 0) + 1;
+        this.reproduciendo = false;
+        this.state.activo = -1;
+        this.state.fase = 0;
+        this.state.vistos = this.state.caso ? this.state.caso.pasos.length : 0;
+    }
+    get pasos() {
+        const c = this.state.caso;
+        if (!c) return [];
+        const n = this.state.activo >= 0 ? this.state.activo + 1 : this.state.vistos;
+        return c.pasos.slice(0, n).map((p, i) => ({...p, idx:i, activo:i === this.state.activo}));
+    }
+    get terminado() { return this.state.caso && this.state.activo < 0 && this.state.vistos >= this.state.caso.pasos.length; }
+    get nodos() {
+        const visibles = this.pasos, actual = visibles.find(p => p.activo);
+        return RUTA_ABAST.map(([clave, codigo, nombre, icono]) => {
+            const hechos = visibles.filter(p => p.actor === 'agente' && p.etapa === clave && !p.activo);
+            const ultimo = hechos[hechos.length - 1];
+            let estado = 'pendiente';
+            if (actual && actual.actor === 'agente' && actual.etapa === clave) estado = 'activo';
+            else if (ultimo) estado = ultimo.estado === 'ok' ? 'ok' : 'espera';
+            // El orquestador registra su traspaso con la etapa de destino: esa flecha «viaja».
+            const fluye = !!(actual && actual.actor === 'orquestador' && actual.etapa === clave);
+            return {clave, codigo, nombre, icono, estado, fluye};
+        });
+    }
+    get orquestadorActivo() { const a = this.pasos.find(p => p.activo); return !!(a && a.actor === 'orquestador'); }
+    get espera() { return this.terminado && this.state.caso.estado === 'espera' ? this.state.caso.pendiente : ''; }
+    async accion(nombre) {
+        const c = this.state.caso;
+        const conMotivo = nombre.startsWith('decidir_') || nombre.startsWith('trimoto_');
+        if (!c || this.state.ocupado) return;
+        if (conMotivo && !this.state.motivo.trim()) { this.state.error = 'Escribe el motivo de la decisión.'; return; }
+        this.state.ocupado = true;
+        this.state.error = '';
+        try {
+            const r = await rpc('/mys/caso', {caso_id:c.id, accion:nombre, motivo:conMotivo ? this.state.motivo.trim() : null});
+            this.state.motivo = '';
+            this.recibir(r.caso);
+            this.env.bus.trigger('MYS:CASO_CAMBIO', c.id);
+        } catch (e) {
+            this.state.error = e.data?.message || e.message;
+        } finally {
+            this.state.ocupado = false;
+        }
+    }
+}
+
 class Centro extends Chat {
     static template = 'mys.Centro';
     static props = ['*'];
+    static components = { Recorrido };
     setup() {
         super.setup();
         // La campana solo muestra cuántas alertas hay; se ven y se resuelven en la Vista general.
         this.alertas = useState({resumen:null});
+        // Una persona actuó desde el recorrido (validar, aprobar, decidir): se actualizan la tarjeta y la sugerencia.
+        useBus(this.env.bus, 'MYS:CASO_CAMBIO', () => this.cargar(null, this.chat.contexto));
     }
     async cargarAlertas() {
         try {

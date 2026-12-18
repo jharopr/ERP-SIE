@@ -70,7 +70,7 @@ $mys-ink: #282b32;
     .mys_typing { display: flex; gap: 4px; padding: 14px 16px;
         span { width: 7px; height: 7px; border-radius: 50%; background: #b7a99c; animation: mys_dots 1.2s infinite; &:nth-child(2) { animation-delay: .15s; } &:nth-child(3) { animation-delay: .3s; } } }
     .mys_agent_input { display: flex; gap: 8px; align-items: flex-end; padding: 12px; border-top: 1px solid #efe9e2; background: #fff;
-        textarea { flex: 1; min-width: 0; resize: none; max-height: 110px; border: 1px solid #e1d9d2; border-radius: 12px; padding: 10px 12px; font-size: 12px; &:focus { outline: none; border-color: $mys-red; box-shadow: 0 0 0 3px #f8eceb; } }
+        textarea { flex: 1; min-width: 0; resize: none; field-sizing: content; min-height: 2.6em; max-height: 35vh; overflow-y: auto; line-height: 1.5; border: 1px solid #e1d9d2; border-radius: 12px; padding: 10px 12px; font-size: 13px; &:focus { outline: none; border-color: $mys-red; box-shadow: 0 0 0 3px #f8eceb; } }
         .btn { width: 40px; height: 40px; border-radius: 12px; padding: 0; flex-shrink: 0; } }
 }
 @keyframes mys_rise { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }

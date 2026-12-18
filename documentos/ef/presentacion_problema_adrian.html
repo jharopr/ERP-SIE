@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G7 · La consola que bloquea la venta</title>
+<style>
+  :root {
+    --rojo: #b92331; --rojo-suave: #f8eceb; --tinta: #282b32; --gris: #6f6259; --gris2: #8b8279;
+    --linea: #e7e2db; --fondo: #fbf9f7; --verde: #387354; --ambar: #a86a12;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #1c1d21; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--tinta); }
+  .escenario { position: fixed; inset: 0; display: grid; place-items: center; }
+  .lamina {
+    position: absolute; width: 1280px; height: 720px; background: var(--fondo); padding: 64px 80px 56px;
+    display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity .45s ease;
+    transform-origin: center center;
+  }
+  .lamina.activa { opacity: 1; pointer-events: auto; }
+  .franja { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--rojo); }
+  .pie { position: absolute; left: 80px; right: 80px; bottom: 24px; display: flex; justify-content: space-between;
+         font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gris2); }
+  .etiqueta { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--rojo); margin-bottom: 14px; }
+  h1 { font-size: 64px; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: 44px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; margin-bottom: 28px; }
+  p.sub { font-size: 24px; color: var(--gris); line-height: 1.45; max-width: 960px; }
+  .rojo { color: var(--rojo); }
+  .fuente { font-size: 14px; color: var(--gris2); margin-top: auto; }
+  .marca { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+           padding: 3px 8px; border-radius: 4px; margin-left: 8px; vertical-align: middle; }
+  .real { background: #e6f0ea; color: var(--verde); }
+  .sint { background: #f6ecd9; color: var(--ambar); }
+
+  /* aparición paso a paso */
+  .paso { opacity: 0; transform: translateY(14px); transition: opacity .4s ease, transform .4s ease; }
+  .paso.visible { opacity: 1; transform: none; }
+
+  /* portada */
+  .portada { justify-content: center; }
+  .portada h1 { font-size: 84px; margin: 8px 0 26px; }
+  .portada .datos { display: flex; gap: 48px; margin-top: 44px; font-size: 20px; color: var(--gris); }
+  .portada .datos b { display: block; color: var(--tinta); font-size: 22px; }
+
+  /* cifras */
+  .cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 8px; }
+  .cifra { background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 26px 24px; }
+  .cifra .v { white-space: nowrap; font-size: 40px; font-weight: 800; letter-spacing: -.02em; }
+  .cifra .t { font-size: 18px; color: var(--gris); margin-top: 8px; line-height: 1.35; }
+
+  /* problema */
+  .kit { display: grid; grid-template-columns: 1fr auto 1fr auto 1.1fr; align-items: center; gap: 22px; margin-top: 18px; }
+  .pieza { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 26px; text-align: center; }
+  .pieza .n { font-size: 20px; color: var(--gris); }
+  .pieza .p { font-size: 44px; font-weight: 800; margin-top: 6px; }
+  .pieza.falta { border: 2px dashed var(--rojo); background: var(--rojo-suave); }
+  .pieza.falta .p { color: var(--rojo); }
+  .op { font-size: 44px; font-weight: 300; color: var(--gris2); }
+  .pieza.total { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+  .pieza.total .n { color: #c9c3bc; }
+  .pieza.total.bloq { background: #fff; color: var(--tinta); border: 2px solid var(--rojo); position: relative; }
+  .pieza.total.bloq .p { text-decoration: line-through; text-decoration-color: var(--rojo); text-decoration-thickness: 4px; }
+  .sello { position: absolute; top: -14px; right: -10px; background: var(--rojo); color: #fff; font-size: 14px; font-weight: 800;
+           letter-spacing: .08em; padding: 6px 10px; border-radius: 6px; transform: rotate(4deg); }
+  .razones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }
+  .razon { border-top: 4px solid var(--rojo); padding-top: 14px; font-size: 20px; line-height: 1.4; color: var(--gris); }
+  .razon b { display: block; font-size: 30px; color: var(--tinta); margin-bottom: 4px; }
+
+  /* áreas */
+  .areas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 6px; }
+  .area { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+  .area .q { font-size: 15px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gris2); }
+  .area .h { font-size: 26px; font-weight: 800; line-height: 1.2; }
+  .area .x { font-size: 54px; font-weight: 800; color: var(--rojo); letter-spacing: -.02em; }
+  .area .d { font-size: 18px; color: var(--gris); line-height: 1.4; }
+  .conclusion { margin-top: 30px; font-size: 26px; font-weight: 600; }
+
+  /* evento */
+  .linea-tiempo { position: relative; margin: 18px 0 8px; height: 150px; }
+  .eje { position: absolute; left: 0; right: 0; top: 70px; height: 4px; background: var(--linea); border-radius: 2px; }
+  .tramo { position: absolute; top: 70px; height: 4px; background: var(--rojo); border-radius: 2px; }
+  .hito { position: absolute; top: 0; transform: translateX(-50%); text-align: center; width: 140px; }
+  .hito .f { font-size: 17px; font-weight: 700; color: var(--gris); }
+  .hito .punto { width: 18px; height: 18px; border-radius: 50%; background: var(--tinta); margin: 34px auto 10px; border: 4px solid var(--fondo); box-shadow: 0 0 0 2px var(--tinta); }
+  .hito.r .punto { background: var(--rojo); box-shadow: 0 0 0 2px var(--rojo); }
+  .hito.v .punto { background: var(--verde); box-shadow: 0 0 0 2px var(--verde); }
+  .hito .t { font-size: 15px; line-height: 1.3; }
+  .hito.r .t { color: var(--rojo); font-weight: 700; }
+  .pregunta { margin-top: 34px; background: var(--tinta); color: #fff; border-radius: 14px; padding: 28px 34px; font-size: 28px; line-height: 1.35; font-weight: 600; }
+  .pregunta span { color: #ff9aa3; }
+  .esperado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 26px; font-size: 19px; color: var(--gris); line-height: 1.4; }
+  .esperado b { color: var(--tinta); }
+
+  /* transición al sistema */
+  .ruta { display: flex; align-items: stretch; gap: 10px; margin-top: 8px; }
+  .nodo { flex: 1; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 16px 14px; text-align: center; }
+  .nodo .c { font-size: 14px; font-weight: 800; letter-spacing: .08em; color: var(--rojo); }
+  .nodo .n { font-size: 20px; font-weight: 800; margin: 4px 0 6px; }
+  .nodo .s { font-size: 15px; color: var(--gris); line-height: 1.3; }
+  .nodo .who { font-size: 13px; color: var(--gris2); margin-top: 8px; }
+  .nodo.orq { background: var(--tinta); border-color: var(--tinta); color: #fff; flex: .9; }
+  .nodo.orq .c { color: #ff9aa3; } .nodo.orq .s, .nodo.orq .who { color: #c9c3bc; }
+  .flecha { align-self: center; color: var(--gris2); font-size: 24px; }
+  .humanas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 26px; }
+  .humana { border: 1px solid var(--linea); border-left: 5px solid var(--ambar); background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 17px; line-height: 1.35; }
+  .humana b { display: block; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--ambar); margin-bottom: 2px; }
+  .cierre { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+  .cierre .lema { font-size: 26px; font-weight: 700; }
+  .boton { display: inline-block; background: var(--rojo); color: #fff; text-decoration: none; font-size: 22px; font-weight: 700;
+           padding: 18px 30px; border-radius: 10px; box-shadow: 0 6px 18px rgba(185,35,49,.3); }
+  .boton:hover { filter: brightness(1.08); }
+
+  .razones.cuatro { grid-template-columns: repeat(4, 1fr); margin-top: 34px; }
+  .razones.cuatro .razon { font-size: 18px; } .razones.cuatro .razon b { font-size: 28px; }
+  .areas.compactas .area { padding: 18px 22px; gap: 4px; }
+  .areas.compactas .x { font-size: 40px; } .areas.compactas .d { font-size: 16px; }
+  .lamina .linea-tiempo { margin: 16px 0 0; height: 128px; }
+  .lamina .pregunta { margin-top: 14px; font-size: 24px; padding: 20px 28px; }
+  .lema .peq { display: block; font-size: 18px; font-weight: 500; color: var(--gris); margin-bottom: 6px; }
+  /* controles */
+  .progreso { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--rojo); transition: width .35s ease; }
+  .ayuda { position: fixed; right: 14px; top: 10px; transition: opacity .4s; font-size: 12px; color: #8b8279; font-family: inherit; }
+  .notas { position: fixed; left: 0; right: 0; bottom: 4px; background: rgba(20,20,24,.94); color: #eee; font-size: 17px;
+           line-height: 1.45; padding: 14px 24px; display: none; max-height: 30vh; overflow: auto; }
+  .notas.ver { display: block; }
+  @media print { .ayuda, .progreso, .notas { display: none; } }
+</style>
+</head>
+<body>
+<div class="escenario" id="escenario">
+
+  <!-- 1 · El negocio y el problema (0:00–0:20) -->
+  <section class="lamina" data-nota="(0:00–0:20) Somos el grupo 7: Importaciones MYS Hermanos. Vendemos e instalamos pantallas en vehículos; más de la mitad de los ingresos son pantallas y la venta típica es de 605 soles. Pero cada vehículo necesita la consola de su modelo exacto: si falta una consola de 60 soles, se pierde toda la venta. Tenemos 179 modelos que no se reemplazan entre sí, y una importación tarda 90 días.">
+    <div class="franja"></div>
+    <div class="etiqueta">G7 · Importaciones MYS Hermanos S.A.C. · ventas reales 25/08 – 13/12/2026 <span class="marca real">Dato real</span></div>
+    <h2>Una pieza de S/ 60 <span class="rojo">bloquea</span> una venta de S/ 605</h2>
+    <div class="kit">
+      <div class="pieza"><div class="n">Pantalla Android</div><div class="p">S/ 430</div></div>
+      <div class="op">+</div>
+      <div class="pieza falta paso"><div class="n">Consola del modelo exacto</div><div class="p">S/ 60</div></div>
+      <div class="op">=</div>
+      <div class="pieza total bloq paso"><span class="sello">SIN CONSOLA, NO HAY VENTA</span><div class="n">Venta instalada</div><div class="p">S/ 605</div></div>
+    </div>
+    <div class="razones cuatro">
+      <div class="razon paso"><b>51,6 %</b>de los ingresos son pantallas (S/ 124 768 en 321 notas)</div>
+      <div class="razon paso"><b>77 %</b>de las consolas se vende con una pantalla (40 de 52 notas)</div>
+      <div class="razon paso"><b>179 modelos</b>de consola; la de un Kia Rio no sirve en un Yaris</div>
+      <div class="razon paso"><b>90 días</b>tarda la importación; en Perú cuesta de 4 a 5 veces más</div>
+    </div>
+    <p class="fuente">Fuente: reporte general de ventas y catálogo de productos de la empresa.</p>
+    <div class="pie"><span>1 · El problema</span><span>G7 · GE703</span></div>
+  </section>
+
+  <!-- 2 · Por qué no se puede decidir y el evento (0:20–0:45) -->
+  <section class="lamina" data-nota="(0:20–0:45) Hoy el gerente no puede decidir con datos: las ventas no dicen qué consola se vendió, el sistema dice 25 unidades y el conteo encuentra 22, y la caja no cuadra por 230 soles. El 16 de diciembre el gerente pide qué comprar. La Changan Star se agota el 23 de diciembre y el Kia Rio el 26, pero la importación llegaría recién el 16 de marzo. Si esperamos, faltan 31 consolas y se arriesgan 14 973 soles en ventas.">
+    <div class="franja"></div>
+    <div class="etiqueta">Situación al 15/12/2026 y evento del 16/12 <span class="marca sint">Datos sintéticos calibrados con lo real</span></div>
+    <h2>Cada área ve una parte, y <span class="rojo">el tiempo corre</span></h2>
+    <div class="areas compactas">
+      <div class="area paso"><div class="q">Comercial · ¿qué rota?</div><div class="x">¿?</div><div class="d">Las ventas no registran qué consola se vendió.</div></div>
+      <div class="area paso"><div class="q">Logística · ¿qué hay?</div><div class="x">−3</div><div class="d">El sistema dice 25 consolas; el conteo encuentra 22.</div></div>
+      <div class="area paso"><div class="q">Finanzas · ¿cuánto dinero?</div><div class="x">−S/ 230</div><div class="d">Yape duplicado (S/ 150) y comisión sin registrar (S/ 80).</div></div>
+    </div>
+    <div class="linea-tiempo">
+      <div class="eje"></div>
+      <div class="tramo paso" style="left:4%; width:84%;"></div>
+      <div class="hito" style="left:4%"><div class="f">16/12/2026</div><div class="punto"></div><div class="t">El gerente pide qué comprar</div></div>
+      <div class="hito r paso" style="left:15%"><div class="f">23/12</div><div class="punto"></div><div class="t">Se agota Changan Star</div></div>
+      <div class="hito r paso" style="left:28%"><div class="f">26/12</div><div class="punto"></div><div class="t">Se agota Kia Rio</div></div>
+      <div class="hito r paso" style="left:56%"><div class="f">04/02/2027</div><div class="punto"></div><div class="t">Se agota Toyota Yaris</div></div>
+      <div class="hito v" style="left:88%"><div class="f">16/03/2027</div><div class="punto"></div><div class="t">Llega la importación</div></div>
+    </div>
+    <div class="pregunta paso">Si esperamos, faltan <span>31 consolas</span> y se arriesgan <span>S/ 14 973</span> en ventas. ¿Qué compramos hoy en Perú y qué importamos?</div>
+    <div class="pie"><span>2 · Causa y evento</span><span>G7 · GE703</span></div>
+  </section>
+
+  <!-- 3 · Cómo lo resolvemos (0:45–1:00) -->
+  <section class="lamina" data-nota="(0:45–1:00) Para resolverlo, un orquestador abre el caso y coordina cinco agentes en el ERP: Comercial, Logística, Operaciones, Finanzas y CEO. Se detiene cuatro veces para que decida una persona. El resultado esperado es una recomendación de compra con cifras; la decisión final es del gerente. Vamos al sistema.">
+    <div class="franja"></div>
+    <div class="etiqueta">Resultado esperado y cómo lo resolvemos</div>
+    <h2>Un orquestador, cinco agentes y <span class="rojo">cuatro decisiones humanas</span></h2>
+    <div class="ruta">
+      <div class="nodo orq paso"><div class="c">ORQUESTADOR</div><div class="n">Abre el caso</div><div class="s">Ruta fija y bitácora de cada paso</div><div class="who">Jharo</div></div>
+      <div class="flecha paso">→</div>
+      <div class="nodo paso"><div class="c">W4</div><div class="n">Comercial</div><div class="s">Demanda por modelo</div><div class="who">Gabriel</div></div>
+      <div class="flecha paso">→</div>
+      <div class="nodo paso"><div class="c">W8</div><div class="n">Logística</div><div class="s">Stock real y fecha de agotamiento</div><div class="who">Benjamín</div></div>
+      <div class="flecha paso">→</div>
+      <div class="nodo paso"><div class="c">W6</div><div class="n">Operaciones</div><div class="s">Compra local, importación y trimoto</div><div class="who">Shirley</div></div>
+      <div class="flecha paso">→</div>
+      <div class="nodo paso"><div class="c">W9</div><div class="n">Finanzas</div><div class="s">Caja, dinero y utilidad</div><div class="who">Ballack</div></div>
+      <div class="flecha paso">→</div>
+      <div class="nodo paso"><div class="c">W7</div><div class="n">CEO</div><div class="s">Alternativas A, B y C</div><div class="who">Adrián</div></div>
+    </div>
+    <div class="humanas">
+      <div class="humana paso"><b>Almacén</b>valida el conteo (−3)</div>
+      <div class="humana paso"><b>Gerente</b>aprueba el mantenimiento de la trimoto</div>
+      <div class="humana paso"><b>Finanzas</b>aprueba la corrección de caja</div>
+      <div class="humana paso"><b>Gerente</b>elige la compra con su motivo</div>
+    </div>
+    <div class="cierre paso">
+      <div class="lema"><span class="peq">Resultado esperado: una compra recomendada con cifras.</span>Los agentes proponen. <span class="rojo">Las personas deciden.</span></div>
+      <a class="boton" href="http://localhost:8088/odoo" target="_blank" rel="noopener">Abrir el caso en el ERP →</a>
+    </div>
+    <div class="pie"><span>3 · Del problema al sistema</span><span>G7 · GE703</span></div>
+  </section>
+
+</div>
+
+<div class="progreso" id="progreso"></div>
+<div class="notas" id="notas"></div>
+<div class="ayuda">← → o clic para avanzar · N: guion · F: pantalla completa</div>
+
+<script>
+(function () {
+  const laminas = [...document.querySelectorAll('.lamina')];
+  const progreso = document.getElementById('progreso');
+  const notas = document.getElementById('notas');
+  let i = 0;
+
+  function escalar() {
+    const s = Math.min(innerWidth / 1280, innerHeight / 720);
+    laminas.forEach(l => l.style.transform = 'scale(' + s + ')');
+  }
+  function pasos(l) { return [...l.querySelectorAll('.paso')]; }
+  function mostrar(n) {
+    laminas.forEach((l, k) => l.classList.toggle('activa', k === n));
+    progreso.style.width = ((n + 1) / laminas.length * 100) + '%';
+    notas.textContent = laminas[n].dataset.nota || '';
+  }
+  function avanzar() {
+    const oculto = pasos(laminas[i]).find(p => !p.classList.contains('visible'));
+    if (oculto) { oculto.classList.add('visible'); return; }
+    if (i < laminas.length - 1) { i++; mostrar(i); }
+  }
+  function retroceder() {
+    const vis = pasos(laminas[i]).filter(p => p.classList.contains('visible'));
+    if (vis.length) { vis[vis.length - 1].classList.remove('visible'); return; }
+    if (i > 0) { i--; mostrar(i); pasos(laminas[i]).forEach(p => p.classList.add('visible')); }
+  }
+  const ayuda = document.querySelector('.ayuda');
+  addEventListener('keydown', () => ayuda.style.opacity = 0, { once: true });
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); avanzar(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); retroceder(); }
+    else if (e.key === 'n' || e.key === 'N') notas.classList.toggle('ver');
+    else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+    else if (e.key === 'Home') { i = 0; laminas.forEach(l => pasos(l).forEach(p => p.classList.remove('visible'))); mostrar(0); }
+  });
+  document.getElementById('escenario').addEventListener('click', e => { if (!e.target.closest('a')) avanzar(); });
+  addEventListener('resize', escalar);
+  escalar(); mostrar(0);
+})();
+</script>
+</body>
+</html>

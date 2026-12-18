@@ -193,6 +193,7 @@
                         <div class="mys_case_head">
                             <div><span class="mys_eyebrow" t-esc="c.codigo"/><h2 t-esc="c.nombre"/>
                                 <p t-if="c.tipo === 'abastecimiento'">Solicitud de abastecimiento · decisión del 16/12/2026 · datos sintéticos calibrados con el catálogo y las ventas reales</p>
+                                <blockquote t-if="c.solicitud" class="mys_case_solicitud" title="Problema que planteó el gerente al Agente CEO y con el que abrió el caso"><i class="fa fa-quote-left"/> <t t-esc="c.solicitud"/></blockquote>
                                 <p t-else="">Venta <b t-esc="c.venta"/> · <t t-esc="c.cliente"/> · <b t-esc="money(c.total)"/><t t-if="c.transporte"> · <t t-esc="c.transporte"/></t></p></div>
                             <div class="mys_case_actions">
                                 <button class="btn btn-outline-secondary" t-on-click="analizar"><i class="fa fa-comments-o"/> Centro de Agentes IA</button>

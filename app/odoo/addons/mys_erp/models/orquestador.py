@@ -79,6 +79,8 @@ class Caso(models.Model):
     resumen_ceo = fields.Text('Resumen del agente CEO', readonly=True)
     decision_humana = fields.Text('Decisión que debe tomar una persona', readonly=True)
     company_id = fields.Many2one('res.company', default=lambda s: s.env.company)
+    solicitud = fields.Text('Solicitud del gerente', readonly=True,
+                            help='Problema que planteó el gerente al Agente CEO y con el que confirmó abrir el caso.')
     # Paradas humanas del caso de abastecimiento: quién las resolvió y cuándo (la decisión es de la persona, no del agente).
     conteo_validado_por = fields.Many2one('res.users', 'Conteo validado por', readonly=True)
     conteo_validado_en = fields.Datetime(readonly=True)
@@ -114,20 +116,26 @@ class Caso(models.Model):
 
     # ------------------------------------------------------------------ caso de abastecimiento
     @api.model
-    def action_solicitar_abastecimiento(self):
-        """Evento «solicitud de abastecimiento»: el gerente pide qué comprar y el orquestador abre el caso y llama a W4."""
+    def action_solicitar_abastecimiento(self, solicitud=None):
+        """Evento «solicitud de abastecimiento»: el gerente plantea el problema (en el chat del Agente CEO o desde el menú),
+        confirma la apertura y el orquestador abre el caso y llama a W4. La IA solo propone abrirlo; no lo crea."""
         if not self.env.user.has_group('mys_erp.group_mys_manager'):
             raise AccessError(_('La solicitud de abastecimiento la registra el gerente.'))
+        if solicitud is not None and (not isinstance(solicitud, str) or len(solicitud.strip()) > 4000):
+            raise UserError(_('La solicitud debe ser un texto de hasta 4000 caracteres.'))
+        solicitud = (solicitud or '').strip()
         caso = self.sudo().search([('tipo', '=', 'abastecimiento'), ('estado', '!=', 'cerrado')], limit=1)
         if not caso:
             datos = self.env['mys.ops.api'].sudo()._caso_abast()
             fecha = datetime.fromisoformat(datos['fechas']['decision']).strftime('%d/%m/%Y')
-            caso = self.sudo().create({'tipo': 'abastecimiento', 'etapa': 'a_comercial',
-                                       'nombre': _('Solicitud de abastecimiento · %s', datos['nombre'])})
+            caso = self.sudo().create({'tipo': 'abastecimiento', 'etapa': 'a_comercial', 'solicitud': solicitud or False,
+                                       'nombre': _('Reposición de consolas · %s', datos['nombre'])})
             orq = self.env['mys.orquestador'].sudo()
             orq._paso(caso, 'Orquestador', 'a_comercial', 'orquestador',
-                      entrada=_('Evento «solicitud de abastecimiento» registrado por %(u)s para la decisión del %(f)s.',
-                                u=self.env.user.name, f=fecha),
+                      entrada=(_('Solicitud del gerente %(u)s en el chat del Agente CEO, confirmada para abrir el caso: «%(s)s»',
+                                 u=self.env.user.name, s=solicitud) if solicitud else
+                               _('Evento «solicitud de abastecimiento» registrado por %(u)s para la decisión del %(f)s.',
+                                 u=self.env.user.name, f=fecha)),
                       regla=_('Toda solicitud de abastecimiento abre un caso y sigue la ruta fija W4 → W8 → W6 → W9 → W7; '
                               'se detiene cuando una regla exige a una persona.'),
                       resultado=_('Caso %s abierto. Envía el caso a Comercial (W4).', caso.codigo),
@@ -179,6 +187,21 @@ class Caso(models.Model):
                         'decidida_en': fields.Datetime.now()})
             caso.message_post(body=_('%(u)s decidió la alternativa %(o)s. Motivo: %(m)s', u=self.env.user.name, o=opcion, m=texto))
         self._reanudar('decisión del gerente')
+        return True
+
+    def decidir_trimoto(self, aprobar, motivo):
+        """El gerente decide la excepción de la trimoto desde el caso (la misma que ve en «Excepciones»)."""
+        self._parada('a_mantenimiento', ('mys_erp.group_mys_manager',), _('Solo el gerente decide sobre la trimoto.'))
+        if not (motivo or '').strip():
+            raise UserError(_('Escriba el motivo de la decisión.'))
+        for caso in self:
+            exc = self.env['mys.excepcion.operativa'].sudo().search([('tipo', '=', 'MANTENIMIENTO_VENCIDO'), ('resumen', 'ilike', caso.codigo),
+                                                              ('estado', 'in', ('abierta', 'escalada'))], limit=1, order='id desc')
+            if not exc:
+                raise UserError(_('El caso %s no tiene una excepción de la trimoto por decidir.', caso.codigo))
+            exc.write({'motivo': motivo.strip()})
+            exc = exc.with_user(self.env.user)       # _decidir comprueba que quien decide es el gerente
+            exc.action_aprobar() if aprobar else exc.action_rechazar()   # el evento «decisión» reactiva el orquestador
         return True
 
     def action_decidir_a(self):
@@ -287,7 +310,8 @@ class Orquestador(models.AbstractModel):
                 self._paso(caso, 'Orquestador', SIGUIENTE[etapa], 'orquestador',
                            entrada=(_('Evento «%s» · ', evento) if evento else '') + r['resultado'][:200],
                            regla=_('Tabla de ruta: después de %s corresponde %s.', dict(RUTA)[etapa], dict(RUTA)[SIGUIENTE[etapa]]),
-                           resultado=_('Envía el caso a %s.', dict(RUTA)[SIGUIENTE[etapa]]), siguiente=dict(RUTA)[SIGUIENTE[etapa]])
+                           resultado=(_('Cierra el caso con la decisión registrada.') if SIGUIENTE[etapa] == 'cerrado'
+                                      else _('Envía el caso a %s.', dict(RUTA)[SIGUIENTE[etapa]])), siguiente=dict(RUTA)[SIGUIENTE[etapa]])
 
     def _tarea(self, caso, etapa, texto):
         grupo = self.env.ref(RESPONSABLE[etapa], raise_if_not_found=False)
@@ -625,6 +649,13 @@ class Orquestador(models.AbstractModel):
                       s=soles(f['total_sistema'], 0), c=soles(f['total_conciliado'], 0), d=soles(f['diferencia'], 0), x=causas,
                       o=soles(f['obligaciones'], 0), r=soles(f['reserva_minima'], 0), disp=soles(f['disponible'], 0),
                       p=soles(f['pago_16_12']), sc=soles(f['sobrecosto_compra_local']), si=soles(f['saldo_importacion']))
+        er = f['estado_resultados']
+        resultado += ' ' + _('Estado de resultados estimado de B frente a A (%(n)s consolas que faltarían): ventas %(v)s − consolas '
+                             'locales %(cc)s − pantallas %(cp)s = margen bruto %(m)s; − preventivo y transporte %(g)s = utilidad '
+                             'operativa %(u)s, que con A se pierde. Sin instalación ni IGV.',
+                             n=er['consolas'], v=soles(er['ingresos'], 0), cc=soles(er['costo_consolas_local'], 0),
+                             cp=soles(er['costo_pantallas'], 0), m=soles(er['margen_bruto'], 0), g=soles(er['gastos_operativos'], 0),
+                             u=soles(er['utilidad_operativa'], 0))
         base = {'entrada': _('Cobros de diciembre (60 %% por Yape), saldos del sistema y del extracto, y el pago que propone Operaciones (W6).'),
                 'regla': f['regla'], 'evidencia': 'YP-88412'}
         if not caso.caja_aprobada_por:

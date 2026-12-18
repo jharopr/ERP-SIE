@@ -28,7 +28,13 @@ for agente in cuentas:
         else:
             assert len(modelo._panel(otro, 90)['tarjetas']) >= 4
     panel = modelo._panel(agente, 90)
-    assert panel['sugerencia'] and panel['contexto']
+    # Sin caso de reposición abierto, el CEO no toma otro caso por defecto: sugiere el problema del gerente.
+    abierto = env['mys.caso'].sudo().search_count([('tipo', '=', 'abastecimiento'), ('estado', '!=', 'cerrado')])
+    if agente == 'ceo' and not abierto:
+        from odoo.addons.mys_erp.models.centro import PROBLEMA_GERENTE
+        assert panel['sugerencia'] == PROBLEMA_GERENTE and not panel['contexto'], panel['sugerencia']
+    else:
+        assert panel['sugerencia'] and panel['contexto']
     pregunta = panel['sugerencia']
     datos = modelo._panel(agente, 90, panel['contexto'], texto=pregunta)
     clave = modelo._guardar(agente, None, pregunta, 'Prueba privada', datos, uuid4().hex)

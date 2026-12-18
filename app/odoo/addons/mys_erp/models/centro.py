@@ -19,6 +19,19 @@ MODELOS = {
 }
 ETAPAS = {'comercial': ('comercial', 'a_comercial'), 'operaciones': ('abastecimiento', 'mantenimiento', 'a_compra', 'a_mantenimiento'),
           'logistica': ('abastecimiento', 'logistica', 'a_logistica'), 'finanzas': ('factura', 'cobro', 'a_finanzas')}
+# El gerente plantea el problema de negocio al CEO: si habla de reponer consolas y no hay caso abierto, el chat
+# propone abrirlo; lo abre el gerente con el botón «Abrir caso» (la IA no crea registros).
+INTENCION_ABAST = re.compile(r'consol|reposici|repon|abastec|import|compr|stock|agot', re.I)
+PROBLEMA_GERENTE = ('Necesito decidir hoy la reposición de consolas. La importación tarda unos tres meses y algunos modelos '
+                    'se están agotando. ¿Qué compro hoy en Perú, qué dejo para la importación y cuánto me cuesta con el '
+                    'dinero que realmente tengo?')
+# Cuando el caso de consolas espera a un área, su agente sugiere la pregunta de ese momento.
+SUGERENCIA_PARADA = {
+    'a_logistica': '¿Por qué el conteo de las consolas no coincide con el sistema y qué debo validar en la reposición de consolas?',
+    'a_mantenimiento': '¿La trimoto puede recoger la compra local de consolas? Si no, ¿qué alternativa hay y quién decide?',
+    'a_finanzas': '¿Por qué la caja del 15/12 difiere en S/ 230 y qué debo aprobar para la reposición de consolas?',
+    'a_compra': '¿Cuántas consolas comprar en Perú y cuántas importar para la reposición de consolas?',
+}
 PREGUNTAS = {
     'ceo': '¿Qué hizo cada área en %s, qué falta y quién debe intervenir?',
     'comercial': '¿En qué estado está %s y cuál es el siguiente paso comercial?',
@@ -26,6 +39,53 @@ PREGUNTAS = {
     'logistica': '¿Qué falta para completar %s y qué cantidades están disponibles?',
     'finanzas': '¿Qué importes y movimientos están pendientes de verificar en %s?',
 }
+
+
+def _corto(texto, n=40):
+    texto = (texto or '').strip()
+    return texto if len(texto) <= n else texto[:n - 1].rstrip() + '…'
+
+
+def etiqueta(r, frase=False):
+    """Nombre legible de un documento: qué es, su código y de quién. Con frase=True, con artículo para una pregunta
+    («la cotización S00009 de Taller López»). El código se conserva porque es la evidencia en Odoo."""
+    if not r:
+        return ''
+    socio = lambda: _corto(r.partner_id.name, 32) if 'partner_id' in r and r.partner_id else ''
+    articulo, tipo, codigo = 'el', '', r.display_name
+    if r._name == 'sale.order':
+        articulo, tipo = 'la', 'cotización' if r.state in ('draft', 'sent') else 'venta'
+    elif r._name == 'purchase.order':
+        articulo, tipo = 'la', 'orden de compra'
+    elif r._name == 'stock.picking':
+        articulo, tipo = 'la', {'incoming': 'recepción', 'outgoing': 'entrega'}.get(r.picking_type_code, 'transferencia')
+    elif r._name == 'account.move':
+        tipo = {'out_invoice': 'comprobante de venta', 'out_refund': 'nota de crédito', 'in_invoice': 'comprobante de proveedor',
+                'in_refund': 'nota de crédito de proveedor'}.get(r.move_type, 'asiento')
+        articulo = 'la' if tipo.startswith('nota') else 'el'
+    elif r._name == 'account.payment':
+        tipo = 'cobro' if r.payment_type == 'inbound' else 'pago'
+    elif r._name == 'crm.lead':
+        articulo, tipo = 'la', 'oportunidad'
+    elif r._name == 'mys.caso':
+        nombre = (r.nombre or '').split(' · ')[0]
+        if r.tipo == 'venta' and r.sale_id:
+            nombre = 'Caso de la venta %s' % r.sale_id.name
+        texto = '%s (%s)' % (nombre, r.codigo)
+        return ('la ' + texto[0].lower() + texto[1:]) if frase and r.tipo == 'abastecimiento' else (
+            ('el ' + texto[0].lower() + texto[1:]) if frase else texto)
+    elif r._name == 'mys.excepcion.operativa':
+        articulo, tipo = 'la', 'excepción'
+        codigo = '%s · %s' % (r.codigo, dict(r._fields['tipo'].selection).get(r.tipo, r.tipo).lower())
+    elif r._name in ('product.product', 'product.template'):
+        texto = '%s (%s)' % (_corto(r.name), r.default_code) if r.default_code else _corto(r.name)
+        return ('el producto ' + texto) if frase else texto
+    if not tipo:
+        return r.display_name
+    de = socio()
+    if frase:
+        return '%s %s %s%s' % (articulo, tipo, codigo, (' de ' + de) if de else '')
+    return '%s %s%s' % (tipo[0].upper() + tipo[1:], codigo, (' · ' + de) if de else '')
 
 
 class Turno(models.Model):
@@ -245,9 +305,19 @@ class Conversacion(models.Model):
         if agente == 'comercial':
             casos = casos.filtered(lambda c: not c.sale_id or c.sale_id.has_access('read'))
         caso = casos.filtered(lambda c: c.estado != 'cerrado')[:1] or casos[:1]
+        propuesta = None
         if agente == 'ceo':
+            # El CEO trabaja por defecto sobre el caso de reposición de consolas abierto: el gerente no necesita el código.
+            abast = casos.filtered(lambda c: c.tipo == 'abastecimiento').sorted('id', reverse=True)
+            abast_abierto = abast.filtered(lambda c: c.estado != 'cerrado')[:1]
+            caso = abast_abierto    # sin caso de reposición abierto no se toma otro por defecto (el gerente puede elegirlo)
             ref = re.search(r'\b(CASO-\d{4}-\d+|S\d{4,})\b', texto.upper())
-            if ref:
+            if (texto and not ref and not abast_abierto and INTENCION_ABAST.search(texto)
+                    and self.env['mys.gateway']._role() == 'GERENCIA'):
+                propuesta = self._propuesta_caso()
+                if propuesta:
+                    caso = registro = self.env['mys.caso']
+            elif ref:
                 caso = casos.filtered(lambda c: ref[1] in (c.codigo, c.sale_id.name))[:1]
                 registro = caso or self.env['sale.order'].search([('name', '=', ref[1])], limit=1)
             elif registro and registro._name == 'mys.caso':
@@ -273,7 +343,7 @@ class Conversacion(models.Model):
         def doc(r):
             if not r or not r.has_access('read'):
                 return
-            item = dict(model=r._name, id=r.id, name=r.display_name)
+            item = dict(model=r._name, id=r.id, name=etiqueta(r))
             if item not in documentos:
                 documentos.append(item)
             return item
@@ -319,15 +389,25 @@ class Conversacion(models.Model):
             for grupo in grupos:
                 for r in grupo[:2]:
                     doc(r)
-        referencia = seleccionado['name'] if seleccionado else None
-        if agente == 'ceo' and registro and registro._name == 'mys.caso':
-            referencia = f'{registro.codigo} ({registro.sale_id.name or registro.nombre})'
+        # Sugerencias con nombres, no códigos sueltos: «la cotización S00009 de Taller López».
+        referencia = etiqueta(registro, frase=True) if seleccionado else None
         sugerencia = PREGUNTAS[agente] % referencia if referencia else ''
         if registro and registro._name == 'mys.caso' and agente == 'ceo':
-            if registro.estado == 'cerrado':
+            if registro.tipo == 'abastecimiento':
+                sugerencia = (f'¿Quién decidió {referencia} y con qué motivo?' if registro.estado == 'cerrado' else
+                              f'¿Qué alternativas propones para {referencia} y cuál recomiendas?' if registro.etapa == 'a_ceo' else
+                              f'¿Qué falta para decidir {referencia} y quién debe actuar ahora?')
+            elif registro.estado == 'cerrado':
                 sugerencia = f'¿Qué hizo cada área para cerrar {referencia} y qué documentos lo acreditan?'
             elif registro.pendiente:
                 sugerencia = f'¿Qué bloquea {referencia}, quién debe actuar y qué evidencia falta?'
+        if agente != 'ceo' and not texto:
+            parada = casos.filtered(lambda c: c.tipo == 'abastecimiento' and c.estado == 'espera')[:1]
+            if parada and parada.etapa in ETAPAS[agente] and parada.etapa in SUGERENCIA_PARADA:
+                sugerencia = SUGERENCIA_PARADA[parada.etapa]
+        if (agente == 'ceo' and not ctx and not abast_abierto
+                and self.env['mys.gateway']._role() == 'GERENCIA'):
+            sugerencia = PROBLEMA_GERENTE     # el gerente plantea el problema de negocio; el CEO propone abrir el caso
         if not sugerencia and any(g for g in grupos):
             sugerencia = f'¿Qué muestran los indicadores de {periodo} y qué documentos los sustentan?'
         evidencia = dict(periodo=periodo, indicadores=[{k: t[k] for k in ('label', 'value', 'currency')} for t in tarjetas],
@@ -346,9 +426,12 @@ class Conversacion(models.Model):
                     elif caso.sale_id and agente == 'logistica':
                         evidencia['entregas'] = [self._detalle(p, agente) for p in caso.sale_id.picking_ids if doc(p)]
             if agente == 'ceo' and caso:
-                evidencia['caso'] = dict(codigo=caso.codigo, estado=caso.estado, etapa=caso.etapa,
-                                         pendiente=caso.pendiente, pasos=pasos,
+                evidencia['caso'] = dict(codigo=caso.codigo, nombre=etiqueta(caso), tipo=caso.tipo, estado=caso.estado,
+                                         etapa=dict(RUTA)[caso.etapa], pendiente=caso.pendiente,
+                                         como_se_abrio=self._origen_caso(caso), pasos=pasos,
                                          venta=self._detalle(caso.sale_id, agente) if caso.sale_id else None)
+            if propuesta:
+                evidencia['propuesta_de_caso'] = propuesta
             if agente == 'comercial' and re.search(r'inactiv|sin compr|fideliz|contactar', texto, re.I):
                 limite = fields.Datetime.now() - timedelta(days=dias)
                 compras = self.env['sale.order']._read_group([('state', '=', 'sale'),
@@ -385,5 +468,43 @@ class Conversacion(models.Model):
         return dict(responsable=responsable, alertas=alertas, contexto=seleccionado, sugerencia=sugerencia, tarjetas=tarjetas, periodo=periodo,
                     historial=[dict(id=h.clave, titulo=h.titulo) for h in hilos], mensajes=mensajes,
                     documentos=documentos, evidencia=evidencia, excepciones=excepciones, pasos=pasos,
-                    caso=dict(id=caso.id, codigo=caso.codigo, etapa=dict(RUTA)[caso.etapa], pendiente=caso.pendiente if agente == 'ceo' else '') if caso else None,
-                    casos=[dict(id=c.id, codigo=c.codigo) for c in casos] if agente == 'ceo' else [])
+                    caso=dict(id=caso.id, codigo=caso.codigo, nombre=etiqueta(caso), tipo=caso.tipo, estado=caso.estado,
+                              etapa=dict(RUTA)[caso.etapa], pendiente=caso.pendiente if agente == 'ceo' else '',
+                              como_se_abrio=self._origen_caso(caso) if agente == 'ceo' else '',
+                              solicitud=(caso.solicitud or '') if agente == 'ceo' else '') if caso else None,
+                    propuesta=propuesta,
+                    casos=[dict(id=c.id, codigo=c.codigo, nombre=etiqueta(c)) for c in casos] if agente == 'ceo' else [])
+
+    def _origen_caso(self, caso):
+        """Cómo nació el caso, en una frase: el evento que lo abrió, quién y cuándo."""
+        cuando = fields.Datetime.context_timestamp(self, caso.create_date).strftime('%d/%m/%Y %H:%M') if caso.create_date else ''
+        if caso.tipo == 'venta':
+            return 'Lo abrió el orquestador al confirmarse la venta %s (%s).' % (caso.sale_id.name or '', cuando)
+        nombre = (caso.create_uid.name or '').strip()
+        quien = 'El gerente' + (' (%s)' % nombre if nombre and nombre.lower() != 'gerente' else '')
+        if caso.solicitud:
+            return ('%s planteó el problema al Agente CEO y confirmó abrir el caso el %s. '
+                    'El orquestador lo envió a Comercial (W4).' % (quien, cuando))
+        return '%s registró la solicitud de abastecimiento el %s.' % (quien, cuando)
+
+    def _propuesta_caso(self):
+        """Cobertura de las consolas frente al plazo de la importación, para que el gerente decida si abre el caso.
+        Solo lee: el caso lo abre el gerente con «Abrir caso»."""
+        api = self.env['mys.ops.api'].sudo()
+        try:
+            datos, calculo = api._caso_abast(), api._abast_calcular()
+        except UserError:
+            return None
+        plazo = datos['parametros']['dias_importacion']
+        bajo = [m for m in calculo['logistica']['modelos'] if m['cobertura_dias'] is not None and m['cobertura_dias'] < plazo]
+        if not bajo:
+            return None
+        return {
+            'plazo_importacion_dias': plazo, 'fecha_corte': calculo['fecha_corte'],
+            'llegada_importacion': calculo['llegada_importacion'],
+            'modelos_que_se_agotan_antes': [{k: m[k] for k in ('modelo', 'codigo', 'cobertura_dias', 'se_agota')} for m in bajo],
+            'areas_que_deben_revisar': ['Comercial (W4): demanda', 'Logística (W8): conteo físico',
+                                        'Operaciones (W6): compra local, importación y vehículo', 'Finanzas (W9): caja disponible'],
+            'instruccion': 'No hay un caso de reposición abierto. Explica qué modelos se agotan antes de que llegue la '
+                           'importación y pide al gerente que confirme con el botón «Abrir caso». Tú no lo abres ni '
+                           'presentas todavía alternativas de compra: primero deben revisar las cuatro áreas.'}

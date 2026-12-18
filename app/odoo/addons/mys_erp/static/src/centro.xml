@@ -1,5 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+<t t-name="mys.Recorrido">
+    <section t-if="state.caso" class="ia_recorrido" aria-live="polite">
+        <header>
+            <div><span class="mys_eyebrow">Orquestador en vivo</span>
+                <h2><t t-esc="state.caso.nombre.split(' · ')[0]"/> <small t-esc="'(' + state.caso.codigo + ')'"/></h2></div>
+            <div class="ia_rec_ctrl">
+                <button type="button" t-on-click="repetir" t-att-disabled="!state.caso.pasos.length"><i class="fa fa-repeat"/> Repetir recorrido</button>
+                <button type="button" t-on-click="alInstante" t-att-disabled="terminado"><i class="fa fa-forward"/> Ver al instante</button>
+            </div>
+        </header>
+        <ol class="ia_mapa" aria-label="Ruta del orquestador">
+            <li class="nodo orq" t-att-class="{activo: orquestadorActivo}"><i class="fa fa-sitemap"/><b>Orquestador</b><span>ruta fija</span></li>
+            <t t-foreach="nodos" t-as="n" t-key="n.clave">
+                <li class="flecha" t-att-class="{fluye: n.fluye}" aria-hidden="true"><span/></li>
+                <li class="nodo" t-att-class="n.estado" t-att-title="n.nombre">
+                    <i t-att-class="'fa ' + (n.estado === 'ok' ? 'fa-check' : n.estado === 'espera' ? 'fa-hand-paper-o' : n.icono)"/>
+                    <b t-esc="n.codigo"/><span t-esc="n.nombre"/>
+                </li>
+            </t>
+        </ol>
+        <div class="ia_rec_pasos" t-ref="lista">
+            <t t-foreach="pasos" t-as="p" t-key="p.id">
+                <div t-if="p.actor === 'orquestador'" class="ia_rec_orq" t-att-class="{activo: p.activo}">
+                    <i class="fa fa-sitemap"/> <b>Orquestador</b> · <t t-esc="p.titular"/>
+                </div>
+                <article t-else="" class="ia_rec_agente" t-att-class="[p.activo ? 'activo' : '', p.estado].join(' ')">
+                    <header><b t-esc="p.agente"/>
+                        <span t-if="p.activo" class="ia_rec_fase"><i class="fa fa-circle-o-notch fa-spin"/> <t t-esc="FASES[state.fase - 1]"/></span>
+                        <span t-else="" class="ia_rec_estado" t-esc="p.estado === 'ok' ? 'Cumple' : p.estado === 'bloqueado' ? 'Bloqueado: decide una persona' : 'Espera a una persona'"/>
+                    </header>
+                    <div t-if="p.activo" class="ia_rec_barra"><span t-att-style="'width:' + (state.fase * 33.4) + '%'"/></div>
+                    <p t-if="!p.activo or state.fase >= 1" class="l1"><b>Recibe</b> <t t-esc="recortar(p.entrada)"/></p>
+                    <p t-if="!p.activo or state.fase >= 2" class="l2"><b>Regla</b> <t t-esc="recortar(p.regla, 150)"/></p>
+                    <p t-if="!p.activo or state.fase >= 3" class="l3 ia_rec_titular"><b>Resultado</b> <t t-esc="p.titular"/></p>
+                    <details t-if="!p.activo"><summary>Ver detalle registrado en Odoo</summary>
+                        <p t-esc="p.resultado"/><p t-if="p.evidencia"><b>Evidencia</b> · <t t-esc="p.evidencia"/></p>
+                        <p t-if="p.siguiente"><b>Siguiente</b> · <t t-esc="p.siguiente"/></p></details>
+                </article>
+            </t>
+        </div>
+        <div t-if="espera" class="ia_rec_espera">
+            <i class="fa fa-hand-paper-o"/>
+            <div><b>El orquestador se detuvo: decide una persona</b><p t-esc="espera"/>
+                <div class="ia_rec_acciones">
+                    <button t-if="state.caso.puede.validar_conteo" class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('validar_conteo')">Validar conteo (Almacén)</button>
+                    <button t-if="state.caso.puede.aprobar_caja" class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('aprobar_caja')">Aprobar corrección de caja</button>
+                    <t t-if="state.caso.puede.trimoto or state.caso.puede.decidir">
+                        <input type="text" class="form-control" placeholder="Motivo de la decisión" t-model="state.motivo"/>
+                    </t>
+                    <t t-if="state.caso.puede.trimoto">
+                        <button class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('trimoto_aprobar')">Aprobar preventivo y transporte externo</button>
+                        <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('trimoto_rechazar')">Usar la trimoto sin preventivo</button>
+                    </t>
+                    <t t-if="state.caso.puede.decidir">
+                        <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_A')">A · Esperar la importación</button>
+                        <button class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_B')">B · Comprar por urgencia</button>
+                        <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_C')">C · Comprar todo hoy</button>
+                    </t>
+                    <small t-if="!state.caso.puede.validar_conteo and !state.caso.puede.aprobar_caja and !state.caso.puede.trimoto and !state.caso.puede.decidir">
+                        Esta decisión no corresponde a tu rol: la ves en vivo cuando la persona responsable actúe.</small>
+                </div>
+                <small t-if="state.error" class="text-danger d-block" t-esc="state.error"/>
+            </div>
+        </div>
+        <div t-if="terminado and state.caso.estado === 'cerrado'" class="ia_rec_fin"><i class="fa fa-check-circle"/>
+            Caso cerrado: el gerente eligió <b t-esc="state.caso.alternativa"/> con su motivo. La bitácora conserva cada paso, desde su pregunta hasta su decisión.</div>
+        <small class="ia_rec_nota">Reproducción de los pasos que registró Odoo: el orquestador y las reglas se ejecutan en el servidor; aquí se muestran a un ritmo legible.</small>
+    </section>
+</t>
 <t t-name="mys.Centro">
     <main class="mys_workspace mys_centro">
         <div t-if="!chat" class="alert alert-warning" role="alert">Necesitas un rol MYS para consultar el centro.</div>
@@ -71,6 +140,17 @@
                                 <small t-if="msg.fecha" t-esc="' · ' + msg.fecha"/>
                                 <div t-if="msg.role === 'agent'" class="ia_md" t-out="respuesta(msg)"/>
                                 <div t-else="" t-esc="respuesta(msg)"/>
+                                <div t-if="msg.propuesta" class="ia_propuesta" role="group" aria-label="Propuesta de abrir el caso">
+                                    <b>¿Abro el caso de reposición con tu solicitud?</b>
+                                    <p>Estos modelos se agotan antes de que llegue la importación (<t t-esc="msg.propuesta.plazo_importacion_dias"/> días):</p>
+                                    <ul><li t-foreach="msg.propuesta.modelos_que_se_agotan_antes" t-as="m" t-key="m.codigo">
+                                        <b t-esc="m.modelo"/> <small t-esc="'(' + m.codigo + ')'"/> · <t t-esc="dias(m.cobertura_dias)"/> de stock · se agota el <t t-esc="fecha(m.se_agota)"/></li></ul>
+                                    <p class="ia_propuesta_nota">El orquestador lo enviará a Comercial, Logística, Operaciones y Finanzas, y se detendrá cada vez que deba decidir una persona. Tu mensaje queda como solicitud en la bitácora.</p>
+                                    <button t-if="!msg.abierto" type="button" class="ia_abrir" t-att-disabled="msg.abriendo || chat.sending" t-on-click="() => this.abrirCaso(msg)">
+                                        <i t-att-class="msg.abriendo ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-folder-open-o'"/> Abrir caso</button>
+                                    <span t-else="" class="ia_abierto"><i class="fa fa-check"/> Caso abierto: <t t-esc="msg.abierto"/></span>
+                                    <small t-if="msg.errorCaso" class="text-danger d-block" t-esc="msg.errorCaso"/>
+                                </div>
                                 <details t-if="msg.fuentes?.length"><summary>Documentos de contexto</summary>
                                     <button t-foreach="msg.fuentes" t-as="f" t-key="f.model+f.id" t-on-click="() => this.ver(f)" t-esc="f.name"/>
                                 </details>
@@ -86,6 +166,21 @@
                     </section>
                     <aside class="ia_info">
                         <h3>Información</h3>
+                        <t t-if="clave === 'ceo'">
+                            <section t-if="datos.caso and datos.caso.tipo === 'abastecimiento'" class="ia_caso_card">
+                                <span class="mys_eyebrow" t-esc="datos.caso.estado === 'cerrado' ? 'Caso cerrado' : 'Caso en curso'"/>
+                                <b t-esc="datos.caso.nombre"/>
+                                <p><b>Cómo se abrió:</b> <t t-esc="datos.caso.como_se_abrio"/></p>
+                                <p t-if="datos.caso.solicitud" class="ia_cita" t-att-title="datos.caso.solicitud">«<t t-esc="datos.caso.solicitud"/>»</p>
+                                <p><b>Etapa:</b> <t t-esc="datos.caso.etapa"/></p>
+                                <p t-if="datos.caso.pendiente" class="ia_espera"><i class="fa fa-hand-paper-o"/> <t t-esc="datos.caso.pendiente"/></p>
+                                <button type="button" class="ia_link" t-on-click="() => this.orquestador(datos.caso.id)">Ver recorrido <i class="fa fa-arrow-right"/></button>
+                            </section>
+                            <section t-else="" class="ia_caso_card vacio">
+                                <span class="mys_eyebrow">Sin caso de reposición abierto</span>
+                                <p>Plantea el problema en el chat. Si hay consolas que se agotan antes de la importación, el CEO te propondrá abrir el caso y tú lo confirmas.</p>
+                            </section>
+                        </t>
                         <h4>Capacidades</h4><p t-esc="agente.lema + '.'"/>
                         <h4>Módulos</h4><p t-esc="agente.modulos"/>
                         <t t-if="agente.proceso">
@@ -119,7 +214,8 @@
                         </button>
                     </aside>
                 </div>
-                <section class="ia_actividad">
+                <Recorrido/>
+                <section t-if="!(clave === 'ceo' and datos.caso and datos.caso.tipo === 'abastecimiento')" class="ia_actividad">
                     <header><h2>Actividad y trazabilidad de agentes</h2>
                         <t t-if="datos.caso">
                             <button t-if="clave === 'ceo' and datos.responsable" class="ia_etapa" t-on-click="consultarResponsable"
@@ -127,15 +223,15 @@
                             <span t-else="" class="ia_etapa" t-esc="datos.caso.etapa"/>
                             <select t-if="datos.casos.length" class="form-select" aria-label="Caso a consultar" t-att-disabled="chat.sending"
                                     t-on-change="ev => this.cambiarCaso(ev.target.value)">
-                                <option t-foreach="datos.casos" t-as="c" t-key="c.id" t-att-value="c.id" t-att-selected="datos.caso.id === c.id" t-esc="c.codigo"/>
+                                <option t-foreach="datos.casos" t-as="c" t-key="c.id" t-att-value="c.id" t-att-selected="datos.caso.id === c.id" t-esc="c.nombre || c.codigo"/>
                             </select>
-                            <span t-else="" t-esc="datos.caso.codigo"/>
+                            <span t-else="" t-esc="datos.caso.nombre || datos.caso.codigo"/>
                             <button class="ia_link" t-on-click="() => this.orquestador(datos.caso.id)">Ver orquestador <i class="fa fa-arrow-right"/></button>
                         </t>
                         <button t-else="" class="ia_link" t-on-click="() => this.orquestador(false)">Ver casos <i class="fa fa-arrow-right"/></button>
                     </header>
                     <p t-if="datos.caso?.pendiente" t-esc="datos.caso.pendiente"/>
-                    <p t-if="!datos.pasos.length"><t t-esc="datos.caso ? 'Sin intervenciones registradas para esta área.' : 'No hay un caso vinculado al documento seleccionado.'"/></p>
+                    <p t-if="!datos.pasos.length"><t t-esc="datos.caso ? 'Sin intervenciones registradas para esta área.' : clave === 'ceo' ? 'Aún no hay un caso abierto. Cuando lo abras, aquí verás cada paso del orquestador, de los agentes y de las personas.' : 'Este documento no pertenece a ningún caso del orquestador.'"/></p>
                     <details t-foreach="datos.pasos" t-as="p" t-key="p.id">
                         <summary><b t-esc="p.agente"/> · <t t-esc="p.fecha"/> · <t t-esc="p.actor === 'persona' ? 'Intervención humana' : 'Registro de Odoo'"/>
                             <div t-esc="p.resultado"/></summary>

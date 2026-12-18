@@ -36,6 +36,8 @@ A · Cifras de los agentes
   ✓ sobrecosto de la alternativa B                             obtenido=1267.1 esperado=1267.1
   ✓ pago del 16/12                                             obtenido=1670.19 esperado=1670.19
   ✓ saldo de la importación                                    obtenido=325.27 esperado=325.27
+  ✓ estado de resultados: ventas, consolas, pantallas          obtenido=(14973, 1337, 4373) esperado=(14973, 1337, 4373)
+  ✓ estado de resultados: margen bruto y utilidad operativa    obtenido=(9264, 9059) esperado=(9264, 9059)
  W7 · CEO
   ✓ Mismo plan en Operaciones, Finanzas y CEO                  obtenido=True esperado=True
   ✓ Una única opción recomendada                               obtenido=['B'] esperado=['B']
@@ -54,6 +56,10 @@ A · Cifras de los agentes
 
 B · Orquestador (transacción revertida)
   ✓ el vendedor no puede abrir la solicitud de abastecimiento
+  ✓ el problema del gerente hace que el CEO proponga abrir el caso, sin crearlo
+  ✓ la sugerencia del CEO es el problema de negocio, sin códigos
+  ✓ el gerente confirma: la solicitud queda en el caso y en el primer paso de la bitácora
+  ✓ el CEO responde sobre ese caso sin que el gerente escriba el código
   ✓ 1 · el evento abre el caso, W4 cumple y se detiene en Logística (W8) esperando a Almacén
   ✓ el vendedor no puede validar el conteo
   ✓ Finanzas no puede aprobar la caja antes de tiempo
@@ -70,7 +76,7 @@ B · Orquestador (transacción revertida)
   ✓ el caso de venta CASO-2026-001 no se tocó
 
   Bitácora del caso:
-    1 · orquestador · Orquestador                            · ok        · Caso CASO-2026-007 abierto. Envía el caso a Comercial (W4).
+    1 · orquestador · Orquestador                            · ok        · Caso CASO-2026-016 abierto. Envía el caso a Comercial (W4).
     2 · agente      · Agente Comercial · W4                  · ok        · Kia Rio 2017: 6 al mes (últimos 3 meses 7.33, ↑), 18 en 90 días, clase A; Changan Star: 4 al mes (últimos 3 me
     3 · orquestador · Orquestador                            · ok        · Envía el caso a Agente de Logística · W8.
     4 · agente      · Agente de Logística · W8               · espera    · Changan Star: ERP 2, conteo 1 (−1), cobertura 7.5 días, se agota el 23/12/2026, crítico, venta en riesgo S/ 5,
@@ -79,13 +85,13 @@ B · Orquestador (transacción revertida)
     7 · agente      · Agente de Operaciones · W6 (compra)    · ok        · Compra local en Perú (llega en 3 días; recojo el 19/12/2026): Changan Star 13 (S/ 549.77); Kia Rio 2017 19 (S/
     8 · orquestador · Orquestador                            · ok        · Envía el caso a Agente de Operaciones · W6 (trimoto).
     9 · agente      · Agente de Operaciones · W6 (trimoto)   · bloqueado · Trimoto BLOQUEADA (380 días y 2960 km). Propone el preventivo (S/ 180) y el recojo con transporte externo (S/ 
-   10 · agente      · Agente de Operaciones · W6 (trimoto)   · ok        · El gerente aprobó (EXC-2026-0012): preventivo de la trimoto (S/ 180) y recojo con transporte externo (S/ 25).
+   10 · agente      · Agente de Operaciones · W6 (trimoto)   · ok        · El gerente aprobó (EXC-2026-0026): preventivo de la trimoto (S/ 180) y recojo con transporte externo (S/ 25).
    11 · orquestador · Orquestador                            · ok        · Envía el caso a Agente de Finanzas · W9.
    12 · agente      · Agente de Finanzas · W9                · espera    · Cierre de cajas al 15/12: sistema S/ 30,230, conciliado S/ 30,000 → diferencia de −S/ 230 (Yape YP-88412 regis
    13 · agente      · Agente de Finanzas · W9                · ok        · Cierre de cajas al 15/12: sistema S/ 30,230, conciliado S/ 30,000 → diferencia de −S/ 230 (Yape YP-88412 regis
    14 · orquestador · Orquestador                            · ok        · Envía el caso a Agente CEO · W7.
    15 · agente      · Agente CEO · W7                        · espera    · A. Esperar. Faltarían 31 consolas y se arriesgan S/ 14,973. B. Comprar por urgencia, 38 locales. 16/12/2026 · 
    16 · agente      · Agente CEO · W7                        · ok        · A. Esperar. Faltarían 31 consolas y se arriesgan S/ 14,973. B. Comprar por urgencia, 38 locales. 16/12/2026 · 
-   17 · orquestador · Orquestador                            · ok        · Envía el caso a Caso cerrado.
+   17 · orquestador · Orquestador                            · ok        · Cierra el caso con la decisión registrada.
 
 CASO OK. Las cifras y el recorrido coinciden con el caso de abastecimiento.

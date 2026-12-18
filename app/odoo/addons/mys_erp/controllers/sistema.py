@@ -233,7 +233,7 @@ class Sistema(http.Controller):
                     pass
                 conversation = hilos._guardar(agente, conversation, message, str(output), datos, sesion)
                 return dict(ok=True, message=str(output), conversation=conversation,
-                            fuentes=datos['documentos'], contexto=datos['contexto'])
+                            fuentes=datos['documentos'], contexto=datos['contexto'], propuesta=datos.get('propuesta'))
             code = data.get('code')
             if code in _PROVIDER_MESSAGES:
                 failure = _provider_failure(code)
@@ -457,15 +457,51 @@ class Sistema(http.Controller):
                                          for k in K.search([('product_id', '=', pid)], order='fecha, id')]
         return salida
 
+    def _titulares(self, caso):
+        """Una línea con las cifras clave de cada paso, para el recorrido animado del Centro. Sale del mismo cálculo que
+        usan los agentes (_abast_calcular); el detalle completo sigue en la bitácora."""
+        if caso.tipo != 'abastecimiento':
+            return lambda p: (p.resultado or '')[:160]
+        try:
+            r = request.env['mys.ops.api'].sudo()._abast_calcular()
+        except UserError:
+            return lambda p: (p.resultado or '')[:160]
+        n = lambda v: '{:,.0f}'.format(v)
+        fecha = lambda iso: '/'.join(reversed(str(iso)[:10].split('-'))) if iso else '—'
+        com, log, ope, fin, plan = r['comercial'], r['logistica'], r['operaciones'], r['finanzas'], r['ceo']
+        top = com['modelos'][:2]
+        primero = log['modelos'][0] if log['modelos'] else None
+        t = ope['trimoto']
+        dif = log['diferencia']
+        agentes = {
+            'a_comercial': lambda p: '%s · %s al mes en total' % (' · '.join('%s %s al mes' % (m['modelo'], n(m['demanda_mensual']))
+                                                                       for m in top), n(com['consolas_por_mes'])),
+            'a_logistica': lambda p: 'Sistema %s · conteo %s → %s unidades%s' % (
+                log['stock_erp'], log['conteo'], ('%+d' % dif).replace('-', '−'),
+                (' · %s se agota el %s' % (primero['modelo'], fecha(primero['se_agota']))) if primero else ''),
+            'a_compra': lambda p: '%s consolas en compra local · %s importadas' % (ope['compra_local_unidades'], ope['importacion_unidades']),
+            'a_mantenimiento': lambda p: ('Trimoto: %s días y %s km sin preventivo → bloqueada' % (t['dias'], n(t['km_recorridos']))
+                                          if p.estado != 'ok' else 'Trimoto: el gerente aprobó el preventivo y el transporte externo'),
+            'a_finanzas': lambda p: 'Caja: diferencia −S/ %s · disponible S/ %s' % (n(abs(fin['diferencia'])), n(fin['disponible'])),
+            'a_ceo': lambda p: ('Alternativas A, B y C · recomienda %s' % plan['opcion_recomendada'] if p.estado != 'ok'
+                                else 'El gerente eligió %s' % (caso.decision_compra or '')),
+        }
+
+        def titular(p):
+            if p.actor == 'agente' and p.etapa in agentes:
+                return agentes[p.etapa](p)
+            return (p.resultado or '')[:160]
+        return titular
+
     # ------------------------------------------------------------------ Caso integrado (orquestador)
     @http.route('/mys/caso', type='json', auth='user')
-    def caso(self, caso_id=None, accion=None, motivo=None):
+    def caso(self, caso_id=None, accion=None, motivo=None, solicitud=None, tipo=None):
         from ..models.orquestador import RUTA, RUTAS
         env = request.env
         role = env['mys.gateway']._role()
         Caso = env['mys.caso']
-        if accion == 'solicitar_abastecimiento':    # evento del gerente: el orquestador abre el caso y llama a W4
-            caso_id, accion = Caso.action_solicitar_abastecimiento()['res_id'], None
+        if accion == 'solicitar_abastecimiento':    # el gerente confirma su solicitud: el orquestador abre el caso y llama a W4
+            caso_id, accion = Caso.action_solicitar_abastecimiento(solicitud)['res_id'], None
         if caso_id:
             elegido = Caso.search([('company_id', '=', env.company.id), ('id', '=', int(caso_id))])
             if not elegido or (role == 'VENTAS' and elegido.sale_id and not elegido.sale_id.has_access('read')):
@@ -474,6 +510,8 @@ class Sistema(http.Controller):
             registro = Caso.browse(int(caso_id))
             if accion in ('decidir_A', 'decidir_B', 'decidir_C'):
                 registro.decidir_compra(accion[-1], motivo)
+            elif accion in ('trimoto_aprobar', 'trimoto_rechazar'):
+                registro.decidir_trimoto(accion == 'trimoto_aprobar', motivo)
             else:
                 {'avanzar': registro.action_avanzar, 'entrega_tercero': registro.action_entrega_tercero,
                  'emitir_factura': registro.action_emitir_factura, 'validar_conteo': registro.action_validar_conteo,
@@ -481,8 +519,12 @@ class Sistema(http.Controller):
         casos = Caso.search([('company_id', '=', env.company.id)])
         if role == 'VENTAS':
             casos = casos.filtered(lambda c: not c.sale_id or c.sale_id.has_access('read'))
-        actual = Caso.browse(int(caso_id)) if caso_id else casos[:1]
-        salida = {'role': role, 'solicitar': role == 'GERENCIA', 'casos': [{'id': c.id, 'codigo': c.codigo, 'nombre': c.nombre, 'estado': c.estado} for c in casos]}
+        if not caso_id and tipo in ('venta', 'abastecimiento'):     # el Centro sigue el último caso de ese tipo
+            casos_tipo = casos.filtered(lambda c: c.tipo == tipo).sorted('id', reverse=True)
+            actual = casos_tipo.filtered(lambda c: c.estado != 'cerrado')[:1] or casos_tipo[:1]
+        else:
+            actual = Caso.browse(int(caso_id)) if caso_id else casos[:1]
+        salida = {'role': role, 'solicitar': role == 'GERENCIA', 'casos': [{'id': c.id, 'codigo': c.codigo, 'nombre': c.nombre, 'estado': c.estado, 'tipo': c.tipo} for c in casos]}
         if not actual:
             return salida
         ruta = RUTAS[actual.tipo]
@@ -492,8 +534,10 @@ class Sistema(http.Controller):
                    'estado': 'hecho' if i < posicion or actual.etapa == 'cerrado' else ('actual' if i == posicion else 'pendiente')}
                   for i, (k, n) in enumerate(ruta[:-1])]
         excs = env['mys.excepcion.operativa'].search([('resumen', 'ilike', actual.codigo)]) if role != 'VENTAS' else []
+        titulares = self._titulares(actual)
         salida['caso'] = {
             'id': actual.id, 'codigo': actual.codigo, 'nombre': actual.nombre, 'tipo': actual.tipo, 'venta': actual.sale_id.name or '',
+            'solicitud': actual.solicitud or '',
             'cliente': actual.cliente or '', 'total': actual.total, 'etapa': dict(RUTA)[actual.etapa], 'etapa_clave': actual.etapa, 'estado': actual.estado,
             'pendiente': actual.pendiente or '', 'transporte': dict(actual._fields['transporte'].selection).get(actual.transporte, ''),
             'resumen_ceo': actual.resumen_ceo or '', 'decision': actual.decision_humana or '', 'etapas': etapas,
@@ -502,12 +546,14 @@ class Sistema(http.Controller):
             'pasos': [{'id': p.id, 'n': p.secuencia, 'fecha': fields.Datetime.context_timestamp(p, p.fecha).strftime('%d/%m %H:%M'),
                        'actor': p.actor, 'agente': p.agente, 'entrada': p.entrada or '', 'regla': p.regla or '',
                        'resultado': p.resultado or '', 'siguiente': p.siguiente or '', 'estado': p.estado,
-                       'evidencia': p.evidencia or ''} for p in actual.paso_ids],
+                       'evidencia': p.evidencia or '', 'etapa': p.etapa or '',
+                       'titular': titulares(p)} for p in actual.paso_ids],
             'puede': {'avanzar': actual.estado != 'cerrado',
                       'entrega_tercero': actual.transporte == 'tercero' and actual.etapa == 'logistica' and role in ('ALMACEN', 'GERENCIA'),
                       'emitir_factura': actual.etapa == 'factura' and role == 'FINANZAS' and 'lista' in (actual.paso_ids[-1:].resultado or ''),
                       'validar_conteo': actual.etapa == 'a_logistica' and role in ('ALMACEN', 'GERENCIA'),
                       'aprobar_caja': actual.etapa == 'a_finanzas' and role in ('FINANZAS', 'GERENCIA'),
-                      'decidir': actual.etapa == 'a_ceo' and role == 'GERENCIA'},
+                      'decidir': actual.etapa == 'a_ceo' and role == 'GERENCIA',
+                      'trimoto': actual.etapa == 'a_mantenimiento' and role == 'GERENCIA' and actual.estado == 'espera'},
             'alternativa': actual.decision_compra or ''}
         return salida
