@@ -68,6 +68,12 @@ class CasoAbastecimiento(models.AbstractModel):
     def _abast_clase(mensual):
         return 'A' if mensual >= 2 else 'B' if mensual >= 1 else 'C'
 
+    @staticmethod
+    def _abast_tendencia(mes6, mes3):
+        """Una sola regla para W4 y el orquestador: el promedio de 3 meses frente al de 6, con 0,5 consolas de umbral."""
+        d = mes3 - mes6
+        return 'en subida' if d >= 0.5 else 'en bajada' if d <= -0.5 else 'estable'
+
     def _abast_calcular(self):
         caso = self._caso_abast()
         P, criticos = caso['parametros'], caso['criticos']
@@ -144,7 +150,13 @@ class CasoAbastecimiento(models.AbstractModel):
         trimoto['decide'] = 'Gerente'
         if equipo and hasattr(equipo, '_mys_evaluar'):
             trimoto['evaluacion_sistema'] = equipo._mys_evaluar().get('motivo')
-        sin_venta = sum(1 for p in consolas if not sum(ventas[p.id][ventana]))
+        sin_venta_p = consolas.filtered(lambda p: not sum(ventas[p.id][ventana]))
+        sin_venta = len(sin_venta_p)
+        ocasionales = sum(1 for p in consolas if sum(ventas[p.id][ventana]) and p.default_code not in criticos)
+        # Ejemplos de consolas sin ventas en 6 meses: las de más unidades contadas (capital inmovilizado).
+        sin_venta_ejemplos = [{'codigo': p.default_code, 'modelo': p.name, 'unidades': stock[p.id]['conteo']}
+                              for p in sorted(sin_venta_p, key=lambda p: (-stock[p.id]['conteo'], p.default_code or ''))[:5]]
+        demanda_mes_5 = sum(f['demanda_mensual'] for f in orden)
         clases = {'A': 0, 'B': 0, 'C': 0}
         for p in consolas:
             clases[self._abast_clase(sum(ventas[p.id][ventana]) / 6)] += 1
@@ -154,14 +166,27 @@ class CasoAbastecimiento(models.AbstractModel):
             'comercial': {
                 'consolas_por_mes': round(total6 / 6, 1), 'modelos_en_catalogo': len(consolas),
                 'modelos_sin_venta_6_meses': sin_venta,
-                'participacion_5_criticos': round(sum(f['demanda_mensual'] for f in orden) / (total6 / 6), 3) if total6 else 0,
+                'modelos_con_venta_ocasional': ocasionales,
+                'modelos_sin_venta_ejemplos': sin_venta_ejemplos,
+                'demanda_mensual_5_modelos': round(demanda_mes_5, 2),
+                'demanda_90d_5_modelos': round(demanda_mes_5 * 3, 2),
+                'demanda_90d_todas_las_consolas': round(total6 / 6 * 3, 2),
+                'participacion_5_criticos': round(demanda_mes_5 / (total6 / 6), 3) if total6 else 0,
                 'clases': clases,
-                'regla': 'Demanda = promedio de 6 meses (jun–nov); se compara con 3 y 12 meses. Clase ABC por demanda mensual: '
-                         'A desde 2 consolas al mes, B desde 1, C menos de 1.',
+                'periodo': 'Promedio de 6 meses completos: junio a noviembre de 2026. Diciembre (1 al 15) es un mes parcial: '
+                           'aparece en ventas_por_mes, pero no entra en ningún promedio.',
+                'regla': 'Demanda = promedio de 6 meses (jun–nov); se compara con 3 y 12 meses. Demanda de 90 días = promedio '
+                         'mensual × 3 (plazo de la importación). Clase por volumen: A desde 2 consolas al mes, B desde 1, C menos de 1.',
+                'regla_tendencia': 'Tendencia = promedio de 3 meses menos el de 6: «en subida» si es 0,5 o más; «en bajada» si es '
+                                   '−0,5 o menos; si no, «estable».',
                 'kit_consola_pantalla': '77 % de las consolas se vende con una pantalla; venta promedio del kit S/ 605.',
+                'origen_datos': 'Ventas por modelo, stock y conteo: datos sintéticos, calibrados con el reporte real de ventas '
+                                '(25/08 al 13/12/2026). Reales: precio de venta del catálogo y el 77 % de consolas vendidas con '
+                                'pantalla (40 de 52 notas de venta).',
                 'modelos': [dict({k: f[k] for k in ('codigo', 'modelo', 'ventas_por_mes', 'demanda_mensual', 'demanda_3m',
-                                                    'demanda_12m', 'demanda_90d')}, clase=self._abast_clase(f['demanda_mensual']))
-                            for f in orden]},
+                                                    'demanda_12m', 'demanda_90d')}, clase=self._abast_clase(f['demanda_mensual']),
+                                 tendencia=self._abast_tendencia(f['demanda_mensual'], f['demanda_3m']))
+                            for f in sorted(orden, key=lambda f: (-f['demanda_mensual'], f['modelo']))]},
             'logistica': {
                 'stock_erp': sum(f['stock_erp'] for f in orden), 'conteo': sum(f['conteo'] for f in orden),
                 'diferencia': sum(f['diferencia'] for f in orden),

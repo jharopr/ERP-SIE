@@ -507,9 +507,8 @@ class Orquestador(models.AbstractModel):
         c = self._abast()['comercial']
         n = self._num
 
-        def tendencia(m):
-            d = m['demanda_3m'] - m['demanda_mensual']
-            return '↑' if d >= 0.5 else '↓' if d <= -0.5 else 'estable'
+        def tendencia(m):   # misma regla que lee el chat W4 (caso_abastecimiento._abast_tendencia)
+            return {'en subida': '↑', 'en bajada': '↓'}.get(m['tendencia'], 'estable')
         filas = ['%s: %s al mes (últimos 3 meses %s, %s), %s en 90 días, clase %s' % (
             m['modelo'], n(m['demanda_mensual']), n(m['demanda_3m']), tendencia(m), n(m['demanda_90d']), m['clase'])
             for m in sorted(c['modelos'], key=lambda m: (-m['demanda_mensual'], m['modelo']))]
