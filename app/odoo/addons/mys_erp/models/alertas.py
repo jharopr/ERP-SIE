@@ -3,7 +3,8 @@
     Operaciones (W6) → Compras ... fecha límite para pedir, proveedor atrasado, comprobante que no coincide
     Logística (W8)   → Almacén ... conteo por validar, recepción atrasada, despacho sin stock, equipo bloqueado,
                                    modelo que se agota en 7 días o menos
-    Finanzas (W9)    → Finanzas .. factura de proveedor vencida o por vencer, cobro vencido, depósito sin identificar
+    Finanzas (W9)    → Finanzas .. factura de proveedor vencida o por vencer, cobro vencido, depósito sin identificar,
+                                   venta entregada y sin factura más de 24 h (control entrega → factura)
     Comercial (W4)   → Ventas .... cotización por vencer, cotización sin stock libre suficiente
     CEO (W7)         → Gerencia .. excepciones que esperan decisión, productos que ya no llegan a tiempo
     Orquestador      → el rol de la etapa ... «el caso espera tu acción»
@@ -11,6 +12,7 @@
 Las alertas se recalculan (cron cada hora, botón «Actualizar» y al abrir el Centro de Agentes si pasaron 10 min).
 Cada una tiene una clave estable: si la situación sigue, se actualiza la misma; si desaparece, se marca resuelta.
 Las alertas solo informan y proponen una pregunta para el agente: nunca crean ni cambian documentos.
+«Resolver» lleva a la pantalla donde se ejecuta la acción (destino) o, si no hay, al documento.
 """
 import math
 from datetime import timedelta
@@ -52,6 +54,7 @@ class Alerta(models.Model):
     referencia = fields.Char('Documento o producto', readonly=True)
     res_model = fields.Char(readonly=True)
     res_id = fields.Integer(readonly=True)
+    destino = fields.Char('Pantalla donde se resuelve', readonly=True, help='XML id de la acción donde se ejecuta lo que pide la alerta.')
     clave = fields.Char(required=True, readonly=True, index=True)
     estado = fields.Selection([('activa', 'Activa'), ('resuelta', 'Resuelta')], default='activa', required=True, readonly=True, index=True)
     detectada_en = fields.Datetime('Detectada', default=fields.Datetime.now, readonly=True)
@@ -80,12 +83,30 @@ class Alerta(models.Model):
         self.sudo().write({'leido_ids': [(4, self.env.uid)]})
         return True
 
-    def action_abrir_documento(self):
+    def action_resolver(self):
+        """Lleva a donde se ejecuta lo que pide la alerta: la pantalla de trabajo, el caso o el documento."""
         self.ensure_one()
         self.action_marcar_leida()
-        if not self.res_model or not self.res_id:
-            return False
-        return {'type': 'ir.actions.act_window', 'res_model': self.res_model, 'res_id': self.res_id, 'views': [[False, 'form']]}
+        if self.res_model == 'mys.caso' and self.res_id:
+            return {'type': 'ir.actions.client', 'tag': 'mys.workspace', 'name': _('Caso integrado'), 'params': {'page': 'case'},
+                    'context': {'mys_caso_id': self.res_id}}
+        if self.destino:
+            return self.env['ir.actions.actions']._for_xml_id(self.destino)
+        if self.res_model and self.res_id:
+            return {'type': 'ir.actions.act_window', 'res_model': self.res_model, 'res_id': self.res_id, 'views': [[False, 'form']]}
+        return self.env['ir.actions.actions']._for_xml_id('mys_erp.action_alertas')
+
+    def action_abrir_documento(self):
+        return self.action_resolver()
+
+    def _donde(self):
+        if self.res_model == 'mys.caso':
+            return _('el caso')
+        if self.destino:
+            return self.env.ref(self.destino).sudo().name
+        if self.res_model:
+            return self.referencia or self.env['ir.model']._get(self.res_model).sudo().name
+        return _('la lista de alertas')
 
     def action_preguntar_agente(self):
         """Abre el Centro de Agentes en el agente que emitió la alerta, con la pregunta ya escrita."""
@@ -115,7 +136,7 @@ class Alerta(models.Model):
         return [{'id': a.id, 'titulo': a.name, 'mensaje': a.mensaje, 'accion': a.accion, 'pregunta': a.pregunta,
                  'agente': a.agente, 'agente_nombre': dict(AGENTES)[a.agente], 'rol': a.rol, 'rol_nombre': dict(ROLES)[a.rol],
                  'severidad': a.severidad, 'fecha_limite': _d(a.fecha_limite), 'leida': a.leida, 'referencia': a.referencia,
-                 'documento': bool(a.res_model and a.res_id),
+                 'documento': bool(a.res_model and a.res_id), 'donde': a._donde(),
                  'detectada': fields.Datetime.context_timestamp(self, a.detectada_en).strftime('%d/%m/%Y %H:%M')
                  if a.detectada_en else ''} for a in alertas]
 
@@ -220,12 +241,13 @@ class Alerta(models.Model):
                           'proveedores': sorted(proveedores, key=lambda p: p['lt'])})
         return filas
 
-    def _alerta(self, clave, agente, rol, severidad, titulo, mensaje, accion, pregunta, registro=None, referencia='', limite=None):
+    def _alerta(self, clave, agente, rol, severidad, titulo, mensaje, accion, pregunta, registro=None, referencia='', limite=None,
+                destino=False):
         return {'clave': clave, 'agente': agente, 'rol': rol, 'severidad': severidad, 'name': sin_marcas(titulo),
                 'mensaje': sin_marcas(mensaje or ''),
                 'accion': accion, 'pregunta': pregunta, 'fecha_limite': limite,
                 'referencia': referencia or (registro.display_name if registro else ''),
-                'res_model': registro._name if registro else False, 'res_id': registro.id if registro else 0}
+                'res_model': registro._name if registro else False, 'res_id': registro.id if registro else 0, 'destino': destino}
 
     # --- Operaciones → Compras ---------------------------------------------------------------------------------
     def _de_operaciones(self, hoy, plazos):
@@ -265,7 +287,7 @@ class Alerta(models.Model):
             salida.append(self._alerta('pedido:%s' % p.id, 'operaciones', 'COMPRAS', sev, titulo, texto,
                                        _('Crear la orden de compra en «Compras y comprobantes».'),
                                        _('¿Cuánto demora reponer %s y hasta cuándo debo pedirlo?', p.default_code),
-                                       registro=p.product_tmpl_id, referencia=p.default_code,
+                                       registro=p.product_tmpl_id, referencia=p.default_code, destino='mys_erp.action_compras_mys',
                                        limite=rapido['limite'] if f['libre'] > 0 and margen >= 0 else hoy))
         for po in self.env['purchase.order'].sudo().search([('state', 'in', ('purchase', 'done')),
                                                               ('mys_estado_recepcion', '!=', 'completa')]):
@@ -299,7 +321,7 @@ class Alerta(models.Model):
                   'con su causa.', e=q.quantity, c=q.inventory_quantity, d=q.inventory_quantity - q.quantity),
                 _('Revisar la causa y aplicar el ajuste en Inventario.'),
                 _('¿Qué conteos físicos no coinciden con el ERP y en qué ubicación?'),
-                registro=q.product_id.product_tmpl_id, referencia=q.product_id.default_code))
+                registro=q.product_id.product_tmpl_id, referencia=q.product_id.default_code, destino='mys_erp.action_inventory'))
         P = self.env['stock.picking'].sudo()
         abiertos = [('state', 'not in', ('done', 'cancel', 'draft'))]
         for p in P.search(abiertos + [('picking_type_code', '=', 'incoming'), ('scheduled_date', '<', fields.Datetime.to_datetime(hoy))]):
@@ -321,7 +343,8 @@ class Alerta(models.Model):
             salida.append(self._alerta(
                 'sin-ruta', 'logistica', 'ALMACEN', 'info', _('%s entrega(s) a domicilio sin hoja de ruta', len(sin_ruta)),
                 _('Están listas para salir pero no tienen ruta: %s.', ', '.join(sin_ruta.mapped('name')[:5])),
-                _('Planificar en «Rutas de reparto» con «Planificar hoy».'), _('¿Qué entregas a domicilio están listas y sin ruta?')))
+                _('Planificar en «Rutas de reparto» con «Planificar hoy».'), _('¿Qué entregas a domicilio están listas y sin ruta?'),
+                destino='mys_erp.action_hojas_ruta'))
         equipos = self.env['maintenance.equipment'].sudo().search([('mys_codigo', '!=', False)])
         for eq in equipos.filtered(lambda e: e.mys_estado in ('vencido', 'en_reparacion')):
             for rol, agente in (('ALMACEN', 'logistica'), ('COMPRAS', 'operaciones')):
@@ -342,7 +365,7 @@ class Alerta(models.Model):
                     _('Quedan %(l)g libres de %(n)s, con %(c).1f días de cobertura. Reserva con cuidado y avisa a Ventas antes de '
                       'prometer fechas.', l=f['libre'], n=p.name, c=f['cobertura']),
                     _('Verificar el conteo físico de este modelo.'), _('¿Cuánto stock real queda de %s y cuándo se agota?', p.default_code),
-                    registro=p.product_tmpl_id, referencia=p.default_code, limite=max(f['agota'], hoy)))
+                    registro=p.product_tmpl_id, referencia=p.default_code, limite=max(f['agota'], hoy), destino='mys_erp.action_inventory'))
         return salida
 
     # --- Finanzas → Finanzas ------------------------------------------------------------------------------------
@@ -364,12 +387,47 @@ class Alerta(models.Model):
                 'cobrar:%s' % m.id, 'finanzas', 'FINANZAS', 'aviso', _('Cobro vencido: %s', m.name),
                 _('%(c)s debe S/ %(s)s desde el %(v)s.', c=m.partner_id.name, s='{:,.2f}'.format(m.amount_residual), v=_d(m.invoice_date_due)),
                 _('Contactar al cliente y registrar el cobro.'), _('¿Qué cobros están vencidos y por cuánto?'), registro=m))
+        ahora = fields.Datetime.now()
+        for o in self.env['sale.order'].sudo().search([('state', '=', 'sale'), ('invoice_status', '=', 'to invoice'),
+                                                        ('name', 'not like', 'SIM-ABAST-%')]):
+            salidas = o.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
+            if not salidas or any(p.state != 'done' for p in salidas) or (o.partner_id.ref or '').startswith('CARGA-'):
+                continue
+            entregada = max(salidas.mapped('date_done'))
+            horas = (ahora - entregada).total_seconds() / 3600
+            if horas > 24:
+                salida.append(self._alerta(
+                    'facturar:%s' % o.id, 'finanzas', 'FINANZAS', 'urgente' if horas > 72 else 'aviso',
+                    _('%s: entregada y sin factura', o.name),
+                    _('La entrega se aceptó el %(f)s (hace %(h)s h) y la factura no se emitió: el plazo de cobro de S/ %(t)s aún no empieza.',
+                      f=_d(entregada.date()), h=int(horas), t='{:,.2f}'.format(o.amount_total)),
+                    _('Emitir la factura o boleta desde la venta.'),
+                    _('¿Qué ventas están entregadas y sin factura, y cuánto se retrasa el cobro?'), registro=o,
+                    limite=entregada.date() + timedelta(days=1)))
         for e in self.env['mys.excepcion.operativa'].sudo().search([('tipo', '=', 'BANCO_SIN_IDENTIFICAR'),
                                                                      ('estado', 'in', ('abierta', 'escalada'))]):
             salida.append(self._alerta(
                 'exc-banco:%s' % e.id, 'finanzas', 'FINANZAS', 'aviso', _('%s: movimiento sin identificar', e.codigo), e.resumen,
                 _('Identificar al cliente o proveedor y conciliar en «Conciliación bancaria».'),
-                _('¿Qué movimientos del banco están sin identificar?'), registro=e))
+                _('¿Qué movimientos del banco están sin identificar?'), registro=e, destino='mys_erp.action_extractos'))
+        # Presupuesto frente a lo real: mes en curso y último mes cerrado (desviación desfavorable mayor a la tolerancia)
+        Pre = self.env['mys.presupuesto'].sudo()
+        cerrado = (hoy.replace(day=1) - timedelta(days=1)).strftime('%Y-%m')
+        for mes in (hoy.strftime('%Y-%m'), cerrado):
+            c = Pre.comparar(mes)
+            filas = [f for g in ('estado_de_resultados_presupuestado', 'presupuesto_de_compras', 'presupuesto_de_caja')
+                     for f in c.get(g, []) if f.get('alerta')]
+            for f in filas:
+                salida.append(self._alerta(
+                    'presupuesto:%s:%s' % (c['mes_codigo'], f['concepto']), 'finanzas', 'FINANZAS',
+                    'aviso' if abs(f['desviacion_pct']) <= 25 else 'urgente',
+                    _('%(c)s de %(m)s fuera del presupuesto', c=f['concepto'], m=c['mes']),
+                    _('Real S/ %(r)s frente a S/ %(p)s (%(e)s, %(d)s %%). Afecta %(s)s, cuenta %(k)s.',
+                      r='{:,.2f}'.format(f['real']), p='{:,.2f}'.format(f['referencia']), e=f['comparado_con'],
+                      d='{:+.1f}'.format(f['desviacion_pct']), s=f['estado_financiero'].lower(), k=f['cuenta_pcge']),
+                    _('Revisar la causa con %s y decidir si se corrige la operación o se ajusta la meta.', f['proceso']),
+                    _('¿Por qué %(c)s de %(m)s se desvía del presupuesto?', c=f['concepto'].lower(), m=c['mes']),
+                    referencia=_('Presupuesto %s', c['mes']), destino='mys_erp.action_presupuesto'))
         return salida
 
     # --- Comercial → Ventas -------------------------------------------------------------------------------------
@@ -413,7 +471,8 @@ class Alerta(models.Model):
                 'tarde', 'ceo', 'GERENCIA', 'urgente', _('%s producto(s) ya no llegan a tiempo', len(tarde)),
                 _('Aunque se pidan hoy por la vía más rápida, llegarían después de agotarse: %s. Hay que decidir si se compra '
                   'con urgencia o se acepta la venta perdida.', nombres),
-                _('Revisar con Compras la vía más rápida o aceptar el riesgo.'), _('¿Qué productos ya no llegan a tiempo y qué me recomiendas?')))
+                _('Revisar con Compras la vía más rápida o aceptar el riesgo.'), _('¿Qué productos ya no llegan a tiempo y qué me recomiendas?'),
+                destino='mys_erp.action_reposicion'))
         return salida
 
     # --- Orquestador → quien debe actuar ------------------------------------------------------------------------

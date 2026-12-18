@@ -72,3 +72,6 @@ alerta_compras,Alertas compras,model_mys_alerta,mys_erp.group_mys_compras,1,0,0,
 alerta_almacen,Alertas almacen,model_mys_alerta,mys_erp.group_mys_almacen,1,0,0,0
 alerta_finanzas,Alertas finanzas,model_mys_alerta,mys_erp.group_mys_finanzas,1,0,0,0
 alerta_gerente,Alertas gerente,model_mys_alerta,mys_erp.group_mys_manager,1,0,0,0
+
+presupuesto_finanzas,Presupuesto finanzas,model_mys_presupuesto,mys_erp.group_mys_finanzas,1,1,1,1
+presupuesto_manager,Presupuesto gerente,model_mys_presupuesto,mys_erp.group_mys_manager,1,1,1,1

@@ -13,78 +13,14 @@
                         <option t-foreach="[7,30,90]" t-as="n" t-key="n" t-att-value="n" t-att-selected="chat.dias === n">Últimos <t t-esc="n"/> días</option>
                     </select>
                     <button title="Actualizar datos y estado del servicio" aria-label="Actualizar" t-on-click="actualizar"><i class="fa fa-refresh" t-att-class="{'fa-spin':chat.loading}"/></button>
-                    <button class="ia_campana" t-att-class="{abierta: alertas.abierto}" t-on-click="abrirAlertas"
-                            t-att-title="'Alertas de tus agentes' + (alertas.resumen ? ' · ' + alertas.resumen.nuevas + ' sin leer' : '')"
-                            aria-label="Alertas de tus agentes" t-att-aria-expanded="alertas.abierto ? 'true' : 'false'">
+                    <button class="ia_campana" t-on-click="irAlertas"
+                            t-att-title="(alertas.resumen and alertas.resumen.activas ? alertas.resumen.activas + ' alerta(s) de tus agentes' : 'Sin alertas') + ' · Ver y resolver en la Vista general'"
+                            t-att-aria-label="'Alertas de tus agentes: ' + (alertas.resumen ? alertas.resumen.nuevas : 0) + ' sin leer'">
                         <i class="fa fa-bell"/>
                         <b t-if="alertas.resumen and alertas.resumen.nuevas" t-att-class="{urgente: alertas.resumen.urgentes_nuevas}" t-esc="alertas.resumen.nuevas"/>
                     </button>
                 </div>
             </header>
-            <section t-if="alertas.abierto" class="ia_panel_alertas" aria-label="Alertas de tus agentes">
-                <header>
-                    <div><h2><i class="fa fa-bell"/> Alertas de tus agentes</h2>
-                        <small>Cada agente vigila su parte del flujo y avisa al rol que debe actuar · solo informan, no cambian documentos</small></div>
-                    <button type="button" class="ia_link" t-on-click="cargarAlertas" t-att-disabled="alertas.cargando"><i class="fa fa-refresh" t-att-class="{'fa-spin': alertas.cargando}"/> Actualizar</button>
-                    <button type="button" class="ia_link" t-on-click="marcarTodas" t-att-disabled="!alertas.resumen or !alertas.resumen.nuevas">Marcar todas como leídas</button>
-                    <button type="button" class="ia_link" t-on-click="verListaAlertas">Lista completa ↗</button>
-                    <button type="button" class="ia_cerrar" aria-label="Cerrar" t-on-click="() => alertas.abierto = false"><i class="fa fa-times"/></button>
-                </header>
-                <t t-set="tb" t-value="tablero"/>
-                <div class="ia_tablero">
-                    <div class="ia_kpi"><span>Activas</span><b t-esc="tb.activas"/><small><t t-esc="alertas.resueltas"/> resueltas en 7 días</small></div>
-                    <div class="ia_kpi urgente"><span><i class="fa fa-exclamation-circle"/> Urgentes</span><b t-esc="tb.urgentes"/><small>actuar hoy</small></div>
-                    <div class="ia_kpi"><span>Sin leer</span><b t-esc="tb.nuevas"/><small>nuevas o que cambiaron</small></div>
-                    <div class="ia_kpi"><span>Vencen en 7 días</span><b t-esc="tb.vencen7"/><small><t t-esc="tb.vencidas"/> con fecha ya pasada</small></div>
-                    <figure class="ia_fig">
-                        <figcaption>Alertas por agente</figcaption>
-                        <p t-if="!tb.agentes.length" class="ia_vacio">Sin alertas activas.</p>
-                        <div t-foreach="tb.agentes" t-as="g" t-key="g.nombre" class="ia_barra" t-att-title="g.nombre + ': ' + g.n + ' alerta(s)'">
-                            <span t-esc="g.nombre"/><i><em t-att-style="'width:' + g.pct + '%'"/></i><b t-esc="g.n"/>
-                        </div>
-                    </figure>
-                    <figure class="ia_fig">
-                        <figcaption>Por severidad</figcaption>
-                        <div class="ia_segmentos" role="img" t-att-aria-label="tb.severidad.map(s => s.nombre + ' ' + s.n).join(', ')">
-                            <t t-foreach="tb.severidad" t-as="s" t-key="s.k"><em t-if="s.n" t-att-class="s.k" t-att-style="'width:' + s.pct + '%'" t-att-title="s.nombre + ': ' + s.n"/></t>
-                        </div>
-                        <ul class="ia_leyenda">
-                            <li t-foreach="tb.severidad" t-as="s" t-key="s.k" t-att-class="s.k"><i t-att-class="'fa ' + s.icono"/> <t t-esc="s.nombre"/> <b t-esc="s.n"/></li>
-                        </ul>
-                    </figure>
-                    <figure class="ia_fig">
-                        <figcaption>Próximas fechas límite</figcaption>
-                        <p t-if="!tb.proximas.length" class="ia_vacio">Nada vence en los próximos 7 días.</p>
-                        <ol class="ia_linea">
-                            <li t-foreach="tb.proximas" t-as="a" t-key="a.id" t-att-class="a.severidad">
-                                <time t-esc="a.fecha_limite"/><span t-esc="a.titulo"/><small t-esc="diasHasta(a.fecha_limite)"/>
-                            </li>
-                        </ol>
-                    </figure>
-                </div>
-                <nav class="ia_filtros" aria-label="Filtrar alertas">
-                    <button t-foreach="[['todas','Todas'],['urgente','Urgentes'],['aviso','Avisos'],['info','Informativas'],['nuevas','Sin leer']]" t-as="f" t-key="f[0]"
-                            type="button" t-att-class="{activo: alertas.filtro === f[0]}" t-on-click="() => alertas.filtro = f[0]" t-esc="f[1]"/>
-                </nav>
-                <p t-if="!alertasVisibles.length" class="ia_vacio">No hay alertas con este filtro.</p>
-                <div class="ia_lista_alertas">
-                    <article t-foreach="alertasVisibles" t-as="a" t-key="a.id" t-att-class="'ia_alerta_card ' + a.severidad + (a.leida ? ' leida' : '')">
-                        <header>
-                            <span class="ia_sev"><i t-att-class="'fa ' + (a.severidad === 'urgente' ? 'fa-exclamation-circle' : a.severidad === 'aviso' ? 'fa-exclamation-triangle' : 'fa-info-circle')"/>
-                                <t t-esc="a.severidad === 'urgente' ? 'Urgente' : a.severidad === 'aviso' ? 'Aviso' : 'Informativa'"/></span>
-                            <strong t-esc="a.titulo"/>
-                            <small><t t-esc="a.agente_nombre"/> → <t t-esc="a.rol_nombre"/><t t-if="a.fecha_limite"> · límite <t t-esc="a.fecha_limite"/></t></small>
-                        </header>
-                        <p t-esc="a.mensaje"/>
-                        <p class="ia_hacer"><b>Qué hacer:</b> <t t-esc="a.accion"/></p>
-                        <footer>
-                            <button type="button" class="btn btn-sm btn-primary" t-att-disabled="!habilitado or chat.sending" t-on-click="() => this.preguntarAlerta(a)"><i class="fa fa-comments-o"/> Preguntar al agente</button>
-                            <button t-if="a.documento" type="button" class="btn btn-sm btn-light" t-on-click="() => this.abrirDocumentoAlerta(a)">Abrir documento</button>
-                            <button t-if="!a.leida" type="button" class="btn btn-sm btn-link" t-on-click="() => this.marcarLeida(a)">Marcar como leída</button>
-                        </footer>
-                    </article>
-                </div>
-            </section>
             <nav class="ia_tabs" aria-label="Agentes autorizados">
                 <button t-foreach="disponibles" t-as="k" t-key="k" t-att-class="{activo:clave === k}"
                         t-att-aria-pressed="clave === k" t-att-style="'--ia:' + AGENTES[k].color" t-on-click="() => this.elegir(k)">
@@ -150,17 +86,6 @@
                     </section>
                     <aside class="ia_info">
                         <h3>Información</h3>
-                        <t t-if="datos.alertas and datos.alertas.length">
-                            <h4 class="ia_alertas_h"><i class="fa fa-bell"/> Alertas para ti
-                                <button type="button" class="ia_ver_todas" t-on-click="verAlertas">Abrir panel</button></h4>
-                            <button t-foreach="datos.alertas" t-as="a" t-key="a.id" type="button"
-                                    t-att-class="'ia_alerta ' + a.severidad + (a.leida ? ' leida' : '')"
-                                    t-att-title="a.mensaje + ' · ' + a.accion + ' · Clic: preguntar al agente'"
-                                    t-att-disabled="chat.sending" t-on-click="() => this.usarAlerta(a)">
-                                <strong t-esc="a.titulo"/>
-                                <small><t t-esc="a.agente_nombre"/><t t-if="a.fecha_limite"> · límite <t t-esc="a.fecha_limite"/></t></small>
-                            </button>
-                        </t>
                         <h4>Capacidades</h4><p t-esc="agente.lema + '.'"/>
                         <h4>Módulos</h4><p t-esc="agente.modulos"/>
                         <t t-if="agente.proceso">

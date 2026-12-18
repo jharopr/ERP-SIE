@@ -173,6 +173,14 @@ class Sistema(http.Controller):
                 'evaluations': env['mys.evaluation'].search_read([], ['request_id', 'order_id', 'status', 'code',
                                                                       'message', 'correlation_id'], limit=20)}
 
+    @http.route('/mys/estrategicos', type='json', auth='user')
+    def estrategicos(self):
+        """Indicadores estratégicos de la Vista general, según el rol (el dueño ve todas las áreas)."""
+        role = request.env['mys.gateway']._role()
+        if not role:
+            return {'areas': []}
+        return request.env['mys.indicadores'].sudo().estrategicos(role)
+
     @http.route('/mys/trace', type='json', auth='user')
     def trace(self, **filters):
         allowed = {'query', 'order_id', 'correlation_id', 'partner_id', 'user_id', 'date_from',

@@ -9,7 +9,7 @@ Permisos por rol (sale del contexto firmado por Odoo, nunca del cuerpo):
   compras / comprobantes ...... COMPRAS, FINANZAS, GERENCIA (+ ALMACEN para compras por recibir)
   rutas ....................... ALMACEN, GERENCIA
   movimientos de almacén ...... ALMACEN, COMPRAS, GERENCIA
-  caja ........................ FINANZAS, GERENCIA
+  caja / situación financiera . FINANZAS, GERENCIA
   indicadores / excepciones ... todos los de operaciones (Odoo recorta lo financiero si no corresponde)
 """
 from __future__ import annotations
@@ -81,6 +81,35 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
     def movimientos(request: Request, tipo: str = Query(default="todos", pattern="^(todos|recepciones|despachos|conteos)$"),
                     quien=Depends(exigir("ALMACEN", "COMPRAS", "GERENCIA"))):
         return leer(request, quien, "agente_movimientos", tipo, tipo=tipo)
+
+    @app.get("/ops/finanzas")
+    def finanzas(request: Request, tipo: str = Query(default="todo", pattern="^(todo|cobrar|pagar|bancos)$"),
+                 texto: str = Query(default="", max_length=80), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_finanzas", f"{tipo}|{texto}", tipo=tipo, texto=texto)
+
+    @app.get("/ops/resultados")
+    def resultados(request: Request, meses: int = Query(default=1, ge=1, le=6), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_resultados", str(meses), meses=meses)
+
+    @app.get("/ops/trazabilidad")
+    def trazabilidad(request: Request, documento: str = Query(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9 /\-]+$"),
+                     quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_trazabilidad", documento, documento=documento)
+
+    @app.get("/ops/entrega-factura")
+    def entrega_factura(request: Request, dias: int = Query(default=90, ge=7, le=365), quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_entrega_factura", str(dias), dias=dias)
+
+    @app.get("/ops/simular-caja")
+    def simular_caja(request: Request, documento: str = Query(default="", max_length=40, pattern=r"^[A-Za-z0-9 /\-]*$"),
+                     dias: int = Query(default=0, ge=-120, le=120), fecha: str = Query(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$"),
+                     quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_simular_caja", f"{documento}|{dias}|{fecha}", documento=documento, dias=dias, fecha=fecha)
+
+    @app.get("/ops/presupuesto")
+    def presupuesto(request: Request, mes: str = Query(default="", pattern=r"^(\d{4}-\d{2})?$"),
+                    quien=Depends(exigir("FINANZAS", "GERENCIA"))):
+        return leer(request, quien, "agente_presupuesto", mes or "actual", mes=mes)
 
     @app.get("/ops/caja")
     def caja(request: Request, semanas: int = Query(default=6, ge=1, le=12), quien=Depends(exigir("FINANZAS", "GERENCIA"))):

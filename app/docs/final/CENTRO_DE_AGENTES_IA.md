@@ -136,4 +136,4 @@ Por ejemplo, ante «¿Por qué está pendiente SO001?», el CEO relacionará las
 
 ## 🔴 Fuera de alcance
 
-Se excluyen la gestión y los costos de importación, la evaluación avanzada de proveedores, el seguimiento de transporte en tiempo real, la logística inversa, las mermas y pérdidas, las proyecciones de caja, los presupuestos, la rentabilidad detallada y el riesgo crediticio. El CEO tampoco incluirá simulaciones, gestión predictiva de riesgos ni monitoreo técnico en vivo de los agentes.
+Se excluyen la gestión y los costos de importación, la evaluación avanzada de proveedores, el seguimiento de transporte en tiempo real, la logística inversa, las mermas y pérdidas, la rentabilidad por cliente y el riesgo crediticio. El Agente de Finanzas sí cubre, en lectura, la proyección de caja semanal con simulación de fechas, el presupuesto maestro mensual frente a lo real (estado de resultados presupuestado, presupuesto de compras y presupuesto de caja) y el margen por línea de producto; las metas las cargan Gerencia o Finanzas. El CEO tampoco incluirá simulaciones, gestión predictiva de riesgos ni monitoreo técnico en vivo de los agentes.

@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, onWillStart, useState } from '@odoo/owl';
+import { Component, onMounted, onWillStart, useRef, useState } from '@odoo/owl';
 import { registry } from '@web/core/registry';
 import { rpc } from '@web/core/network/rpc';
 import { useBus, useService } from '@web/core/utils/hooks';
@@ -10,8 +10,8 @@ const OPS = ['ALMACEN', 'COMPRAS', 'FINANZAS', 'GERENCIA'];
 const TODOS = [...COM, 'ALMACEN', 'COMPRAS', 'FINANZAS'];
 // [clave, etiqueta, icono, acción, roles que la ven, sección]
 const NAV = [
-    ['home', 'Vista general', 'fa-th-large', 'mys_erp.action_workspace', COM, 'GESTIÓN COMERCIAL'],
-    ['contacts', 'Contactos', 'fa-address-book-o', 'mys_erp.action_contactos_mys', COM],
+    ['home', 'Vista general', 'fa-th-large', 'mys_erp.action_workspace', TODOS, 'INICIO'],
+    ['contacts', 'Contactos', 'fa-address-book-o', 'mys_erp.action_contactos_mys', COM, 'GESTIÓN COMERCIAL'],
     ['leads', 'Leads', 'fa-user-plus', 'mys_erp.action_leads', COM],
     ['crm', 'CRM / Oportunidades', 'fa-filter', 'mys_erp.action_opportunities', COM],
     ['inventory', 'Inventario', 'fa-cubes', 'mys_erp.action_inventory', TODOS],
@@ -32,6 +32,7 @@ const NAV = [
     ['finance', 'Facturas, cobros y pagos', 'fa-money', 'mys_erp.action_facturas_clientes', ['FINANZAS', 'GERENCIA']],
     ['bank', 'Conciliación bancaria', 'fa-university', 'mys_erp.action_extractos', ['FINANZAS', 'GERENCIA']],
     ['books', 'Libros contables', 'fa-book', 'mys_erp.action_libros', ['FINANZAS', 'GERENCIA']],
+    ['budget', 'Presupuesto', 'fa-pie-chart', 'mys_erp.action_presupuesto', ['FINANZAS', 'GERENCIA']],
 ];
 const ROL_NOMBRE = {GERENCIA: 'Dueño / Gerencia', VENTAS: 'Vendedor', ALMACEN: 'Almacén y despacho', COMPRAS: 'Compras',
     FINANZAS: 'Contabilidad y finanzas'};
@@ -41,7 +42,6 @@ export class MysSidebar extends Component {
     static props = {};
     setup() {
         this.action = useService('action');
-        this.notification = useService('notification');
         this.state = useState({ session: null, active: 'home', mobile: false });
         useBus(this.env.bus, 'MYS:NAVIGATE', ({ detail }) => { this.state.active = detail; });
         useBus(this.env.bus, 'MYS:ALERTAS', ({ detail }) => {
@@ -53,25 +53,11 @@ export class MysSidebar extends Component {
         this.rolNombre = ROL_NOMBRE;
         onWillStart(async () => {
             try { this.state.session = await rpc('/mys/session'); } catch { /* Otros usuarios conservan el backend habitual. */ }
-            this.avisarAlertas();
             const inicio = this.nav[0];
             if (inicio && this.state.session && !COM.includes(this.state.session.role)) { this.state.active = inicio[0]; }
         });
     }
     get nav() { return NAV.filter(n => this.state.session && n[4].includes(this.state.session.role)); }
-    // Aviso interno al entrar: los agentes detectaron algo urgente para el rol de esta persona (una vez por sesión).
-    avisarAlertas() {
-        const a = this.state.session?.alertas;
-        if (!a || !a.urgentes_nuevas || sessionStorage.getItem('mys_alertas_avisadas')) return;
-        sessionStorage.setItem('mys_alertas_avisadas', '1');
-        this.notification.add(a.primera + (a.urgentes_nuevas > 1 ? ` · y ${a.urgentes_nuevas - 1} urgente(s) más` : ''), {
-            title: 'Tus agentes tienen alertas urgentes', type: 'danger', sticky: true,
-            buttons: [{ name: 'Ver alertas', primary: true, onClick: () => {
-                this.env.bus.trigger('MYS:NAVIGATE', 'centro');
-                return this.action.doAction('mys_erp.action_agent', { additionalContext: { mys_abrir_alertas: true } });
-            } }],
-        });
-    }
     async go(item) {
         this.env.bus.trigger('MYS:NAVIGATE', item[0]);
         this.state.mobile = false;
@@ -86,6 +72,8 @@ export class MysWorkspace extends Component {
     static props = ['*'];
     setup() {
         this.action = useService('action');
+        this.orm = useService('orm');
+        this.refAlertas = useRef('alertas');
         const params = this.props.action?.params || {};
         this.state = useState({ page: params.page || 'home', data: null, error: '',
             query: params.query || params.correlation_id || '', traceOrderId: params.order_id || false,
@@ -93,6 +81,8 @@ export class MysWorkspace extends Component {
             traceOptions: {customers: [], sellers: [], versions: [], types: [], actors: []},
             events: [], traceOrders: [], traceWarning: '', queried: false, tracing: false,
             ops: null,
+            estrategicos: null,
+            alertas: {items: [], resumen: null, resueltas: 0, hoy: '', filtro: 'todas', todas: false},
             caso: null, motivo: '', libro: {tab: 'diario', desde: '', hasta: '', cuenta: '', producto: '', datos: null, cargando: false, abiertos: {}} });
         onWillStart(async () => {
             try {
@@ -102,9 +92,76 @@ export class MysWorkspace extends Component {
                 this.state.data = await rpc('/mys/workspace');
                 this.env.bus.trigger('MYS:AGENT_STATE', this.state.data.agent);
                 if (this.state.page === 'trace') { await this.trace(); }
+                if (this.state.page === 'home') {
+                    await Promise.all([this.cargarAlertas(), rpc('/mys/estrategicos').then(r => { this.state.estrategicos = r; }).catch(() => {})]);
+                }
             } catch (e) { this.state.error = e.data?.message || e.message; }
         });
+        // Viene de la campana del Centro de Agentes: lleva directo al resumen de alertas.
+        onMounted(() => {
+            if (this.props.action?.context?.mys_abrir_alertas) { this.refAlertas.el?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+        });
     }
+    // ---- Indicadores estratégicos: cada uno abre el módulo donde se gestiona (si el rol lo tiene).
+    puedeAbrir(k) { return NAV.some(n => n[0] === k.nav && n[4].includes(this.state.data?.role)); }
+    abrirIndicador(k) { if (this.puedeAbrir(k)) { return this.go(k.nav); } }
+    alto(serie, p) { const max = Math.max(...serie.map(x => x.valor), 1); return Math.max(4, Math.round(p.valor / max * 100)); }
+    estadoTexto(e) { return {bien: 'Bien', atencion: 'Atención', critico: 'Crítico'}[e] || ''; }
+    estadoIcono(e) { return {bien: 'fa-check-circle', atencion: 'fa-exclamation-triangle', critico: 'fa-exclamation-circle'}[e] || ''; }
+    // ---- Alertas de los agentes: resumen en la Vista general; «Resolver» lleva a donde se ejecuta la acción.
+    get esComercial() { return COM.includes(this.state.data?.role); }
+    get atajos() { return NAV.filter(n => !['home', 'centro'].includes(n[0]) && n[4].includes(this.state.data?.role)); }
+    async cargarAlertas() {
+        try {
+            const r = await this.orm.call('mys.alerta', 'panel', []);
+            Object.assign(this.state.alertas, {items: r.alertas, resumen: r.resumen, resueltas: r.resueltas_7d, hoy: r.hoy});
+            this.env.bus.trigger('MYS:ALERTAS', r.resumen);
+        } catch { /* usuario sin rol MYS: sin alertas */ }
+    }
+    diasHasta(texto) {
+        if (!texto) { return null; }
+        const f = t => { const [d, m, y] = t.split('/'); return new Date(+y, m - 1, +d); };
+        return Math.round((f(texto) - f(this.state.alertas.hoy || texto)) / 86400000);
+    }
+    cuando(a) {
+        const d = this.diasHasta(a.fecha_limite);
+        if (d === null) { return ''; }
+        return d < 0 ? `venció hace ${-d} d` : d === 0 ? 'vence hoy' : d === 1 ? 'vence mañana' : `vence en ${d} días`;
+    }
+    get resumenAlertas() {
+        const items = this.state.alertas.items;
+        const porAgente = {};
+        for (const a of items) { porAgente[a.agente_nombre] = (porAgente[a.agente_nombre] || 0) + 1; }
+        return {activas: items.length, urgentes: items.filter(a => a.severidad === 'urgente').length,
+            nuevas: items.filter(a => !a.leida).length,
+            semana: items.filter(a => { const d = this.diasHasta(a.fecha_limite); return d !== null && d <= 7; }).length,
+            agentes: Object.entries(porAgente).sort((x, y) => y[1] - x[1])};
+    }
+    get alertasFiltradas() {
+        const f = this.state.alertas.filtro;
+        return this.state.alertas.items.filter(a => f === 'todas' || (f === 'urgentes' ? a.severidad === 'urgente'
+            : f === 'nuevas' ? !a.leida : f === 'semana' ? (this.diasHasta(a.fecha_limite) ?? 99) <= 7 : a.agente_nombre === f));
+    }
+    get alertasVisibles() { return this.state.alertas.todas ? this.alertasFiltradas : this.alertasFiltradas.slice(0, 6); }
+    filtrarAlertas(f) { this.state.alertas.filtro = this.state.alertas.filtro === f ? 'todas' : f; this.state.alertas.todas = false; }
+    async resolverAlerta(a) {
+        const accion = await this.orm.call('mys.alerta', 'action_resolver', [[a.id]]);
+        const clave = NAV.find(n => n[3] === accion?.xml_id)?.[0];
+        if (clave) { this.env.bus.trigger('MYS:NAVIGATE', clave); }
+        return this.action.doAction(accion);
+    }
+    async preguntarAlerta(a) {
+        const accion = await this.orm.call('mys.alerta', 'action_preguntar_agente', [[a.id]]);
+        this.env.bus.trigger('MYS:NAVIGATE', 'centro');
+        return this.action.doAction(accion);
+    }
+    async marcarTodasAlertas() {
+        const resumen = await this.orm.call('mys.alerta', 'marcar_todas_leidas', []);
+        for (const a of this.state.alertas.items) { a.leida = true; }
+        this.state.alertas.resumen = resumen;
+        this.env.bus.trigger('MYS:ALERTAS', resumen);
+    }
+    historialAlertas() { return this.action.doAction('mys_erp.action_alertas'); }
     get cards() {
         const c = this.state.data?.counts || {};
         return [['Contactos', c.contacts, 'contacts'], ['Leads', c.leads, 'leads'],

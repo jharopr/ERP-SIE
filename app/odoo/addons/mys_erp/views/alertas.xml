@@ -51,6 +51,7 @@
                 <field name="detectada_en" string="Detectada"/>
                 <field name="estado" widget="badge" optional="hide"/>
                 <field name="leida" optional="hide"/>
+                <button name="action_resolver" type="object" icon="fa-arrow-right" string="Resolver" title="Ir a donde se resuelve" invisible="estado != 'activa'"/>
                 <button name="action_preguntar_agente" type="object" icon="fa-comments-o" title="Preguntar al agente" invisible="estado != 'activa'"/>
             </list>
         </field>
@@ -60,8 +61,8 @@
         <field name="arch" type="xml">
             <form create="0" delete="0" edit="0">
                 <header>
-                    <button name="action_preguntar_agente" type="object" string="Preguntar al agente" class="btn-primary" icon="fa-comments-o" invisible="estado != 'activa'"/>
-                    <button name="action_abrir_documento" type="object" string="Abrir documento" invisible="not res_id"/>
+                    <button name="action_resolver" type="object" string="Resolver" class="btn-primary" icon="fa-arrow-right" invisible="estado != 'activa'"/>
+                    <button name="action_preguntar_agente" type="object" string="Preguntar al agente" icon="fa-comments-o" invisible="estado != 'activa'"/>
                     <button name="action_marcar_leida" type="object" string="Marcar como leída" invisible="leida"/>
                     <field name="estado" widget="statusbar"/>
                 </header>

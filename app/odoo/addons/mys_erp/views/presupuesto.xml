@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Presupuesto maestro mensual: cada línea dice qué estado financiero afecta, su cuenta PCGE y qué proceso da lo real -->
+    <record id="view_presupuesto_list" model="ir.ui.view">
+        <field name="name">mys.presupuesto.list</field>
+        <field name="model">mys.presupuesto</field>
+        <field name="arch" type="xml">
+            <list string="Presupuesto" editable="top" decoration-danger="desviacion_pct &lt; -10 and concepto in ('ventas','utilidad_bruta','cobros')" decoration-warning="desviacion_pct &gt; 10 and concepto in ('compras','gastos','pagos')">
+                <field name="mes"/>
+                <field name="concepto"/>
+                <field name="estado_financiero" optional="show"/>
+                <field name="cuenta" optional="show"/>
+                <field name="proceso" optional="hide"/>
+                <field name="monto" sum="Presupuesto"/>
+                <field name="real"/>
+                <field name="desviacion"/>
+                <field name="desviacion_pct" string="Desv. %"/>
+                <field name="nota" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="company_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_presupuesto_search" model="ir.ui.view">
+        <field name="name">mys.presupuesto.search</field>
+        <field name="model">mys.presupuesto</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="concepto"/>
+                <field name="mes"/>
+                <filter name="resultados" string="Estado de resultados" domain="[('concepto', 'in', ('ventas', 'utilidad_bruta', 'gastos'))]"/>
+                <filter name="compras" string="Compras" domain="[('concepto', '=', 'compras')]"/>
+                <filter name="caja" string="Caja" domain="[('concepto', 'in', ('cobros', 'pagos'))]"/>
+                <group expand="1" string="Agrupar por">
+                    <filter name="por_mes" string="Mes" context="{'group_by': 'mes:month'}"/>
+                    <filter name="por_concepto" string="Concepto" context="{'group_by': 'concepto'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_presupuesto" model="ir.actions.act_window">
+        <field name="name">Presupuesto frente a lo real</field>
+        <field name="res_model">mys.presupuesto</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'search_default_por_mes': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Carga la meta del mes por concepto</p>
+            <p>Ventas y utilidad bruta forman el estado de resultados presupuestado; compras, el presupuesto de compras; cobros y
+               pagos, el presupuesto de caja. Lo real sale de los pedidos, las compras y los movimientos del banco.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_mys_fin_pre" name="Presupuesto" parent="menu_mys_fin" action="action_presupuesto" sequence="6"/>
+</odoo>

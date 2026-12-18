@@ -51,7 +51,7 @@
                 <div t-if="item[5]" class="mys_nav_label" t-esc="item[5]"/>
                 <button t-on-click="() => this.go(item)" t-att-class="{'active': state.active === item[0]}">
                 <i t-att-class="'fa ' + item[2]"/><span t-esc="item[1]"/>
-                <b t-if="item[0] === 'centro' and state.session.alertas and state.session.alertas.nuevas" class="mys_nav_badge"
+                <b t-if="item[0] === 'home' and state.session.alertas and state.session.alertas.nuevas" class="mys_nav_badge"
                    t-att-class="{'urgente': state.session.alertas.urgentes_nuevas}" t-esc="state.session.alertas.nuevas"
                    t-att-title="state.session.alertas.nuevas + ' alerta(s) sin leer'"/>
             </button></t></nav>
@@ -66,7 +66,8 @@
                 <p t-if="state.page === 'ops'">De la orden al proveedor al cobro del cliente: lo que falta decidir, lo que hay que reponer y cómo está la caja.</p>
                 <p t-if="state.page === 'case'">Un solo caso de inicio a fin: qué recibe cada agente, qué regla aplica, qué entrega y cuándo decide una persona.</p>
                 <p t-if="state.page === 'books'">Se generan solos desde lo contabilizado (formatos PLE de SUNAT como referencia). Nadie los edita a mano.</p>
-                <p t-if="state.page === 'home'">Del primer contacto a la evaluación comercial, con decisiones que dejan evidencia.</p>
+                <p t-if="state.page === 'home' and esComercial">Del primer contacto a la evaluación comercial, con decisiones que dejan evidencia.</p>
+                <p t-if="state.page === 'home' and !esComercial and state.data">Lo que tus agentes detectaron y dónde resolverlo.</p>
                 <p t-if="state.page === 'trace'">Consulta cotizaciones, versiones, evaluaciones, decisiones y ventas vinculadas. Horarios de Lima.</p>
             </div><span class="mys_demo_badge">● Entorno de prueba</span></header>
             <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
@@ -74,6 +75,55 @@
             <t t-if="state.data">
                 <div t-if="state.data.warning" class="alert alert-warning" t-esc="state.data.warning"/>
                 <t t-if="state.page === 'home'">
+                    <section t-if="state.estrategicos and state.estrategicos.areas.length" class="mys_tablero" aria-label="Indicadores clave">
+                        <div class="mys_section_title"><h2>Indicadores clave</h2><small>Al <t t-esc="state.estrategicos.fecha"/> · pulsa un indicador para abrir su módulo</small></div>
+                        <div class="mys_areas">
+                            <article t-foreach="state.estrategicos.areas" t-as="ar" t-key="ar.area" class="mys_area">
+                                <h3 t-esc="ar.area"/>
+                                <button t-foreach="ar.indicadores" t-as="k" t-key="k.titulo" type="button" t-att-class="'mys_kpi ' + k.estado"
+                                        t-att-disabled="!puedeAbrir(k)" t-on-click="() => this.abrirIndicador(k)">
+                                    <span class="mys_kpi_t" t-esc="k.titulo"/>
+                                    <span class="mys_kpi_v"><strong t-esc="k.valor"/>
+                                        <em t-if="k.estado !== 'neutro'"><i t-att-class="'fa ' + estadoIcono(k.estado)"/> <t t-esc="estadoTexto(k.estado)"/></em></span>
+                                    <small t-esc="k.detalle"/>
+                                    <span t-if="k.serie.length" class="mys_spark" role="img" t-att-aria-label="'Ventas por mes: ' + k.serie.map(p => p.etiqueta + ' ' + p.texto).join(', ')">
+                                        <i t-foreach="k.serie" t-as="p" t-key="p.etiqueta" t-att-style="'height:' + alto(k.serie, p) + '%'" t-att-title="p.etiqueta + ': ' + p.texto"/>
+                                    </span>
+                                    <span t-if="k.serie.length" class="mys_spark_ej"><t t-esc="k.serie[0].etiqueta"/><t t-esc="k.serie[k.serie.length - 1].etiqueta"/></span>
+                                </button>
+                            </article>
+                        </div>
+                    </section>
+                    <t t-set="ra" t-value="resumenAlertas"/>
+                    <section class="mys_alertas" t-ref="alertas" aria-label="Alertas de tus agentes">
+                        <div class="mys_section_title"><h2><i class="fa fa-bell"/> Alertas de tus agentes</h2>
+                            <div><button t-if="ra.nuevas" t-on-click="marcarTodasAlertas">Marcar todas como leídas</button>
+                                <button t-on-click="historialAlertas">Historial →</button></div></div>
+                        <div class="mys_alertas_kpis">
+                            <button t-foreach="[['todas', 'Activas', ra.activas, state.alertas.resueltas + ' resueltas en 7 días'], ['urgentes', 'Urgentes', ra.urgentes, 'actuar hoy'], ['nuevas', 'Sin leer', ra.nuevas, 'nuevas o que cambiaron'], ['semana', 'Vencen en 7 días', ra.semana, 'con fecha límite']]"
+                                    t-as="k" t-key="k[0]" t-att-class="{activo: state.alertas.filtro === k[0], urgente: k[0] === 'urgentes' and k[2]}"
+                                    t-att-aria-pressed="state.alertas.filtro === k[0] ? 'true' : 'false'" t-on-click="() => this.filtrarAlertas(k[0])">
+                                <span t-esc="k[1]"/><b t-esc="k[2]"/><small t-esc="k[3]"/></button>
+                        </div>
+                        <nav t-if="ra.agentes.length &gt; 1" class="mys_alertas_agentes" aria-label="Filtrar por agente">
+                            <button t-foreach="ra.agentes" t-as="g" t-key="g[0]" t-att-class="{activo: state.alertas.filtro === g[0]}" t-on-click="() => this.filtrarAlertas(g[0])">
+                                <t t-esc="g[0].replace('Agente de ', '').replace('Agente ', '')"/> <b t-esc="g[1]"/></button>
+                        </nav>
+                        <div t-if="!alertasFiltradas.length" class="mys_empty">No hay alertas activas<t t-if="state.alertas.filtro !== 'todas'"> con este filtro</t>.</div>
+                        <ul class="mys_alertas_lista">
+                            <li t-foreach="alertasVisibles" t-as="a" t-key="a.id" t-att-class="a.severidad + (a.leida ? ' leida' : '')" t-att-title="a.mensaje">
+                                <i t-att-class="'fa ' + (a.severidad === 'urgente' ? 'fa-exclamation-circle' : a.severidad === 'aviso' ? 'fa-exclamation-triangle' : 'fa-info-circle')"
+                                   t-att-aria-label="a.severidad === 'urgente' ? 'Urgente' : a.severidad === 'aviso' ? 'Aviso' : 'Informativa'"/>
+                                <div><b t-esc="a.titulo"/><small><t t-esc="a.agente_nombre"/> → <t t-esc="a.rol_nombre"/><t t-if="a.fecha_limite"> · <t t-esc="cuando(a)"/></t></small>
+                                    <p t-esc="a.accion"/></div>
+                                <button class="btn btn-sm btn-primary" t-on-click="() => this.resolverAlerta(a)" t-att-title="'Ir a ' + a.donde">Resolver <i class="fa fa-arrow-right"/></button>
+                                <button class="btn btn-sm btn-light" t-on-click="() => this.preguntarAlerta(a)" title="Preguntar al agente" aria-label="Preguntar al agente"><i class="fa fa-comments-o"/></button>
+                            </li>
+                        </ul>
+                        <button t-if="!state.alertas.todas and alertasFiltradas.length &gt; 6" class="mys_alertas_mas" t-on-click="() => state.alertas.todas = true">Ver las <t t-esc="alertasFiltradas.length"/> alertas</button>
+                    </section>
+                    <div t-if="!esComercial" class="mys_stats"><button t-foreach="atajos" t-as="n" t-key="n[0]" t-on-click="() => this.go(n[0])"><span t-esc="n[1]"/><i t-att-class="'fa ' + n[2]"/><small>Abrir módulo ↗</small></button></div>
+                    <t t-if="esComercial">
                     <div class="mys_stats"><button t-foreach="cards" t-as="card" t-key="card[2]" t-on-click="() => this.go(card[2])"><span t-esc="card[0]"/><strong t-esc="card[1]"/><small>Abrir módulo ↗</small></button></div>
                     <section class="mys_rules_card"><span class="mys_eyebrow">REGLAS COMERCIALES</span><h2>Una oferta clara. Una decisión responsable.</h2>
                         <div class="mys_steps"><div><b>01 · Vendedor</b><p>Prepara la cotización y registra la aceptación del cliente.</p></div><div><b>02 · Reglas</b><p>Validan cliente, versión, descuento, vigencia y stock en ese orden.</p></div><div><b>03 · Dueño</b><p>Aprueba o rechaza descuentos mayores al 5 % y decide ante faltantes.</p></div></div>
@@ -84,6 +134,7 @@
                         <div t-if="!state.data.evaluations.length" class="mys_empty">Aún no hay evaluaciones. Abre Cotizaciones para comenzar.</div>
                         <button t-foreach="state.data.evaluations" t-as="e" t-key="e.id" class="mys_result_row" t-on-click="() => this.openEvaluation(e.id)"><div><b t-esc="e.order_id[1]"/><small t-esc="e.code"/></div><span class="mys_status" t-esc="e.status"/><i class="fa fa-angle-right"/></button>
                     </section>
+                    </t>
                 </t>
                 <section t-if="state.page === 'trace'" class="mys_trace">
                     <form t-on-submit.prevent="trace" class="mys_trace_form">
