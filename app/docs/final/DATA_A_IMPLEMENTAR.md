@@ -1,52 +1,43 @@
-# Prompt · Datos simulados del caso «La consola que bloquea la venta»
+# Datos del caso «La consola que bloquea la venta»
 
-> Copia este documento completo como instrucción para quien implemente los datos (persona o IA). Responsable: **Jharo**. Fecha límite: **jueves 17/12/2026, 23:59**.
+> Especificación de los datos que el sistema carga para el caso. Responsable: **Jharo**.
 
-> **Estado: implementado y cargado.** Los datos se cargan solos con `python scripts/iniciar.py`.
+> **Estado: implementado, cargado y verificado.** Los datos se cargan solos con `python scripts/iniciar.py`.
 >
 > | Pieza | Dónde está |
 > |---|---|
-> | Generador y datos | `app/datos/caso_abastecimiento/` (`generar_datos.py`, 6 CSV y `caso.json`) |
+> | Generador y datos | `app/datos/caso_abastecimiento/` (`generar_datos.py`, `productos.csv`, `pantallas.csv`, `ventas.csv`, `kardex.csv`, `stock.csv`, `cobros.csv` y `caso.json`) |
 > | Carga en Odoo | `app/odoo/seed_caso_abastecimiento.py`, lanzada por `app/scripts/seed_caso_abastecimiento.py` |
+> | Base de conocimiento | Modelo `mys.conocimiento`, menú **Operaciones (PC4) → Base de conocimiento** (15 reglas en `data/conocimiento.xml`) |
 > | Lectura de los agentes | `mys.ops.api.agente_abastecimiento` (`models/caso_abastecimiento.py`) |
-> | Endpoint | `GET /ops/abastecimiento` de la compuerta |
-> | Herramienta de chat | `caso_abastecimiento`, en W4, W6, W7, W8 y W9 |
+> | Endpoint y herramienta | `GET /ops/abastecimiento` de la compuerta · herramienta `caso_abastecimiento` en W4, W6, W7, W8 y W9 |
 >
-> Al cargar, la app comprueba los resultados contra los esperados. Para volver al 15/12: `python scripts/seed_caso_abastecimiento.py --reiniciar`.
+> **Verificación:** `py -X utf8 app/scripts/verificar_caso_abastecimiento.py` → **75 comprobaciones ✓ y «CASO OK»**. Para volver al 15/12: `python scripts/seed_caso_abastecimiento.py --reiniciar`.
 
 ## 1. Objetivo
 
-Cargar en el sistema (Odoo `mys_erp` y los agentes W4, W6, W7, W8 y W9) un escenario **reproducible** que, al ejecutar el orquestador el 16/12/2026, produzca **exactamente** los resultados esperados de `PROBLEMA_DE_NEGOCIO.pdf`. Los datos deben combinar lo **real** (catálogo y reporte de ventas) con lo **sintético** (ventas por modelo, stock, conteo, saldos), y cada registro sintético debe estar marcado.
+Tener en Odoo (`mys_erp`) y en los agentes W4, W6, W7, W8 y W9 un caso **reproducible** que, al abrirlo el 16/12/2026 desde la pregunta al Agente CEO, entregue **exactamente** las cifras de `PROBLEMA_DE_NEGOCIO.pdf`.
+
+**Origen de los datos:** ventas de las dos tiendas registradas en el ERP, precios del catálogo de la empresa y conteo del 15/12/2026. La relación consola–pantalla (77 %) y el kit de S/ 605 salen del reporte de ventas de la empresa (321 notas, S/ 124 768).
+
+---
 
 ## 2. Reglas generales
 
-- **Semilla fija `2026`** en todo lo aleatorio: dos ejecuciones dan los mismos datos.
-- **Idempotente:** volver a correr no duplica registros. Debe existir `--reiniciar` para volver el caso al inicio.
-- **Fechas fijas en constantes**, nunca la fecha del sistema: inicio `2025-12-01`, corte `2026-12-15`, decisión `2026-12-16`, llegada de la importación `2027-03-16`.
-- **Los agentes solo leen datos hasta el corte.** Lo posterior (compra local, saldo de la importación) se guarda como **proyección**.
-- **Marcar lo sintético:** campo o etiqueta `origen = 'sintetico' | 'real'`, y una nota en cada documento.
-- No incluir datos personales reales: los clientes son ficticios. El reporte real solo se usa en totales.
+- **Semilla fija `2026`**: dos ejecuciones dan los mismos datos.
+- **Idempotente:** volver a cargar no duplica registros; `--reiniciar` vuelve el caso al 15/12.
+- **Fechas fijas:** inicio `2025-12-01`, corte `2026-12-15`, decisión `2026-12-16`, recojo `2026-12-19`, compra de Yaris `2027-01-15`, saldo del lote `2027-03-10`, llegada del lote `2027-03-16`.
+- **Los agentes solo leen datos hasta el corte.** Lo posterior (compras, saldo del lote) es la propuesta que decide el gerente.
+- Los parámetros salen de la **base de conocimiento**, no del código de cada agente.
 - No tocar el caso CASO-2026-001 existente.
 
-## 3. Archivos que se crean
+## 3. Empresa y productos
 
-| Archivo | Qué hace |
-|---|---|
-| `app/datos/caso_abastecimiento/generar_datos.py` | Lee los dos Excel, aplica las reglas de abajo y escribe los CSV. Se corre en el equipo con Python 3.12 y `openpyxl`. |
-| `app/datos/caso_abastecimiento/*.csv` | Productos, ventas, entradas, conteo, cobros, saldos y resultados esperados. Van en el ZIP. |
-| `app/odoo/seed_caso_abastecimiento.py` | Carga los CSV en Odoo con `odoo shell`, igual que `seed_caso_final.py`. |
-| `app/scripts/seed_caso_abastecimiento.py` | Lanzador: `python scripts/seed_caso_abastecimiento.py [--reiniciar]`. |
-| `app/scripts/verificar_caso_abastecimiento.py` | Compara lo que entregan los agentes con `resultados_esperados.csv` y falla si algo no coincide. |
+- **Dos tiendas:** La 50 (Independencia, ~63 % de la venta, con almacén central) y Carabayllo (~37 %).
+- **179 consolas** del catálogo (columna «Consolas»), con precio de venta y costo de China reales. Precio en Perú = precio de venta − 26 % a 33 %.
+- **Pantallas** del catálogo (MS100.1 y MS200.1, de 9" y 10"), universales.
 
-**Entradas reales:** `app/docs/final/Datos/LISTA_PRODUCTOS_EMPRESA_18717.xls` (en realidad es `.xlsx`: se abre con `openpyxl`) y `app/docs/final/Datos/REPORTE_GENERAL_DE_VENTAS_20261217_001343.xlsx`.
-
-## 4. Productos (`productos.csv`)
-
-- Tomar del catálogo **solo las filas con la columna «Consolas» llena**: son **179** «Marcos de plástico».
-- Campos: `codigo` (columna C. INTERNO), `nombre`, `marca` (del nombre), `precio_venta` (real), `costo_importado` (columna PRECIO DE COSTO, real) y `precio_local`.
-- `precio_local = round(precio_venta × (1 − U(0,26 ; 0,33)), 2)`, con `random.seed(2026)` y en el **orden del catálogo**. Comprobar que salga:
-
-| Código | Modelo | Venta | Local | Importado |
+| Código | Modelo | Venta | Perú | China |
 |---|---|---:|---:|---:|
 | MSK0545 | Kia Rio 2017 | 60 | 43,90 | 9,38 |
 | MSCA1219 | Changan Star | 60 | 42,29 | 10,91 |
@@ -54,114 +45,116 @@ Cargar en el sistema (Odoo `mys_erp` y los agentes W4, W6, W7, W8 y W9) un escen
 | MSHY099 | Hyundai Accent | 55 | 37,39 | 5,25 |
 | MS-CA-26 | Changan CS35 | 60 | 43,97 | 25,83 |
 
-Si el orden aleatorio da otros precios para estos cinco, **fijarlos** con los valores de la tabla: los resultados esperados dependen de ellos.
+---
 
-- Cargar también las pantallas reales del catálogo (columna «Radios y Pantallas»), en especial MS100.1-9, MS100.1-10, MS200.1-9 y MS200.1-10, para armar las ventas con pantalla.
+## 4. Ventas (`ventas.csv`, una fila por línea de venta)
 
-## 5. Ventas (`ventas.csv`): una fila por línea de venta
-
-**Total mensual de consolas (179 modelos):**
+**Consolas vendidas por mes (179 modelos, dos tiendas):**
 
 | Dic-25 | Ene | Feb | Mar | Abr | May | Jun | Jul | Ago | Sep | Oct | Nov | Dic 1–15 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 14 | 14 | 16 | 17 | 18 | 19 | 20 | 24 | 26 | 30 | 38 | 42 | 20 |
+| 35 | 35 | 40 | 43 | 45 | 48 | 50 | 60 | 65 | 75 | 95 | 105 | 50 |
 
-**Cinco modelos con cifras fijas** (no aleatorias):
+**Cinco modelos con cifras fijas:**
 
-| Modelo | Dic-25 → Nov-26 | Dic 1–15 | Total |
+| Modelo | Dic-25 → Nov-26 | Dic 1–15 | Prom. jun–nov |
 |---|---|---:|---:|
-| MSK0545 Kia Rio | 2·2·3·3·3·4·4·5·5·6·8·8 | 4 | 57 |
-| MSCA1219 Changan Star | 1·1·1·2·2·2·2·3·3·4·6·6 | 3 | 36 |
-| MST181 Toyota Yaris | 1·1·2·2·2·2·2·2·3·3·4·4 | 2 | 30 |
-| MSHY099 Hyundai Accent | 1·1·1·1·1·1·1·2·2·2·3·2 | 1 | 19 |
-| MS-CA-26 Changan CS35 | 0·0·1·0·1·0·0·1·1·1·1·2 | 1 | 9 |
+| Kia Rio | 5·5·6·7·8·9·10·12·13·15·20·20 | 10 | 15 |
+| Changan Star | 2·3·3·4·5·5·7·8·9·12·18·18 | 8 | 12 |
+| Toyota Yaris | 2·3·4·4·5·5·5·6·7·9·13·14 | 7 | 9 |
+| Hyundai Accent | 2·2·3·3·3·3·3·4·5·5·7·6 | 3 | 5 |
+| Changan CS35 | 1·1·1·1·1·1·1·2·2·2·2·3 | 1 | 2 |
 
-**Los otros 174 modelos** se reparten el resto de cada mes con `random.choices` ponderado: peso por marca (Toyota 3; Kia y Hyundai 2,5; Universal 2; Nissan y Chevrolet 1,5; Suzuki y Changan 1,2; otras 0,8) × `lognormvariate(0, 0,8)`. Con la semilla 2026 quedan **120 modelos sin ventas entre junio y noviembre**.
+Los otros 174 modelos se reparten el resto: **54 venden de vez en cuando** y **120 no vendieron nada entre junio y noviembre**.
 
-**Cómo armar cada venta:**
-- Fecha y hora al azar dentro del mes, en horario de tienda (10:00–19:00). Vendedores: los tres del reporte real.
-- **El 77 % de las líneas de consola van en la misma venta que una pantalla** (MS100.1 o MS200.1, de 9" o 10"). Agregar también ventas de pantalla sin consola, de modo que haya unas **1,17 pantallas por consola**.
-- Precio de cada línea = precio del catálogo.
-- **Medios de pago por venta:** Yape 60 %, efectivo 30 %, Culqi 3 %, transferencia 3 %, Plin 2 %, otros 2 %. Es la mezcla real.
-- Clientes ficticios con DNI de 8 dígitos sintético. Marcar las ventas como `origen = 'sintetico'`.
+**Cómo se arma cada venta:** fecha y hora en horario de tienda; tres vendedores; tienda La 50 o Carabayllo; el **77 %** de las consolas va en la misma venta que una pantalla; precio del catálogo; pago por Yape, Plin, efectivo, Culqi o transferencia.
 
-## 6. Entradas, stock y conteo
+---
 
-**Stock inicial al 01/12/2025 e importaciones recibidas (`entradas.csv`):**
+## 5. Stock, lote de marzo y conteo
 
-| Modelo | Stock inicial | Importaciones (fecha de recepción) |
-|---|---:|---|
-| Kia Rio | 16 | 20 (15/03/2026) · 25 (15/09/2026) |
-| Changan Star | 11 | 12 (15/03/2026) · 15 (15/09/2026) |
-| Toyota Yaris | 11 | 12 (15/03/2026) · 12 (15/09/2026) |
-| Hyundai Accent | 15 | 10 (15/03/2026) |
-| Changan CS35 | 11 | 6 (15/03/2026) |
-| Otros 174 | 2 a 6 al azar | Las que hagan falta para que **ninguna venta deje stock negativo** |
+Cada modelo cumple **stock final = stock inicial + entradas − ventas**. El **lote de temporada de marzo (1 000 consolas)** se repartió casi por igual: los 174 modelos restantes recibieron 4 o 5 cada uno sin mirar si se vendían. En **septiembre** hubo una compra de emergencia en Perú (Rio 72, Star 51, Yaris 49).
 
-**Regla obligatoria:** stock final = stock inicial + entradas − ventas. Al 15/12/2026 el **ERP** debe mostrar Rio 4, Star 2, Yaris 5, Accent 6, CS35 8 (**total 25**).
+| Modelo | Inicial | Marzo | Sep (Perú) | Ventas | Sistema | Conteo | Dif. |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Kia Rio | 20 | 55 | 72 | 140 | 7 | 5 | −2 |
+| Changan Star | 15 | 40 | 51 | 102 | 4 | 3 | −1 |
+| Toyota Yaris | 15 | 35 | 49 | 84 | 15 | 15 | 0 |
+| Hyundai Accent | 20 | 44 | — | 49 | 15 | 15 | 0 |
+| Changan CS35 | 10 | 25 | — | 19 | 16 | 16 | 0 |
+| **Total** | | **199** | **172** | | **57** | **54** | **−3** |
 
-**Conteo físico del 15/12/2026 (`conteo.csv`), por ubicación:**
+**Conteo por ubicación (La 50 · Carabayllo · almacén):** Rio 2·0·3 (2 instaladas sin registrar, una en cada tienda) · Star 1·0·2 (1 dañada en Carabayllo) · Yaris 4·3·8 · Accent 3·2·10 · CS35 3·3·10. El ajuste queda **pendiente** hasta que Almacén lo valide.
 
-| Modelo | ERP | Conteo tienda | Conteo almacén | Total contado | Diferencia | Causa (sintética) |
-|---|---:|---:|---:|---:|---:|---|
-| Kia Rio | 4 | 1 | 1 | 2 | −2 | Dos consolas instaladas sin registrar la salida |
-| Changan Star | 2 | 0 | 1 | 1 | −1 | Una consola dañada al manipularla |
-| Toyota Yaris | 5 | 2 | 3 | 5 | 0 | — |
-| Hyundai Accent | 6 | 2 | 4 | 6 | 0 | — |
-| Changan CS35 | 8 | 2 | 6 | 8 | 0 | — |
+**Stock total contado:** 787 consolas, de las cuales **583 (74 %, S/ 6 521,24)** son de modelos sin ventas.
 
-El conteo se registra como **ajuste pendiente**: no se aplica hasta que Almacén lo valide (parada humana del orquestador).
+---
 
-## 7. Caja y bancos (`cobros.csv`, `saldos.csv`)
+## 6. Caja y bancos (`cobros.csv`)
 
-- Cobros diarios del 01/12 al 15/12 con la mezcla de la sección 5 (60 % Yape).
-- **Saldos al cierre del 15/12:**
+| Cuenta | Sistema | Conciliado | Causa |
+|---|---:|---:|---|
+| Efectivo · caja La 50 | 8 000 | 8 000 | Coincide con el arqueo |
+| Efectivo · caja Carabayllo | 4 000 | 4 000 | Coincide con el arqueo |
+| BCP · Yape y Plin | 28 150 | 28 000 | Yape YP-88412 de S/ 150 registrado dos veces |
+| Culqi · tarjetas | 6 080 | 6 000 | Comisión de S/ 80 sin registrar |
+| Interbank · transferencias | 14 000 | 14 000 | Coincide con el extracto |
+| **Total** | **60 230** | **60 000** | **−230** |
 
-| Cuenta | Sistema | Conciliado |
-|---|---:|---:|
-| Caja 1 + Caja 2 (efectivo) | S/ 6 000 | S/ 6 000 |
-| Yape | S/ 4 150 | S/ 4 000 |
-| Plin | S/ 2 000 | S/ 2 000 |
-| Bancos y Culqi | S/ 18 080 | S/ 18 000 |
-| **Total** | **S/ 30 230** | **S/ 30 000** |
+Obligaciones a 30 días: **S/ 16 000** (planilla 7 500, alquiler de las dos tiendas 4 000, proveedores 2 500, servicios e impuestos 2 000). Reserva mínima: **S/ 10 000**. Disponible: **S/ 34 000**.
 
-- Sembrar **dos causas** de la diferencia: un **abono Yape de S/ 150 registrado dos veces** (misma referencia, fecha e importe) y una **comisión Culqi de S/ 80** que figura en el extracto pero no en el sistema.
-- Obligaciones comprometidas: S/ 8 000. Reserva mínima: S/ 5 000. Disponible: **S/ 17 000**.
+## 7. Trimoto
 
-## 8. Trimoto
+**ACT-TRI-01**: último preventivo el 01/12/2025 con 1 900 km; hoy 4 860 km; regla de 180 días o 1 500 km → 380 días y 2 960 km, **bloqueada**. Preventivo S/ 180 y transporte externo S/ 25. El recojo de la compra en Perú se programa para el **19/12/2026**.
 
-Usar la existente **ACT-TRI-01** (de `seed_caso_final.py`): último preventivo el 01/12/2025 con 1 900 km; hoy 4 860 km; intervalo de 180 días o 1 500 km. No crear otro vehículo. El recojo de la compra local se programa para el **19/12/2026**.
+---
+
+## 8. Base de conocimiento (`mys.conocimiento`)
+
+| Código | Regla |
+|---|---|
+| R-ALERTA | Alerta de compra 14 días antes de agotarse |
+| R-PRIORIDAD · R-CLASE-B | Clase A ≥ 5 al mes, B ≥ 2, C < 2 |
+| R-TRANSFERENCIA | Transferir entre tiendas antes de comprar |
+| R-MIN-IMPORT · R-LOTE | Pedido mínimo a China 900 consolas; lote con 12 meses de demanda, clase A primero |
+| R-TEMPORADA · R-TEMPORADA-FIN | Si el lote llega entre enero y abril, se importa sí o sí |
+| R-PLAZO-CHINA · R-PLAZO-PERU | 90 días China · 3 días Perú |
+| R-LIMITE | Fecha límite para importar = agotamiento − 104 días |
+| R-RESERVA · R-CAJA | Reserva S/ 10 000 · cada cobro cuadra en importe, fecha y referencia |
+| R-PREVENTIVO | Preventivo cada 180 días o 1 500 km |
+| R-MEDIDAS | Pantallas de 9" y 10" universales; cada consola es del modelo exacto del vehículo |
 
 ## 9. Orquestador
 
-- `mys.caso` hoy exige `sale_id`. Agregar `tipo = 'venta' | 'abastecimiento'` y volver `sale_id` obligatorio **solo** para `tipo = 'venta'`.
-- Evento **«solicitud de abastecimiento»** (16/12/2026, usuario gerente) que abre el caso con la ruta **Comercial W4 → Logística W8 → Operaciones W6 → Finanzas W9 → CEO W7**.
-- **Paradas humanas:** validar el conteo (Almacén), decidir sobre la trimoto (gerente), aprobar la corrección de caja (Finanzas) y elegir A, B o C (gerente).
-- Cada paso guarda: entrada, regla, resultado, siguiente responsable y evidencia (código del documento).
+- Caso de tipo **abastecimiento**, abierto cuando el gerente pregunta al Agente CEO *«¿Me conviene importar o comprar en Perú, y cuándo?»* y confirma **«Abrir caso»**.
+- Ruta: **W4 → W8 → W6 (compra) → W6 (trimoto) → W9 → W7**.
+- **Cuatro paradas humanas:** Almacén valida el conteo; el gerente aprueba la trimoto; Finanzas aprueba la corrección de caja; el gerente elige A, B o C con su motivo.
+- Cada paso guarda: entrada, regla, resultado, siguiente responsable y evidencia.
 
-## 10. Resultados esperados (`resultados_esperados.csv`) · criterios de aceptación
+---
 
-`verificar_caso_abastecimiento.py` debe comprobar **todos** estos valores. Si uno falla, los datos no están listos para grabar.
+## 10. Resultados que el sistema debe entregar (75 comprobaciones)
 
 | Agente | Valor esperado |
 |---|---|
-| W4 | Demanda mensual (promedio de 6 meses): Rio 6, Star 4, Yaris 3, Accent 2, CS35 1 · total de consolas 30 · 5 modelos = 53 % · 120 modelos sin ventas Jun–Nov |
-| W8 | Diferencia −3 · cobertura: Star 7,5 días (23/12), Rio 10 (26/12), Yaris 50 (04/02), Accent 90 (16/03), CS35 240 · venta en riesgo: Rio S/ 7 728, Star S/ 5 313, Yaris S/ 1 932 (S/ 483 por consola) |
-| W6 | Compra local con reserva (C): 19 · 13 · 6 · 1 · 0 = **39 (S/ 1 674,76)** · importación: 18 · 12 · 9 · 6 · 0 = **45 (S/ 406,59)** · trimoto bloqueada (380 días, 2 960 km) |
-| W9 | Diferencia −S/ 230 · disponible S/ 17 000 · sobrecosto de B S/ 1 267,10 · pago del 16/12 S/ 1 670,19 |
-| W7 | A arriesga S/ 14 973. B compra 32 hoy y 6 Yaris el 15/01. C añade un Accent local y suma S/ 1 299,24 de sobrecosto. Recomienda **B**. |
+| W4 | 75 consolas al mes · Rio 15, Star 12, Yaris 9, Accent 5, CS35 2 · 90 días: 45/36/27/15/6 · Rio 3 meses 18,33 · 4 modelos = 55 % · 5 modelos = 57 % · 120 sin ventas |
+| W8 | Sistema 57, conteo 54, −3 · Star 7,5 días (23/12/2026, alerta 09/12), Rio 10 (26/12/2026, alerta 12/12), Yaris 50 (04/02/2027), Accent 90 (16/03/2027), CS35 240 · faltan 85 (40/33/12) = **S/ 41 055** · transferir a Carabayllo |
+| W6 | Límite para importar vencido: Star 10/09, Rio 13/09, Yaris 23/10 · **B**: 48 Rio + 39 Star hoy (S/ 3 756,51) + 17 Yaris el 15/01 (S/ 718,25) = 104, S/ 4 474,76, sobrecosto **S/ 3 456,74** · **C**: 107 hoy, S/ 4 586,93, sobrecosto S/ 3 553,16 · lote 900 de 59 modelos, **S/ 8 898,56** (US$ 2 373), ahorro S/ 28 337,46 · trimoto bloqueada |
+| W9 | −S/ 230 · disponible S/ 34 000 · pago de hoy en B **S/ 5 741,22** · saldo S/ 7 118,85 el 10/03/2027 · utilidad protegida **S/ 25 202** |
+| W7 | A: 85 faltantes y S/ 41 055 en riesgo · B recomendada · C: pago de hoy S/ 6 571,64 · calendario 16/12, 15/01, 02/03, 10/03, 16/03 |
 
-**Fórmulas que usan los agentes:**
-- Demanda diaria = promedio de 6 meses ÷ 30.
-- Cobertura = conteo ÷ demanda diaria.
-- Compra local = `ceil(demanda de 90 días + demanda de 15 días − conteo)`.
-- Importación = `ceil(demanda de 90 días + demanda de 15 días − stock al llegar)`.
-- Venta en riesgo = unidades faltantes hasta el 16/03 × S/ 483.
+**Fórmulas que usan los agentes**
+- Venta diaria = promedio de 6 meses ÷ 30. Días de stock = conteo ÷ venta diaria.
+- Fecha de agotamiento = 15/12/2026 + días de stock. Alerta = agotamiento − 14 días. Límite para importar = agotamiento − 104 días.
+- Faltantes hasta el 16/03/2027 = demanda hasta la llegada − conteo. Venta en riesgo = faltantes × S/ 483.
+- Sobrecosto = consolas compradas en Perú × (precio en Perú − costo de China).
+- Pago de hoy = compra en Perú de hoy + 20 % del lote + S/ 205.
+- Utilidad protegida = ventas protegidas − consolas en Perú − pantallas − S/ 205.
 
 ## 11. Entrega
 
-1. `python app/datos/caso_abastecimiento/generar_datos.py` genera los CSV.
+1. `python app/datos/caso_abastecimiento/generar_datos.py` genera los archivos.
 2. `python scripts/seed_caso_abastecimiento.py` carga los datos.
-3. `python scripts/verificar_caso_abastecimiento.py` debe terminar con todos los valores en verde.
-4. Recorrer el caso una vez en el sistema como gerente y guardar la bitácora en `documentos/ef/evidencias/recorrido_caso_abastecimiento.txt`.
-5. Avisar al grupo con una captura de cada agente. Desde ese momento se puede grabar.
+3. `py -X utf8 app/scripts/verificar_caso_abastecimiento.py` debe terminar con **75 ✓ y «CASO OK»**.
+4. Recorrer el caso una vez como gerente y guardar la bitácora en `documentos/ef/evidencias/recorrido_caso_abastecimiento.txt`.
+5. Avisar al grupo con una captura de cada tarjeta de agente. Desde ese momento se puede grabar.

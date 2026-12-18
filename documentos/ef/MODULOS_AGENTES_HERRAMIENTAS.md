@@ -39,7 +39,7 @@ Complementa la imagen `arquitectura_sistema.png`. Las pestañas son las del men�
 
 ## 2. Herramientas de cada agente
 
-### W4 · Agente Comercial (18 herramientas) · rol Ventas y Gerencia
+### W4 · Agente Comercial (19 herramientas) · rol Ventas y Gerencia
 - **buscar_productos:** busca en el catálogo por nombre, SKU o categoría, con precios verificados en Odoo.
 - **consultar_disponibilidad:** stock físico, reservado y disponible de un SKU.
 - **consultar_cliente:** estado del cliente (activo, identidad revisada, segmento), sin datos personales.
@@ -57,18 +57,20 @@ Complementa la imagen `arquitectura_sistema.png`. Las pestañas son las del men�
 - **consultar_precedentes:** decisiones anteriores del gerente en casos parecidos. Es contexto, no autoriza.
 - **escalar_al_dueno:** pide una decisión humana; el dueño la atiende en «Decisiones del dueño».
 - **consultar_escalamiento:** estado de un escalamiento ESC-…; es la única prueba de lo que decidió el dueño.
-- **caso_abastecimiento** (bloque comercial): demanda por modelo de consola, tendencia y participación.
+- **caso_abastecimiento** (bloque comercial): demanda por modelo de consola, tendencia, clase y participación.
+- **base_conocimiento:** reglas del negocio del menú Base de conocimiento (alerta de 14 días, clases A/B/C, plazos, mínimo de 900, reserva, preventivo).
 
-### W8 · Agente de Logística (7 herramientas) · rol Almacén y Gerencia
+### W8 · Agente de Logística (8 herramientas) · rol Almacén y Gerencia
 - **ubicacion_producto:** dónde está un producto (ZONA-RACK-NIVEL), su clase ABC, stock por ubicación y antigüedad. Entiende sinónimos y faltas de ortografía.
 - **movimientos_almacen:** recepciones por recibir, despachos por preparar o entregar, con atrasos.
 - **rutas_reparto:** hoja de ruta de la cuatrimoto de un día (paradas, km, minutos, carga y entregas sin ruta).
 - **mantenimiento_equipos:** estado de los preventivos y si el equipo está disponible.
 - **excepciones_abiertas:** excepciones que esperan una decisión humana.
 - **escalar_excepcion:** escala una excepción al gerente (tarea y correo). No aprueba.
-- **caso_abastecimiento** (bloque logística): stock del ERP frente al conteo, cobertura, fecha de agotamiento y venta en riesgo.
+- **caso_abastecimiento** (bloque logística): stock del ERP frente al conteo, días de stock, fecha de agotamiento, alertas, transferencias y venta en riesgo.
+- **base_conocimiento:** reglas del negocio del menú Base de conocimiento (alerta de 14 días, clases A/B/C, plazos, mínimo de 900, reserva, preventivo).
 
-### W6 · Agente de Operaciones (9 herramientas) · rol Compras y Gerencia
+### W6 · Agente de Operaciones (10 herramientas) · rol Compras y Gerencia
 - **reposicion_sugerida:** ventas por día, plazo del proveedor, stock de seguridad, punto de pedido y cuánto pedir.
 - **plazo_reposicion:** cuánto demora reponer un producto y cuándo llegaría por cada proveedor (nacional o extranjero).
 - **ordenes_compra:** órdenes con fechas, atrasos y lo recibido frente a lo pedido y facturado.
@@ -77,9 +79,10 @@ Complementa la imagen `arquitectura_sistema.png`. Las pestañas son las del men�
 - **mantenimiento_equipos:** días y km desde el último preventivo y si el equipo está bloqueado.
 - **excepciones_abiertas:** excepciones abiertas.
 - **escalar_excepcion:** escala una excepción al gerente.
-- **caso_abastecimiento** (bloque operaciones): compra local frente a importación, costos y estado de la trimoto.
+- **caso_abastecimiento** (bloque operaciones): fecha límite para importar, compra en Perú (B y C), lote de temporada a China y estado de la trimoto.
+- **base_conocimiento:** reglas del negocio del menú Base de conocimiento (alerta de 14 días, clases A/B/C, plazos, mínimo de 900, reserva, preventivo).
 
-### W9 · Agente de Finanzas (13 herramientas) · rol Finanzas y Gerencia
+### W9 · Agente de Finanzas (14 herramientas) · rol Finanzas y Gerencia
 - **situacion_financiera:** cuentas por cobrar y por pagar con antigüedad, ventas por facturar y bancos.
 - **resultados_gerenciales:** ventas, margen y flujo de efectivo del mes frente al anterior, con sus puentes.
 - **trazabilidad_financiera:** rastro de un documento con el asiento PCGE de cada paso (venta → entrega → factura → cobro → banco).
@@ -92,11 +95,13 @@ Complementa la imagen `arquitectura_sistema.png`. Las pestañas son las del men�
 - **comprobantes_proveedor:** cotejo de 3 vías antes de pagar.
 - **excepciones_abiertas:** excepciones abiertas.
 - **escalar_excepcion:** escala una excepción al gerente.
-- **caso_abastecimiento** (bloque finanzas): cierre de cajas, diferencia, disponible, sobrecosto y pago del 16/12.
+- **caso_abastecimiento** (bloque finanzas): cierre de cajas, diferencia, disponible, pago del 16/12, saldo del lote y estado de resultados de la compra urgente.
+- **base_conocimiento:** reglas del negocio del menú Base de conocimiento (alerta de 14 días, clases A/B/C, plazos, mínimo de 900, reserva, preventivo).
 
-### W7 · Agente CEO (11 herramientas) · rol Gerencia
+### W7 · Agente CEO (12 herramientas) · rol Gerencia
 - **caso_integrado:** bitácora del caso que coordina el orquestador: etapa, a quién espera y, en cada paso, qué recibió el agente, la regla, el resultado y el siguiente.
-- **caso_abastecimiento** (bloque ceo): alternativas A, B y C con costo, sobrecosto, pago inicial y venta en riesgo.
+- **caso_abastecimiento** (bloque ceo): alternativas A, B y C con costo, sobrecosto, pago de hoy, venta en riesgo y calendario.
+- **base_conocimiento:** reglas del negocio del menú Base de conocimiento (alerta de 14 días, clases A/B/C, plazos, mínimo de 900, reserva, preventivo).
 - **indicadores_operacion:** indicadores de todas las áreas.
 - **excepciones_abiertas:** lo que espera una decisión humana.
 - **reposicion_sugerida:** qué falta pedir.
@@ -111,18 +116,18 @@ Complementa la imagen `arquitectura_sistema.png`. Las pestañas son las del men�
 
 El CEO **no llama a los otros agentes ni les da órdenes**. Trabaja sobre lo que ellos ya entregaron:
 
-1. **En el caso (orquestador):** el orquestador sigue la ruta fija W4 → W8 → W6 → W9 → W7 y le pasa al CEO lo que dejó cada paso:
-   - **W4:** la demanda de 90 días.
-   - **W8:** la cobertura y la venta en riesgo.
-   - **W6:** la compra local frente a la importación, y la trimoto.
-   - **W9:** el dinero disponible y el sobrecosto.
+1. **En el caso (orquestador):** el orquestador sigue la ruta fija W4 → W8 → W6 (compra) → W6 (trimoto) → W9 → W7 y le pasa al CEO lo que dejó cada paso:
+   - **W4:** la demanda por modelo (75 consolas al mes; 4 modelos = 55 %).
+   - **W8:** los días de stock, las alertas vencidas y la venta en riesgo (85 consolas, S/ 41,055).
+   - **W6:** la compra en Perú, el lote de 900 a China y la trimoto.
+   - **W9:** el dinero disponible (S/ 34,000), el pago de hoy y la utilidad protegida (S/ 25,202).
 
-   El CEO aplica una regla: comparar el sobrecosto de comprar en Perú con la venta en riesgo. Con eso arma las alternativas:
-   - **A. Esperar:** S/ 14,973 en riesgo.
-   - **B. Comprar por urgencia:** sobrecosto S/ 1,267.10.
-   - **C. Comprar todo hoy:** sobrecosto S/ 1,299.24.
+   El CEO aplica una regla: comparar el sobrecosto de comprar en Perú con la utilidad que se protege. Con eso arma las alternativas:
+   - **A. Esperar:** faltan 85 consolas y hay S/ 41,055 en riesgo.
+   - **B. Comprar por partes:** Rio y Star hoy, Yaris el 15/01 y lote a China; pago hoy S/ 5,741.22, sobrecosto S/ 3,456.74, protege S/ 25,202 de utilidad.
+   - **C. Comprar todo hoy:** pago hoy S/ 6,571.64, sobrecosto S/ 3,553.16.
 
-   Recomienda B, deja su resumen en el caso y **se detiene: el gerente elige A, B o C y escribe el motivo**.
+   Recomienda B con su calendario (16/12, 15/01, 02/03, 10/03, 16/03), deja su resumen en el caso y **se detiene: el gerente elige A, B o C y escribe el motivo**.
 2. **En el chat (W7):** cuando el gerente pregunta, el CEO lee la bitácora del caso (`caso_integrado`) y las cifras del bloque ceo (`caso_abastecimiento`). Si le falta un dato, usa herramientas de lectura de cada área: reposición y compras (como W6), ubicación y rutas (como W8), facturación (como W9) e indicadores generales. Ordena la información por fecha, señala bloqueos, el siguiente paso y quién es responsable. Separa siempre la evidencia, la recomendación de la IA y la decisión humana.
 3. **Lo que no hace:** no aprueba, no compra y no cambia documentos. Tampoco usa las herramientas propias de cada área: el presupuesto y la simulación de caja son de W9, y la evaluación de cotizaciones es de W4.
 

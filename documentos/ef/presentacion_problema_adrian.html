@@ -114,6 +114,8 @@
   .razones.cuatro .razon { font-size: 18px; } .razones.cuatro .razon b { font-size: 28px; }
   .areas.compactas .area { padding: 18px 22px; gap: 4px; }
   .areas.compactas .x { font-size: 40px; } .areas.compactas .d { font-size: 16px; }
+  .areas.cuatro { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .areas.cuatro .x { font-size: 36px; white-space: nowrap; }
   .lamina .linea-tiempo { margin: 16px 0 0; height: 128px; }
   .lamina .pregunta { margin-top: 14px; font-size: 24px; padding: 20px 28px; }
   .lema .peq { display: block; font-size: 18px; font-weight: 500; color: var(--gris); margin-bottom: 6px; }
@@ -130,76 +132,77 @@
 <div class="escenario" id="escenario">
 
   <!-- 1 · El negocio y el problema (0:00–0:20) -->
-  <section class="lamina" data-nota="(0:00–0:20) Somos el grupo 7: Importaciones MYS Hermanos. Vendemos e instalamos pantallas en vehículos; más de la mitad de los ingresos son pantallas y la venta típica es de 605 soles. Pero cada vehículo necesita la consola de su modelo exacto: si falta una consola de 60 soles, se pierde toda la venta. Tenemos 179 modelos que no se reemplazan entre sí, y una importación tarda 90 días.">
+  <section class="lamina" data-nota="(0:00–0:20) Somos el grupo 7: Importaciones MYS Hermanos, dos tiendas, La 50 en Independencia y Carabayllo. Vendemos pantallas Android de 9 y 10 pulgadas, que sirven para cualquier auto, con la consola del modelo exacto. El 77 % de las consolas sale con una pantalla y el kit vale 605 soles: si falta una consola de 60 soles, se pierde la venta. Y las ventas se triplicaron: de 35 consolas al mes a 105.">
     <div class="franja"></div>
-    <div class="etiqueta">G7 · Importaciones MYS Hermanos S.A.C. · ventas reales 25/08 – 13/12/2026 <span class="marca real">Dato real</span></div>
+    <div class="etiqueta">G7 · Importaciones MYS Hermanos S.A.C. · La 50 (Independencia) y Carabayllo</div>
     <h2>Una pieza de S/ 60 <span class="rojo">bloquea</span> una venta de S/ 605</h2>
     <div class="kit">
-      <div class="pieza"><div class="n">Pantalla Android</div><div class="p">S/ 430</div></div>
+      <div class="pieza"><div class="n">Pantalla Android 9" o 10"</div><div class="p">Universal</div></div>
       <div class="op">+</div>
       <div class="pieza falta paso"><div class="n">Consola del modelo exacto</div><div class="p">S/ 60</div></div>
       <div class="op">=</div>
-      <div class="pieza total bloq paso"><span class="sello">SIN CONSOLA, NO HAY VENTA</span><div class="n">Venta instalada</div><div class="p">S/ 605</div></div>
+      <div class="pieza total bloq paso"><span class="sello">SIN CONSOLA, NO HAY VENTA</span><div class="n">Kit instalado</div><div class="p">S/ 605</div></div>
     </div>
     <div class="razones cuatro">
-      <div class="razon paso"><b>51,6 %</b>de los ingresos son pantallas (S/ 124 768 en 321 notas)</div>
-      <div class="razon paso"><b>77 %</b>de las consolas se vende con una pantalla (40 de 52 notas)</div>
+      <div class="razon paso"><b>77 %</b>de las consolas se vende con una pantalla</div>
+      <div class="razon paso"><b>×3</b>las ventas: de 35 consolas al mes (dic-2025) a 105 (nov-2026)</div>
       <div class="razon paso"><b>179 modelos</b>de consola; la de un Kia Rio no sirve en un Yaris</div>
-      <div class="razon paso"><b>90 días</b>tarda la importación; en Perú cuesta de 4 a 5 veces más</div>
+      <div class="razon paso"><b>S/ 483</b>de venta perdida por cada consola que falta</div>
     </div>
-    <p class="fuente">Fuente: reporte general de ventas y catálogo de productos de la empresa.</p>
-    <div class="pie"><span>1 · El problema</span><span>G7 · GE703</span></div>
+    <p class="fuente">Fuente: ventas de las dos tiendas registradas en el ERP, precios del catálogo de la empresa y reporte de ventas de la empresa.</p>
+    <div class="pie"><span>1 · El negocio y el problema</span><span>G7 · GE703</span></div>
   </section>
 
-  <!-- 2 · Por qué no se puede decidir y el evento (0:20–0:45) -->
-  <section class="lamina" data-nota="(0:20–0:45) Hoy el gerente no puede decidir con datos: las ventas no dicen qué consola se vendió, el sistema dice 25 unidades y el conteo encuentra 22, y la caja no cuadra por 230 soles. El 16 de diciembre el gerente pide qué comprar. La Changan Star se agota el 23 de diciembre y el Kia Rio el 26, pero la importación llegaría recién el 16 de marzo. Si esperamos, faltan 31 consolas y se arriesgan 14 973 soles en ventas.">
+  <!-- 2 · Síntomas y evento (0:20–0:45) -->
+  <section class="lamina" data-nota="(0:20–0:45) Pero el stock está lleno del modelo equivocado: el lote de marzo se repartió casi por igual y hoy el 74 % de las consolas son de modelos que no se venden. El conteo da 54 y el sistema 57; la caja no cuadra por 230 soles; y las alertas de Changan Star y Kia Rio ya vencieron. Star se agota el 23 de diciembre, Rio el 26, Yaris el 4 de febrero, y un lote de China llegaría recién el 16 de marzo. Si esperamos, faltan 85 consolas y se arriesgan 41 055 soles en ventas.">
     <div class="franja"></div>
-    <div class="etiqueta">Situación al 15/12/2026 y evento del 16/12 <span class="marca sint">Datos sintéticos calibrados con lo real</span></div>
-    <h2>Cada área ve una parte, y <span class="rojo">el tiempo corre</span></h2>
-    <div class="areas compactas">
-      <div class="area paso"><div class="q">Comercial · ¿qué rota?</div><div class="x">¿?</div><div class="d">Las ventas no registran qué consola se vendió.</div></div>
-      <div class="area paso"><div class="q">Logística · ¿qué hay?</div><div class="x">−3</div><div class="d">El sistema dice 25 consolas; el conteo encuentra 22.</div></div>
-      <div class="area paso"><div class="q">Finanzas · ¿cuánto dinero?</div><div class="x">−S/ 230</div><div class="d">Yape duplicado (S/ 150) y comisión sin registrar (S/ 80).</div></div>
+    <div class="etiqueta">Situación al 15/12/2026 · conteo del 15/12 y cierre de las dos cajas</div>
+    <h2>Stock lleno del modelo equivocado y <span class="rojo">el tiempo corre</span></h2>
+    <div class="areas compactas cuatro">
+      <div class="area paso"><div class="q">Stock que no rota</div><div class="x">74 %</div><div class="d">583 de 787 consolas (S/ 6 521) son de modelos sin ventas.</div></div>
+      <div class="area paso"><div class="q">Conteo</div><div class="x">−3</div><div class="d">54 contadas, 57 en el sistema: 2 Rio sin registrar, 1 Star dañada.</div></div>
+      <div class="area paso"><div class="q">Caja</div><div class="x">−S/ 230</div><div class="d">Yape de S/ 150 duplicado y comisión de Culqi de S/ 80.</div></div>
+      <div class="area paso"><div class="q">Alertas</div><div class="x">Vencidas</div><div class="d">Star debió avisar hace 7 días; Rio, hace 4.</div></div>
     </div>
     <div class="linea-tiempo">
       <div class="eje"></div>
       <div class="tramo paso" style="left:4%; width:84%;"></div>
-      <div class="hito" style="left:4%"><div class="f">16/12/2026</div><div class="punto"></div><div class="t">El gerente pide qué comprar</div></div>
-      <div class="hito r paso" style="left:15%"><div class="f">23/12</div><div class="punto"></div><div class="t">Se agota Changan Star</div></div>
-      <div class="hito r paso" style="left:28%"><div class="f">26/12</div><div class="punto"></div><div class="t">Se agota Kia Rio</div></div>
-      <div class="hito r paso" style="left:56%"><div class="f">04/02/2027</div><div class="punto"></div><div class="t">Se agota Toyota Yaris</div></div>
-      <div class="hito v" style="left:88%"><div class="f">16/03/2027</div><div class="punto"></div><div class="t">Llega la importación</div></div>
+      <div class="hito" style="left:4%"><div class="f">16/12/2026</div><div class="punto"></div><div class="t">El gerente pregunta al CEO</div></div>
+      <div class="hito r paso" style="left:19%"><div class="f">23/12</div><div class="punto"></div><div class="t">Se agota Changan Star</div></div>
+      <div class="hito r paso" style="left:34%"><div class="f">26/12</div><div class="punto"></div><div class="t">Se agota Kia Rio</div></div>
+      <div class="hito r paso" style="left:58%"><div class="f">04/02/2027</div><div class="punto"></div><div class="t">Se agota Toyota Yaris</div></div>
+      <div class="hito v" style="left:88%"><div class="f">16/03/2027</div><div class="punto"></div><div class="t">Llegaría un lote de China</div></div>
     </div>
-    <div class="pregunta paso">Si esperamos, faltan <span>31 consolas</span> y se arriesgan <span>S/ 14 973</span> en ventas. ¿Qué compramos hoy en Perú y qué importamos?</div>
-    <div class="pie"><span>2 · Causa y evento</span><span>G7 · GE703</span></div>
+    <div class="pregunta paso">Si esperamos, faltan <span>85 consolas</span> y se arriesgan <span>S/ 41 055</span> en ventas. ¿Me conviene importar o comprar en Perú, y cuándo?</div>
+    <div class="pie"><span>2 · Síntomas y evento</span><span>G7 · GE703</span></div>
   </section>
 
   <!-- 3 · Cómo lo resolvemos (0:45–1:00) -->
-  <section class="lamina" data-nota="(0:45–1:00) Para resolverlo, un orquestador abre el caso y coordina cinco agentes en el ERP: Comercial, Logística, Operaciones, Finanzas y CEO. Se detiene cuatro veces para que decida una persona. El resultado esperado es una recomendación de compra con cifras; la decisión final es del gerente. Vamos al sistema.">
+  <section class="lamina" data-nota="(0:45–1:00) Para resolverlo, el gerente hace la pregunta al Agente CEO y abre un caso. Un orquestador lo pasa por cinco agentes en el ERP, que usan las reglas de la base de conocimiento: Comercial, Logística, Operaciones, Finanzas y CEO. Se detiene cuatro veces para que decida una persona. El resultado: qué comprar en Perú, qué pedir a China y cuándo. La decisión final es del gerente. Vamos al sistema.">
     <div class="franja"></div>
     <div class="etiqueta">Resultado esperado y cómo lo resolvemos</div>
     <h2>Un orquestador, cinco agentes y <span class="rojo">cuatro decisiones humanas</span></h2>
     <div class="ruta">
-      <div class="nodo orq paso"><div class="c">ORQUESTADOR</div><div class="n">Abre el caso</div><div class="s">Ruta fija y bitácora de cada paso</div><div class="who">Jharo</div></div>
+      <div class="nodo orq paso"><div class="c">ORQUESTADOR</div><div class="n">Abre el caso</div><div class="s">Desde la pregunta al CEO, con bitácora</div><div class="who">Jharo</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W4</div><div class="n">Comercial</div><div class="s">Demanda por modelo</div><div class="who">Gabriel</div></div>
+      <div class="nodo paso"><div class="c">W4</div><div class="n">Comercial</div><div class="s">75 al mes; 4 modelos = 55 %</div><div class="who">Gabriel</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W8</div><div class="n">Logística</div><div class="s">Stock real y fecha de agotamiento</div><div class="who">Benjamín</div></div>
+      <div class="nodo paso"><div class="c">W8</div><div class="n">Logística</div><div class="s">Días de stock y alertas</div><div class="who">Benjamín</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W6</div><div class="n">Operaciones</div><div class="s">Compra local, importación y trimoto</div><div class="who">Shirley</div></div>
+      <div class="nodo paso"><div class="c">W6</div><div class="n">Operaciones</div><div class="s">Perú hoy, lote de 900 a China y trimoto</div><div class="who">Shirley</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W9</div><div class="n">Finanzas</div><div class="s">Caja, dinero y utilidad</div><div class="who">Ballack</div></div>
+      <div class="nodo paso"><div class="c">W9</div><div class="n">Finanzas</div><div class="s">Caja conciliada y utilidad</div><div class="who">Ballack</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W7</div><div class="n">CEO</div><div class="s">Alternativas A, B y C</div><div class="who">Adrián</div></div>
+      <div class="nodo paso"><div class="c">W7</div><div class="n">CEO</div><div class="s">A, B o C con calendario</div><div class="who">Adrián</div></div>
     </div>
     <div class="humanas">
       <div class="humana paso"><b>Almacén</b>valida el conteo (−3)</div>
-      <div class="humana paso"><b>Gerente</b>aprueba el mantenimiento de la trimoto</div>
-      <div class="humana paso"><b>Finanzas</b>aprueba la corrección de caja</div>
-      <div class="humana paso"><b>Gerente</b>elige la compra con su motivo</div>
+      <div class="humana paso"><b>Gerente</b>aprueba el preventivo de la trimoto</div>
+      <div class="humana paso"><b>Finanzas</b>aprueba la corrección de caja (−S/ 230)</div>
+      <div class="humana paso"><b>Gerente</b>elige A, B o C con su motivo</div>
     </div>
     <div class="cierre paso">
-      <div class="lema"><span class="peq">Resultado esperado: una compra recomendada con cifras.</span>Los agentes proponen. <span class="rojo">Las personas deciden.</span></div>
+      <div class="lema"><span class="peq">Reglas de la base de conocimiento: alerta 14 días antes, mínimo de 900 a China.</span>Los agentes proponen. <span class="rojo">Las personas deciden.</span></div>
       <a class="boton" href="http://localhost:8088/odoo" target="_blank" rel="noopener">Abrir el caso en el ERP →</a>
     </div>
     <div class="pie"><span>3 · Del problema al sistema</span><span>G7 · GE703</span></div>

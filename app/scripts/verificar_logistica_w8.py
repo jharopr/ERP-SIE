@@ -1,5 +1,5 @@
 """Comprueba que el Agente de Logística (W8) reproduce los resultados esperados del caso
-«La consola que bloquea la venta» (PROBLEMA_DE_NEGOCIO.pdf, página 6). Solo lee; no cambia nada en Odoo.
+«La consola que bloquea la venta» (PROBLEMA_DE_NEGOCIO.pdf, «Resultado por agente (1/3)»). Solo lee; no cambia nada en Odoo.
 
     py scripts/verificar_logistica_w8.py
 
@@ -20,13 +20,13 @@ print('JSON>>' + json.dumps(r, ensure_ascii=False))
 
 # codigo: (modelo, ERP, conteo, cobertura, se agota, estado, venta en riesgo)
 ESPERADO = {
-    'MSCA1219': ('Changan Star', 2, 1, 7.5, '2026-12-23', 'crítico', 5313),
-    'MSK0545': ('Kia Rio', 4, 2, 10.0, '2026-12-26', 'crítico', 7728),
-    'MST181': ('Toyota Yaris', 5, 5, 50.0, '2027-02-04', 'en riesgo', 1932),
-    'MSHY099': ('Hyundai Accent', 6, 6, 90.0, '2027-03-16', 'al límite', 0),
-    'MS-CA-26': ('Changan CS35', 8, 8, 240.0, None, 'sobrestock', 0),
+    'MSCA1219': ('Changan Star', 4, 3, 7.5, '2026-12-23', 'crítico', 15939),
+    'MSK0545': ('Kia Rio', 7, 5, 10.0, '2026-12-26', 'crítico', 19320),
+    'MST181': ('Toyota Yaris', 15, 15, 50.0, '2027-02-04', 'en riesgo', 5796),
+    'MSHY099': ('Hyundai Accent', 15, 15, 90.0, '2027-03-16', 'al límite', 0),
+    'MS-CA-26': ('Changan CS35', 16, 16, 240.0, None, 'sobrestock', 0),
 }
-TOTALES = {'stock_erp': 25, 'conteo': 22, 'diferencia': -3, 'venta_en_riesgo': 14973}
+TOTALES = {'stock_erp': 57, 'conteo': 54, 'diferencia': -3, 'venta_en_riesgo': 41055}
 
 fallos = []
 

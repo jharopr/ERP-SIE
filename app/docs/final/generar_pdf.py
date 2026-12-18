@@ -4,6 +4,7 @@ Requiere Python, Chrome o Edge y las bibliotecas de requirements-pdf.txt.
 Cada línea horizontal de Markdown (---) inicia una nueva página.
 """
 import argparse
+import re
 from html import escape
 from pathlib import Path
 
@@ -49,6 +50,9 @@ def band(left, right, top):
 def generate(source):
     body = markdown.markdown(source.read_text(encoding="utf-8-sig"),
                              extensions=["tables", "fenced_code", "sane_lists"])
+    # Montos sin cortes de línea: "S/ 5 741,22" y "2 960 km" no se parten entre dos renglones.
+    body = re.sub(r"(S/|US\$) (?=\d)", "\\1&nbsp;", body)
+    body = re.sub(r"(?<=\d) (?=\d{3}(?!\d))", "&nbsp;", body)
     output = source.with_suffix(".pdf")
     html = f"""<!doctype html><html lang="es"><meta charset="utf-8">
     <title>{escape(source.stem.replace('_', ' ').title())}</title>

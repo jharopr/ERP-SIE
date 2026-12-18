@@ -3,7 +3,7 @@
 Repite la regla de models/caso_abastecimiento.py con los CSV de app/datos/caso_abastecimiento:
   demanda mensual = promedio de 6 meses (jun–nov 2026); se compara con 3 meses (sep–nov) y 12 meses (dic-25–nov-26)
   demanda de 90 días = demanda mensual × 3
-  clase por volumen: A desde 2 consolas al mes, B desde 1, C menos de 1
+  clase por volumen (base de conocimiento): A desde 5 consolas al mes, B desde 2, C menos de 2
 
 Uso:  python documentos/ef/gabriel/verificar_w4.py
 """
@@ -14,13 +14,13 @@ from pathlib import Path
 
 DATOS = Path(__file__).resolve().parents[3] / 'app' / 'datos' / 'caso_abastecimiento'
 ESPERADO = {
-    'consolas_mes': 30.0, 'criticos_mes': 16.0, 'participacion': 53, 'sin_venta_6m': 120, 'modelos': 179,
-    'demanda_90d': {'MSK0545': 18, 'MSCA1219': 12, 'MST181': 9, 'MSHY099': 6, 'MS-CA-26': 3},
+    'consolas_mes': 75.0, 'criticos_mes': 43.0, 'participacion': 57, 'sin_venta_6m': 120, 'modelos': 179,
+    'demanda_90d': {'MSK0545': 45, 'MSCA1219': 36, 'MST181': 27, 'MSHY099': 15, 'MS-CA-26': 6},
 }
 
 
 def clase(mensual):
-    return 'A' if mensual >= 2 else 'B' if mensual >= 1 else 'C'
+    return 'A' if mensual >= 5 else 'B' if mensual >= 2 else 'C'
 
 
 def main():
