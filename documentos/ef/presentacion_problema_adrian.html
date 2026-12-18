@@ -7,121 +7,102 @@
 <style>
   :root {
     --rojo: #b92331; --rojo-suave: #f8eceb; --tinta: #282b32; --gris: #6f6259; --gris2: #8b8279;
-    --linea: #e7e2db; --fondo: #fbf9f7; --verde: #387354; --ambar: #a86a12;
+    --linea: #e7e2db; --fondo: #fbf9f7; --verde: #387354; --ambar: #a86a12; --ambar-suave: #f6ecd9;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #1c1d21; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--tinta); }
   .escenario { position: fixed; inset: 0; display: grid; place-items: center; }
   .lamina {
-    position: absolute; width: 1280px; height: 720px; background: var(--fondo); padding: 64px 80px 56px;
+    position: absolute; width: 1280px; height: 720px; background: var(--fondo); padding: 56px 80px 64px;
     display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity .45s ease;
     transform-origin: center center;
   }
   .lamina.activa { opacity: 1; pointer-events: auto; }
   .franja { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--rojo); }
-  .pie { position: absolute; left: 80px; right: 80px; bottom: 24px; display: flex; justify-content: space-between;
+  .pie { position: absolute; left: 80px; right: 80px; bottom: 22px; display: flex; justify-content: space-between; align-items: center;
          font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gris2); }
-  .etiqueta { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--rojo); margin-bottom: 14px; }
-  h1 { font-size: 64px; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
-  h2 { font-size: 44px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; margin-bottom: 28px; }
-  p.sub { font-size: 24px; color: var(--gris); line-height: 1.45; max-width: 960px; }
+  .pie .mensaje { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 700; color: var(--tinta); }
+  .pie .mensaje b { color: var(--rojo); }
+  .etiqueta { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--rojo); margin-bottom: 12px; }
+  h2 { font-size: 46px; line-height: 1.08; font-weight: 800; letter-spacing: -.015em; }
+  .sub { font-size: 22px; color: var(--gris); line-height: 1.4; margin-top: 10px; }
   .rojo { color: var(--rojo); }
-  .fuente { font-size: 14px; color: var(--gris2); margin-top: auto; }
-  .marca { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-           padding: 3px 8px; border-radius: 4px; margin-left: 8px; vertical-align: middle; }
-  .real { background: #e6f0ea; color: var(--verde); }
-  .sint { background: #f6ecd9; color: var(--ambar); }
+  svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-  /* aparición paso a paso */
   .paso { opacity: 0; transform: translateY(14px); transition: opacity .4s ease, transform .4s ease; }
   .paso.visible { opacity: 1; transform: none; }
 
-  /* portada */
-  .portada { justify-content: center; }
-  .portada h1 { font-size: 84px; margin: 8px 0 26px; }
-  .portada .datos { display: flex; gap: 48px; margin-top: 44px; font-size: 20px; color: var(--gris); }
-  .portada .datos b { display: block; color: var(--tinta); font-size: 22px; }
+  /* 1 · producto */
+  .kit { display: flex; align-items: center; justify-content: center; gap: 34px; margin-top: 40px; }
+  .pieza { width: 250px; text-align: center; }
+  .pieza .icono { width: 170px; height: 170px; margin: 0 auto 16px; border-radius: 28px; background: #fff; border: 1px solid var(--linea);
+                  display: grid; place-items: center; font-size: 104px; color: var(--tinta); position: relative; }
+  .pieza .n { font-size: 24px; font-weight: 800; }
+  .pieza .d { font-size: 17px; color: var(--gris); margin-top: 4px; line-height: 1.35; }
+  .pieza.consola .icono { color: var(--rojo); border: 3px dashed var(--rojo); background: var(--rojo-suave); }
+  .pieza.consola .n { color: var(--rojo); }
+  .pieza.venta .icono { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+  .pieza.venta.bloq .icono { background: #fff; color: #c9c3bc; border: 3px solid var(--rojo); }
+  .pieza.venta.bloq .n s { text-decoration-color: var(--rojo); text-decoration-thickness: 3px; }
+  .tachado { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; color: var(--rojo); }
+  .sello { position: absolute; top: -16px; right: -36px; background: var(--rojo); color: #fff; font-size: 13px; font-weight: 800;
+           letter-spacing: .06em; padding: 6px 10px; border-radius: 6px; transform: rotate(5deg); white-space: nowrap; }
+  .op { font-size: 60px; font-weight: 300; color: var(--gris2); margin-bottom: 70px; }
+  .datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: auto; margin-bottom: 14px; }
+  .dato { display: flex; gap: 16px; align-items: center; border-top: 4px solid var(--rojo); padding-top: 14px; }
+  .dato .ico { font-size: 40px; color: var(--rojo); }
+  .dato b { display: block; font-size: 30px; line-height: 1.1; }
+  .dato span { font-size: 17px; color: var(--gris); line-height: 1.35; }
 
-  /* cifras */
-  .cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 8px; }
-  .cifra { background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 26px 24px; }
-  .cifra .v { white-space: nowrap; font-size: 40px; font-weight: 800; letter-spacing: -.02em; }
-  .cifra .t { font-size: 18px; color: var(--gris); margin-top: 8px; line-height: 1.35; }
+  /* 2 · problema */
+  .stock { margin-top: 20px; }
+  .stock .rot { display: flex; justify-content: space-between; font-size: 16px; color: var(--gris); margin-bottom: 6px; }
+  .barra { display: flex; height: 40px; border-radius: 8px; overflow: hidden; font-size: 15px; font-weight: 700; }
+  .barra div { display: flex; align-items: center; padding: 0 14px; white-space: nowrap; }
+  .barra .muerto { width: 74%; background: #cfc8bf; color: var(--tinta); }
+  .barra .vivo { flex: 1; background: #e9e4dd; color: var(--gris); }
+  .barra .critico { width: 7px; padding: 0; background: var(--rojo); }
+  .stock .nota { text-align: right; font-size: 15px; font-weight: 700; color: var(--rojo); margin-top: 6px; }
+  .seccion { margin-top: 18px; font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gris2); }
+  .areas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 10px; }
+  .area { background: #fff; border: 1px solid var(--linea); border-top: 4px solid var(--rojo); border-radius: 12px; padding: 16px 16px 14px; }
+  .area .cab { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .area .cab .ico { font-size: 34px; color: var(--rojo); }
+  .area .cab .w { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--gris2); }
+  .area .cab .a { font-size: 17px; font-weight: 800; line-height: 1.1; }
+  .area .h { font-size: 19px; font-weight: 800; line-height: 1.2; margin-bottom: 6px; }
+  .area .d { font-size: 15px; color: var(--gris); line-height: 1.4; }
+  .impacto { margin-top: auto; margin-bottom: 8px; display: flex; align-items: center; gap: 22px; background: var(--tinta); color: #fff;
+             border-radius: 14px; padding: 18px 28px; font-size: 26px; font-weight: 600; }
+  .impacto .ico { font-size: 44px; color: #ff9aa3; }
+  .impacto span { color: #ff9aa3; font-weight: 800; }
 
-  /* problema */
-  .kit { display: grid; grid-template-columns: 1fr auto 1fr auto 1.1fr; align-items: center; gap: 22px; margin-top: 18px; }
-  .pieza { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 26px; text-align: center; }
-  .pieza .n { font-size: 20px; color: var(--gris); }
-  .pieza .p { font-size: 44px; font-weight: 800; margin-top: 6px; }
-  .pieza.falta { border: 2px dashed var(--rojo); background: var(--rojo-suave); }
-  .pieza.falta .p { color: var(--rojo); }
-  .op { font-size: 44px; font-weight: 300; color: var(--gris2); }
-  .pieza.total { background: var(--tinta); color: #fff; border-color: var(--tinta); }
-  .pieza.total .n { color: #c9c3bc; }
-  .pieza.total.bloq { background: #fff; color: var(--tinta); border: 2px solid var(--rojo); position: relative; }
-  .pieza.total.bloq .p { text-decoration: line-through; text-decoration-color: var(--rojo); text-decoration-thickness: 4px; }
-  .sello { position: absolute; top: -14px; right: -10px; background: var(--rojo); color: #fff; font-size: 14px; font-weight: 800;
-           letter-spacing: .08em; padding: 6px 10px; border-radius: 6px; transform: rotate(4deg); }
-  .razones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }
-  .razon { border-top: 4px solid var(--rojo); padding-top: 14px; font-size: 20px; line-height: 1.4; color: var(--gris); }
-  .razon b { display: block; font-size: 30px; color: var(--tinta); margin-bottom: 4px; }
-
-  /* áreas */
-  .areas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 6px; }
-  .area { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
-  .area .q { font-size: 15px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gris2); }
-  .area .h { font-size: 26px; font-weight: 800; line-height: 1.2; }
-  .area .x { font-size: 54px; font-weight: 800; color: var(--rojo); letter-spacing: -.02em; }
-  .area .d { font-size: 18px; color: var(--gris); line-height: 1.4; }
-  .conclusion { margin-top: 30px; font-size: 26px; font-weight: 600; }
-
-  /* evento */
-  .linea-tiempo { position: relative; margin: 18px 0 8px; height: 150px; }
-  .eje { position: absolute; left: 0; right: 0; top: 70px; height: 4px; background: var(--linea); border-radius: 2px; }
-  .tramo { position: absolute; top: 70px; height: 4px; background: var(--rojo); border-radius: 2px; }
-  .hito { position: absolute; top: 0; transform: translateX(-50%); text-align: center; width: 140px; }
-  .hito .f { font-size: 17px; font-weight: 700; color: var(--gris); }
-  .hito .punto { width: 18px; height: 18px; border-radius: 50%; background: var(--tinta); margin: 34px auto 10px; border: 4px solid var(--fondo); box-shadow: 0 0 0 2px var(--tinta); }
-  .hito.r .punto { background: var(--rojo); box-shadow: 0 0 0 2px var(--rojo); }
-  .hito.v .punto { background: var(--verde); box-shadow: 0 0 0 2px var(--verde); }
-  .hito .t { font-size: 15px; line-height: 1.3; }
-  .hito.r .t { color: var(--rojo); font-weight: 700; }
-  .pregunta { margin-top: 34px; background: var(--tinta); color: #fff; border-radius: 14px; padding: 28px 34px; font-size: 28px; line-height: 1.35; font-weight: 600; }
-  .pregunta span { color: #ff9aa3; }
-  .esperado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 26px; font-size: 19px; color: var(--gris); line-height: 1.4; }
-  .esperado b { color: var(--tinta); }
-
-  /* transición al sistema */
-  .ruta { display: flex; align-items: stretch; gap: 10px; margin-top: 8px; }
-  .nodo { flex: 1; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 16px 14px; text-align: center; }
-  .nodo .c { font-size: 14px; font-weight: 800; letter-spacing: .08em; color: var(--rojo); }
-  .nodo .n { font-size: 20px; font-weight: 800; margin: 4px 0 6px; }
-  .nodo .s { font-size: 15px; color: var(--gris); line-height: 1.3; }
-  .nodo .who { font-size: 13px; color: var(--gris2); margin-top: 8px; }
-  .nodo.orq { background: var(--tinta); border-color: var(--tinta); color: #fff; flex: .9; }
-  .nodo.orq .c { color: #ff9aa3; } .nodo.orq .s, .nodo.orq .who { color: #c9c3bc; }
-  .flecha { align-self: center; color: var(--gris2); font-size: 24px; }
-  .humanas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 26px; }
-  .humana { border: 1px solid var(--linea); border-left: 5px solid var(--ambar); background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 17px; line-height: 1.35; }
-  .humana b { display: block; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--ambar); margin-bottom: 2px; }
-  .cierre { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
-  .cierre .lema { font-size: 26px; font-weight: 700; }
+  /* 3 · caso */
+  .pregunta { display: flex; align-items: center; gap: 26px; margin-top: 24px; background: #fff; border: 1px solid var(--linea);
+              border-left: 8px solid var(--rojo); border-radius: 14px; padding: 26px 32px; }
+  .pregunta .ico { font-size: 64px; color: var(--rojo); }
+  .pregunta .q { font-size: 34px; font-weight: 800; line-height: 1.2; }
+  .pregunta .quien { font-size: 16px; color: var(--gris); margin-bottom: 6px; }
+  .ruta { display: flex; align-items: flex-start; justify-content: space-between; margin-top: 34px; }
+  .nodo { width: 168px; text-align: center; }
+  .nodo .circ { width: 86px; height: 86px; margin: 0 auto 10px; border-radius: 50%; background: #fff; border: 2px solid var(--linea);
+                display: grid; place-items: center; font-size: 44px; color: var(--tinta); }
+  .nodo.orq .circ { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+  .nodo .n { font-size: 18px; font-weight: 800; }
+  .nodo .who { font-size: 14px; color: var(--gris2); margin-top: 2px; }
+  .nodo .alto { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; background: var(--ambar-suave); color: var(--ambar);
+                font-size: 13px; font-weight: 700; border-radius: 20px; padding: 5px 10px; }
+  .nodo .alto svg { font-size: 17px; }
+  .flecha { font-size: 28px; color: var(--gris2); margin-top: 30px; }
+  .cierre { margin-top: auto; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+  .lema { font-size: 30px; font-weight: 800; }
   .boton { display: inline-block; background: var(--rojo); color: #fff; text-decoration: none; font-size: 22px; font-weight: 700;
            padding: 18px 30px; border-radius: 10px; box-shadow: 0 6px 18px rgba(185,35,49,.3); }
   .boton:hover { filter: brightness(1.08); }
 
-  .razones.cuatro { grid-template-columns: repeat(4, 1fr); margin-top: 34px; }
-  .razones.cuatro .razon { font-size: 18px; } .razones.cuatro .razon b { font-size: 28px; }
-  .areas.compactas .area { padding: 18px 22px; gap: 4px; }
-  .areas.compactas .x { font-size: 40px; } .areas.compactas .d { font-size: 16px; }
-  .areas.cuatro { grid-template-columns: repeat(4, 1fr); gap: 16px; }
-  .areas.cuatro .x { font-size: 36px; white-space: nowrap; }
-  .lamina .linea-tiempo { margin: 16px 0 0; height: 128px; }
-  .lamina .pregunta { margin-top: 14px; font-size: 24px; padding: 20px 28px; }
-  .lema .peq { display: block; font-size: 18px; font-weight: 500; color: var(--gris); margin-bottom: 6px; }
   /* controles */
   .progreso { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--rojo); transition: width .35s ease; }
-  .ayuda { position: fixed; right: 14px; top: 10px; transition: opacity .4s; font-size: 12px; color: #8b8279; font-family: inherit; }
+  .ayuda { position: fixed; right: 14px; top: 10px; transition: opacity .4s; font-size: 12px; color: #8b8279; }
   .notas { position: fixed; left: 0; right: 0; bottom: 4px; background: rgba(20,20,24,.94); color: #eee; font-size: 17px;
            line-height: 1.45; padding: 14px 24px; display: none; max-height: 30vh; overflow: auto; }
   .notas.ver { display: block; }
@@ -129,83 +110,125 @@
 </style>
 </head>
 <body>
+
+<!-- Íconos -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-pantalla" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/><path d="M10.2 8.2v4.6l4-2.3z"/></symbol>
+  <symbol id="i-consola" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="4"/><rect x="6" y="8" width="12" height="8" rx="1" stroke-dasharray="2 1.6"/><circle cx="4.2" cy="12" r=".6"/><circle cx="19.8" cy="12" r=".6"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><path d="M3 13.5l2-5.2A2 2 0 0 1 6.9 7h10.2a2 2 0 0 1 1.9 1.3l2 5.2"/><rect x="2.5" y="13.5" width="19" height="4.5" rx="1.5"/><path d="M5 18v2M19 18v2"/><circle cx="7" cy="15.8" r=".9"/><circle cx="17" cy="15.8" r=".9"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-carrito" viewBox="0 0 24 24"><path d="M2.5 3.5h3l2.2 11h10.5l2-7.5H6.4"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></symbol>
+  <symbol id="i-sube" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/><path d="M15 6h5v5"/></symbol>
+  <symbol id="i-modelos" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M14 14l6 6M20 14l-6 6"/></symbol>
+  <symbol id="i-grafico" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+  <symbol id="i-almacen" viewBox="0 0 24 24"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8M7 17h10"/></symbol>
+  <symbol id="i-barco" viewBox="0 0 24 24"><path d="M3 15l2 5h14l2-5z"/><path d="M6 15V10h12v5"/><path d="M10 10V6h4v4"/><path d="M12 3v3"/></symbol>
+  <symbol id="i-dinero" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></symbol>
+  <symbol id="i-gerente" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M12 13.5l-1.3 3 1.3 2 1.3-2z"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-orquesta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="5" r="1.8"/><circle cx="19.5" cy="5" r="1.8"/><circle cx="4.5" cy="19" r="1.8"/><circle cx="19.5" cy="19" r="1.8"/><path d="M6 6.4l3.7 3.5M18 6.4l-3.7 3.5M6 17.6l3.7-3.5M18 17.6l-3.7-3.5"/></symbol>
+  <symbol id="i-camion" viewBox="0 0 24 24"><rect x="2" y="6.5" width="12" height="9.5" rx="1"/><path d="M14 9.5h4l3.5 3.5v3H14"/><circle cx="6" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></symbol>
+  <symbol id="i-decide" viewBox="0 0 24 24"><circle cx="9.5" cy="7.5" r="3.6"/><path d="M3 20a6.5 6.5 0 0 1 10.5-5.1"/><path d="M15 18l2.3 2.3L21.5 16"/></symbol>
+  <symbol id="i-objetivo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+</svg>
+
 <div class="escenario" id="escenario">
 
-  <!-- 1 · El negocio y el problema (0:00–0:20) -->
-  <section class="lamina" data-nota="(0:00–0:20) Somos el grupo 7: Importaciones MYS Hermanos, dos tiendas, La 50 en Independencia y Carabayllo. Vendemos pantallas Android de 9 y 10 pulgadas, que sirven para cualquier auto, con la consola del modelo exacto. El 77 % de las consolas sale con una pantalla y el kit vale 605 soles: si falta una consola de 60 soles, se pierde la venta. Y las ventas se triplicaron: de 35 consolas al mes a 105.">
+  <!-- 1 · El producto (0:00–0:20) -->
+  <section class="lamina" data-nota="(0:00–0:20) Somos el grupo 7, Importaciones MYS Hermanos: dos tiendas, La 50 en Independencia y Carabayllo. Vendemos pantallas Android que sirven para cualquier auto, pero cada una necesita la consola del modelo exacto. Sin consola no hay instalación: una pieza de 60 soles bloquea una venta de 605. El 77 % de las consolas sale con una pantalla, y las ventas se triplicaron: de 35 consolas al mes a 105.">
     <div class="franja"></div>
-    <div class="etiqueta">G7 · Importaciones MYS Hermanos S.A.C. · La 50 (Independencia) y Carabayllo</div>
+    <div class="etiqueta">G7 · Importaciones MYS Hermanos · La 50 (Independencia) y Carabayllo</div>
     <h2>Una pieza de S/ 60 <span class="rojo">bloquea</span> una venta de S/ 605</h2>
     <div class="kit">
-      <div class="pieza"><div class="n">Pantalla Android 9" o 10"</div><div class="p">Universal</div></div>
+      <div class="pieza">
+        <div class="icono"><svg class="i"><use href="#i-pantalla"/></svg></div>
+        <div class="n">Pantalla Android</div><div class="d">9" o 10" · sirve en cualquier auto</div>
+      </div>
       <div class="op">+</div>
-      <div class="pieza falta paso"><div class="n">Consola del modelo exacto</div><div class="p">S/ 60</div></div>
+      <div class="pieza consola">
+        <div class="icono"><svg class="i"><use href="#i-consola"/></svg></div>
+        <div class="n">Consola · S/ 60</div><div class="d">solo sirve en un modelo de auto</div>
+      </div>
       <div class="op">=</div>
-      <div class="pieza total bloq paso"><span class="sello">SIN CONSOLA, NO HAY VENTA</span><div class="n">Kit instalado</div><div class="p">S/ 605</div></div>
+      <div class="pieza venta paso" id="venta">
+        <div class="icono"><svg class="i"><use href="#i-auto"/></svg>
+          <div class="tachado"><svg class="i"><use href="#i-x"/></svg></div>
+          <span class="sello">SIN CONSOLA, NO HAY VENTA</span></div>
+        <div class="n"><s>Kit instalado · S/ 605</s></div><div class="d">la venta se pierde</div>
+      </div>
     </div>
-    <div class="razones cuatro">
-      <div class="razon paso"><b>77 %</b>de las consolas se vende con una pantalla</div>
-      <div class="razon paso"><b>×3</b>las ventas: de 35 consolas al mes (dic-2025) a 105 (nov-2026)</div>
-      <div class="razon paso"><b>179 modelos</b>de consola; la de un Kia Rio no sirve en un Yaris</div>
-      <div class="razon paso"><b>S/ 483</b>de venta perdida por cada consola que falta</div>
+    <div class="datos">
+      <div class="dato paso"><div class="ico"><svg class="i"><use href="#i-carrito"/></svg></div><div><b>77 %</b><span>de las consolas se vende junto con una pantalla</span></div></div>
+      <div class="dato paso"><div class="ico"><svg class="i"><use href="#i-sube"/></svg></div><div><b>×3</b><span>las ventas: de 35 consolas al mes a 105</span></div></div>
+      <div class="dato paso"><div class="ico"><svg class="i"><use href="#i-modelos"/></svg></div><div><b>179 modelos</b><span>la consola de un Kia Rio no sirve en un Yaris</span></div></div>
     </div>
-    <p class="fuente">Fuente: ventas de las dos tiendas registradas en el ERP, precios del catálogo de la empresa y reporte de ventas de la empresa.</p>
-    <div class="pie"><span>1 · El negocio y el problema</span><span>G7 · GE703</span></div>
+    <div class="pie"><span>1 · El negocio</span><span class="mensaje">Sin la consola correcta, <b>no hay venta</b></span><span>G7 · GE703</span></div>
   </section>
 
-  <!-- 2 · Síntomas y evento (0:20–0:45) -->
-  <section class="lamina" data-nota="(0:20–0:45) Pero el stock está lleno del modelo equivocado: el lote de marzo se repartió casi por igual y hoy el 74 % de las consolas son de modelos que no se venden. El conteo da 54 y el sistema 57; la caja no cuadra por 230 soles; y las alertas de Changan Star y Kia Rio ya vencieron. Star se agota el 23 de diciembre, Rio el 26, Yaris el 4 de febrero, y un lote de China llegaría recién el 16 de marzo. Si esperamos, faltan 85 consolas y se arriesgan 41 055 soles en ventas.">
+  <!-- 2 · El problema y cómo se manifiesta (0:20–0:45) -->
+  <section class="lamina" data-nota="(0:20–0:45) El problema: el stock no sigue a la venta. Compramos parejo para muchos modelos, y hoy el 74 % de las consolas son de modelos que no se venden, mientras Kia Rio y Changan Star, los que más se venden, casi no tienen. Eso se ve en cada área: Comercial ve que la venta se concentró; Logística, que Star se agota el 23 de diciembre y Rio el 26, con alertas vencidas y un conteo que no cuadra; Operaciones, que importar ya no llega a tiempo; Finanzas, la plata inmovilizada y la caja descuadrada; y el gerente tiene que decidir sin ver el cuadro completo. Si esperamos, faltan 85 consolas y se arriesgan 41 055 soles.">
     <div class="franja"></div>
-    <div class="etiqueta">Situación al 15/12/2026 · conteo del 15/12 y cierre de las dos cajas</div>
-    <h2>Stock lleno del modelo equivocado y <span class="rojo">el tiempo corre</span></h2>
-    <div class="areas compactas cuatro">
-      <div class="area paso"><div class="q">Stock que no rota</div><div class="x">74 %</div><div class="d">583 de 787 consolas (S/ 6 521) son de modelos sin ventas.</div></div>
-      <div class="area paso"><div class="q">Conteo</div><div class="x">−3</div><div class="d">54 contadas, 57 en el sistema: 2 Rio sin registrar, 1 Star dañada.</div></div>
-      <div class="area paso"><div class="q">Caja</div><div class="x">−S/ 230</div><div class="d">Yape de S/ 150 duplicado y comisión de Culqi de S/ 80.</div></div>
-      <div class="area paso"><div class="q">Alertas</div><div class="x">Vencidas</div><div class="d">Star debió avisar hace 7 días; Rio, hace 4.</div></div>
+    <div class="etiqueta">El problema · situación al 15/12/2026</div>
+    <h2>El stock <span class="rojo">no sigue a la venta</span></h2>
+    <div class="stock">
+      <div class="rot"><span>787 consolas en el almacén</span><span>se venden 75 al mes</span></div>
+      <div class="barra">
+        <div class="muerto">583 de modelos que no se venden · 74 %</div>
+        <div class="vivo">modelos que sí rotan</div>
+        <div class="critico"></div>
+      </div>
+      <div class="nota">Kia Rio y Changan Star, los más vendidos: solo 8 consolas ▲</div>
     </div>
-    <div class="linea-tiempo">
-      <div class="eje"></div>
-      <div class="tramo paso" style="left:4%; width:84%;"></div>
-      <div class="hito" style="left:4%"><div class="f">16/12/2026</div><div class="punto"></div><div class="t">El gerente pregunta al CEO</div></div>
-      <div class="hito r paso" style="left:19%"><div class="f">23/12</div><div class="punto"></div><div class="t">Se agota Changan Star</div></div>
-      <div class="hito r paso" style="left:34%"><div class="f">26/12</div><div class="punto"></div><div class="t">Se agota Kia Rio</div></div>
-      <div class="hito r paso" style="left:58%"><div class="f">04/02/2027</div><div class="punto"></div><div class="t">Se agota Toyota Yaris</div></div>
-      <div class="hito v" style="left:88%"><div class="f">16/03/2027</div><div class="punto"></div><div class="t">Llegaría un lote de China</div></div>
+    <div class="seccion">Cómo se manifiesta en cada área del sistema</div>
+    <div class="areas">
+      <div class="area paso"><div class="cab"><div class="ico"><svg class="i"><use href="#i-grafico"/></svg></div><div><div class="w">W4</div><div class="a">Comercial</div></div></div>
+        <div class="h">La venta se concentró</div><div class="d">4 modelos hacen el 55 %. Rio sube a 18 al mes.</div></div>
+      <div class="area paso"><div class="cab"><div class="ico"><svg class="i"><use href="#i-almacen"/></svg></div><div><div class="w">W8</div><div class="a">Logística</div></div></div>
+        <div class="h">Se agotan antes de Navidad</div><div class="d">Star el 23/12 y Rio el 26/12. Alertas vencidas; conteo 54 vs 57.</div></div>
+      <div class="area paso"><div class="cab"><div class="ico"><svg class="i"><use href="#i-barco"/></svg></div><div><div class="w">W6</div><div class="a">Operaciones</div></div></div>
+        <div class="h">Importar ya no llega</div><div class="d">China llega el 16/03. La trimoto de reparto está bloqueada.</div></div>
+      <div class="area paso"><div class="cab"><div class="ico"><svg class="i"><use href="#i-dinero"/></svg></div><div><div class="w">W9</div><div class="a">Finanzas</div></div></div>
+        <div class="h">Plata en el stock equivocado</div><div class="d">S/ 6 521 en consolas sin venta. Caja descuadrada en S/ 230.</div></div>
+      <div class="area paso"><div class="cab"><div class="ico"><svg class="i"><use href="#i-gerente"/></svg></div><div><div class="w">W7</div><div class="a">Gerencia</div></div></div>
+        <div class="h">Decide sin el cuadro completo</div><div class="d">Cada área ve su parte; la compra se decide el 16/12.</div></div>
     </div>
-    <div class="pregunta paso">Si esperamos, faltan <span>85 consolas</span> y se arriesgan <span>S/ 41 055</span> en ventas. ¿Me conviene importar o comprar en Perú, y cuándo?</div>
-    <div class="pie"><span>2 · Síntomas y evento</span><span>G7 · GE703</span></div>
+    <div class="impacto paso"><div class="ico"><svg class="i"><use href="#i-alerta"/></svg></div>
+      <div>Si esperamos: faltan <span>85 consolas</span> hasta marzo y se arriesgan <span>S/ 41 055</span> en ventas.</div></div>
+    <div class="pie"><span>2 · El problema</span><span class="mensaje">Sin la consola correcta, <b>no hay venta</b></span><span>G7 · GE703</span></div>
   </section>
 
-  <!-- 3 · Cómo lo resolvemos (0:45–1:00) -->
-  <section class="lamina" data-nota="(0:45–1:00) Para resolverlo, el gerente hace la pregunta al Agente CEO y abre un caso. Un orquestador lo pasa por cinco agentes en el ERP, que usan las reglas de la base de conocimiento: Comercial, Logística, Operaciones, Finanzas y CEO. Se detiene cuatro veces para que decida una persona. El resultado: qué comprar en Perú, qué pedir a China y cuándo. La decisión final es del gerente. Vamos al sistema.">
+  <!-- 3 · El caso (0:45–1:00) -->
+  <section class="lamina" data-nota="(0:45–1:00) Por eso el gerente le pregunta al Agente CEO: ¿me conviene importar o comprar en Perú, y cuándo? Con esa pregunta abrimos un caso en el ERP. Un orquestador lo pasa por Comercial, Logística, Operaciones, Finanzas y el CEO, y se detiene cuatro veces para que decida una persona. Los agentes proponen; las personas deciden. Vamos al sistema.">
     <div class="franja"></div>
-    <div class="etiqueta">Resultado esperado y cómo lo resolvemos</div>
-    <h2>Un orquestador, cinco agentes y <span class="rojo">cuatro decisiones humanas</span></h2>
+    <div class="etiqueta">El caso · 16/12/2026</div>
+    <h2>Un caso que une a <span class="rojo">todas las áreas</span></h2>
+    <div class="pregunta">
+      <div class="ico"><svg class="i"><use href="#i-gerente"/></svg></div>
+      <div><div class="quien">El gerente le pregunta al Agente CEO</div>
+        <div class="q">«¿Me conviene importar o comprar en Perú, y cuándo?»</div></div>
+    </div>
     <div class="ruta">
-      <div class="nodo orq paso"><div class="c">ORQUESTADOR</div><div class="n">Abre el caso</div><div class="s">Desde la pregunta al CEO, con bitácora</div><div class="who">Jharo</div></div>
+      <div class="nodo orq paso"><div class="circ"><svg class="i"><use href="#i-orquesta"/></svg></div><div class="n">Orquestador</div><div class="who">abre el caso · Jharo</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W4</div><div class="n">Comercial</div><div class="s">75 al mes; 4 modelos = 55 %</div><div class="who">Gabriel</div></div>
+      <div class="nodo paso"><div class="circ"><svg class="i"><use href="#i-grafico"/></svg></div><div class="n">W4 Comercial</div><div class="who">Gabriel</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W8</div><div class="n">Logística</div><div class="s">Días de stock y alertas</div><div class="who">Benjamín</div></div>
+      <div class="nodo paso"><div class="circ"><svg class="i"><use href="#i-almacen"/></svg></div><div class="n">W8 Logística</div><div class="who">Benjamín</div>
+        <div class="alto"><svg class="i"><use href="#i-decide"/></svg>Almacén valida</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W6</div><div class="n">Operaciones</div><div class="s">Perú hoy, lote de 900 a China y trimoto</div><div class="who">Shirley</div></div>
+      <div class="nodo paso"><div class="circ"><svg class="i"><use href="#i-camion"/></svg></div><div class="n">W6 Operaciones</div><div class="who">Shirley</div>
+        <div class="alto"><svg class="i"><use href="#i-decide"/></svg>Gerente aprueba</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W9</div><div class="n">Finanzas</div><div class="s">Caja conciliada y utilidad</div><div class="who">Ballack</div></div>
+      <div class="nodo paso"><div class="circ"><svg class="i"><use href="#i-dinero"/></svg></div><div class="n">W9 Finanzas</div><div class="who">Ballack</div>
+        <div class="alto"><svg class="i"><use href="#i-decide"/></svg>Finanzas aprueba</div></div>
       <div class="flecha paso">→</div>
-      <div class="nodo paso"><div class="c">W7</div><div class="n">CEO</div><div class="s">A, B o C con calendario</div><div class="who">Adrián</div></div>
-    </div>
-    <div class="humanas">
-      <div class="humana paso"><b>Almacén</b>valida el conteo (−3)</div>
-      <div class="humana paso"><b>Gerente</b>aprueba el preventivo de la trimoto</div>
-      <div class="humana paso"><b>Finanzas</b>aprueba la corrección de caja (−S/ 230)</div>
-      <div class="humana paso"><b>Gerente</b>elige A, B o C con su motivo</div>
+      <div class="nodo paso"><div class="circ"><svg class="i"><use href="#i-objetivo"/></svg></div><div class="n">W7 CEO</div><div class="who">Adrián</div>
+        <div class="alto"><svg class="i"><use href="#i-decide"/></svg>Gerente decide</div></div>
     </div>
     <div class="cierre paso">
-      <div class="lema"><span class="peq">Reglas de la base de conocimiento: alerta 14 días antes, mínimo de 900 a China.</span>Los agentes proponen. <span class="rojo">Las personas deciden.</span></div>
+      <div class="lema">Los agentes proponen. <span class="rojo">Las personas deciden.</span></div>
       <a class="boton" href="http://localhost:8088/odoo" target="_blank" rel="noopener">Abrir el caso en el ERP →</a>
     </div>
-    <div class="pie"><span>3 · Del problema al sistema</span><span>G7 · GE703</span></div>
+    <div class="pie"><span>3 · El caso</span><span class="mensaje">Sin la consola correcta, <b>no hay venta</b></span><span>G7 · GE703</span></div>
   </section>
 
 </div>
@@ -219,6 +242,7 @@
   const laminas = [...document.querySelectorAll('.lamina')];
   const progreso = document.getElementById('progreso');
   const notas = document.getElementById('notas');
+  const venta = document.getElementById('venta');
   let i = 0;
 
   function escalar() {
@@ -231,15 +255,17 @@
     progreso.style.width = ((n + 1) / laminas.length * 100) + '%';
     notas.textContent = laminas[n].dataset.nota || '';
   }
+  // La venta aparece bloqueada al mostrarse: la consola es la pieza que falta.
+  function actualizarVenta() { venta.classList.toggle('bloq', venta.classList.contains('visible')); }
   function avanzar() {
     const oculto = pasos(laminas[i]).find(p => !p.classList.contains('visible'));
-    if (oculto) { oculto.classList.add('visible'); return; }
+    if (oculto) { oculto.classList.add('visible'); actualizarVenta(); return; }
     if (i < laminas.length - 1) { i++; mostrar(i); }
   }
   function retroceder() {
     const vis = pasos(laminas[i]).filter(p => p.classList.contains('visible'));
-    if (vis.length) { vis[vis.length - 1].classList.remove('visible'); return; }
-    if (i > 0) { i--; mostrar(i); pasos(laminas[i]).forEach(p => p.classList.add('visible')); }
+    if (vis.length) { vis[vis.length - 1].classList.remove('visible'); actualizarVenta(); return; }
+    if (i > 0) { i--; mostrar(i); pasos(laminas[i]).forEach(p => p.classList.add('visible')); actualizarVenta(); }
   }
   const ayuda = document.querySelector('.ayuda');
   addEventListener('keydown', () => ayuda.style.opacity = 0, { once: true });
@@ -248,7 +274,7 @@
     else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); retroceder(); }
     else if (e.key === 'n' || e.key === 'N') notas.classList.toggle('ver');
     else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
-    else if (e.key === 'Home') { i = 0; laminas.forEach(l => pasos(l).forEach(p => p.classList.remove('visible'))); mostrar(0); }
+    else if (e.key === 'Home') { i = 0; laminas.forEach(l => pasos(l).forEach(p => p.classList.remove('visible'))); actualizarVenta(); mostrar(0); }
   });
   document.getElementById('escenario').addEventListener('click', e => { if (!e.target.closest('a')) avanzar(); });
   addEventListener('resize', escalar);
