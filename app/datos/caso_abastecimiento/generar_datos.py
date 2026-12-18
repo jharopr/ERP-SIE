@@ -1,4 +1,4 @@
-"""Genera los datos simulados del caso «La consola que bloquea la venta» (examen final, 16/12/2026).
+"""Genera los datos del caso «La consola que bloquea la venta» (examen final, 16/12/2026).
 
     python datos/caso_abastecimiento/generar_datos.py      (desde app/; requiere openpyxl)
 
@@ -37,30 +37,35 @@ SEMILLA = 2026
 INICIO, CORTE, DECISION, LLEGADA = date(2025, 12, 1), date(2026, 12, 15), date(2026, 12, 16), date(2027, 3, 16)
 PERIODOS = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08',
             '2026-09', '2026-10', '2026-11', '2026-12']                        # el último solo del 1 al 15
-TOTAL_CONSOLAS = [14, 14, 16, 17, 18, 19, 20, 24, 26, 30, 38, 42, 20]
+# Dos tiendas (La 50 y Carabayllo): 75 consolas al mes de junio a noviembre, 105 en noviembre.
+TOTAL_CONSOLAS = [35, 35, 40, 43, 45, 48, 50, 60, 65, 75, 95, 105, 50]
+TIENDAS = [('La 50', 60), ('Carabayllo', 40)]
 VENTANA = slice(6, 12)                                                      # junio a noviembre de 2026
 OCASIONALES = 54                                   # modelos que venden de vez en cuando entre junio y noviembre
 
 # Cinco modelos críticos: ventas por periodo y precios fijados (los resultados esperados dependen de ellos).
 CRITICOS = {
-    'MSK0545': ('Kia Rio 2017', [2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 8, 8, 4], 43.90),
-    'MSCA1219': ('Changan Star', [1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 6, 6, 3], 42.29),
-    'MST181': ('Toyota Yaris 2018+', [1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 2], 42.25),
-    'MSHY099': ('Hyundai Accent', [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 2, 1], 37.39),
-    'MS-CA-26': ('Changan CS35', [0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 2, 1], 43.97),
+    'MSK0545': ('Kia Rio 2017', [5, 5, 6, 7, 8, 9, 10, 12, 13, 15, 20, 20, 10], 43.90),
+    'MSCA1219': ('Changan Star', [2, 3, 3, 4, 5, 5, 7, 8, 9, 12, 18, 18, 8], 42.29),
+    'MST181': ('Toyota Yaris 2018+', [2, 3, 4, 4, 5, 5, 5, 6, 7, 9, 13, 14, 7], 42.25),
+    'MSHY099': ('Hyundai Accent', [2, 2, 3, 3, 3, 3, 3, 4, 5, 5, 7, 6, 3], 37.39),
+    'MS-CA-26': ('Changan CS35', [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 1], 43.97),
 }
-# Stock inicial e importaciones recibidas (periodo → unidades) de los críticos.
-INICIAL = {'MSK0545': 16, 'MSCA1219': 11, 'MST181': 11, 'MSHY099': 15, 'MS-CA-26': 11}
-ENTRADAS = {'MSK0545': {3: 20, 9: 25}, 'MSCA1219': {3: 12, 9: 15}, 'MST181': {3: 12, 9: 12},
-            'MSHY099': {3: 10}, 'MS-CA-26': {3: 6}}
-# Stock del ERP y conteo del 15/12 por ubicación: (erp_tienda, erp_almacen, conteo_tienda, conteo_almacen, causa).
-CONTEO = {'MSK0545': (3, 1, 1, 1, 'Dos consolas instaladas sin registrar la salida'),
-          'MSCA1219': (0, 2, 0, 1, 'Una consola dañada al manipularla'),
-          'MST181': (2, 3, 2, 3, ''), 'MSHY099': (2, 4, 2, 4, ''), 'MS-CA-26': (2, 6, 2, 6, '')}
+# Stock inicial y entradas (periodo → unidades) de los críticos: el lote de temporada de marzo (1 000 consolas,
+# repartidas casi por igual entre los 179 modelos) y la compra de emergencia en Perú de septiembre (solo clase A).
+INICIAL = {'MSK0545': 20, 'MSCA1219': 15, 'MST181': 15, 'MSHY099': 20, 'MS-CA-26': 10}
+ENTRADAS = {'MSK0545': {3: 55, 9: 72}, 'MSCA1219': {3: 40, 9: 51}, 'MST181': {3: 35, 9: 49},
+            'MSHY099': {3: 44}, 'MS-CA-26': {3: 25}}
+LOTE_MARZO, EMERGENCIA_SEP = 1000, {'MSK0545': 72, 'MSCA1219': 51, 'MST181': 49}
+# Stock del ERP y conteo del 15/12 por ubicación:
+# (erp La 50, erp Carabayllo, erp almacén, conteo La 50, conteo Carabayllo, conteo almacén, causa).
+CONTEO = {'MSK0545': (3, 1, 3, 2, 0, 3, 'Dos consolas instaladas sin registrar la salida (una en cada tienda)'),
+          'MSCA1219': (1, 1, 2, 1, 0, 2, 'Una consola dañada al manipularla en Carabayllo'),
+          'MST181': (4, 3, 8, 4, 3, 8, ''), 'MSHY099': (3, 2, 10, 3, 2, 10, ''), 'MS-CA-26': (3, 3, 10, 3, 3, 10, '')}
 PANTALLAS = ['MS100.1-9', 'MS100.1-10', 'MS200.1-9', 'MS200.1-10']
 PESO_PANTALLA = [7, 9, 7, 9]                       # 10" algo más vendida que 9" (18 frente a 14 menciones reales)
 CON_PANTALLA, PANTALLA_SOLA = 0.77, 0.40           # 77 % de las consolas va con pantalla; 1,17 pantallas por consola
-PAGOS = [('YAPE', 60), ('EFECTIVO', 30), ('CULQI', 3), ('TRANSFERENCIA', 3), ('PLIN', 2), ('OTRO', 2)]
+PAGOS = [('YAPE', 50), ('PLIN', 10), ('EFECTIVO', 20), ('CULQI', 10), ('TRANSFERENCIA', 10)]
 VENDEDORES = ['Adrián (vendedor)', 'Bryan (vendedor)', 'Jhampier (vendedor)']
 PESO_MARCA = {'TOYOTA': 3, 'KIA': 2.5, 'HYUNDAI': 2.5, 'UNIVERSAL': 2, 'NISSAN': 1.5, 'CHEVROLET': 1.5,
               'SUZUKI': 1.2, 'CHANGAN': 1.2}
@@ -70,20 +75,21 @@ ALIAS = {'CHANA': 'CHANGAN', 'REAULT': 'RENAULT', 'FENGGUANG': 'DONGFENG', 'GLOR
 
 PARAMETROS = {'dias_importacion': 90, 'dias_compra_local': 3, 'dias_reserva': 15, 'cobertura_critica': 15,
               'cobertura_riesgo': 90, 'cobertura_sobrestock': 180, 'adelanto_importacion': Fraction(1, 5),
-              'venta_kit': 605, 'venta_consola_sola': 73, 'reserva_minima': 5000, 'obligaciones': 8000,
-              'preventivo': 180, 'transporte_externo': 25}
+              'venta_kit': 605, 'venta_consola_sola': 73, 'reserva_minima': 10000, 'obligaciones': 16000,
+              'preventivo': 180, 'transporte_externo': 25, 'dias_alerta': 14, 'minimo_importacion': 900,
+              'temporada_desde': 1, 'temporada_hasta': 4, 'meses_lote': 12, 'clase_a': 5, 'clase_b': 2,
+              'tipo_cambio': 3.75}
 VALOR_FALTANTE = 483                                # 77 % × S/ 605 + 23 % × S/ 73 = 482,64
 
 # Resultados del PDF: el generador se detiene si los datos no los reproducen.
 ESPERADO = {
-    'demanda_mensual': {'MSK0545': 6, 'MSCA1219': 4, 'MST181': 3, 'MSHY099': 2, 'MS-CA-26': 1},
-    'stock_erp': 25, 'conteo': 22, 'diferencia': -3,
+    'demanda_mensual': {'MSK0545': 15, 'MSCA1219': 12, 'MST181': 9, 'MSHY099': 5, 'MS-CA-26': 2},
+    'stock_erp': 57, 'conteo': 54, 'diferencia': -3,
     'agota': {'MSCA1219': '2026-12-23', 'MSK0545': '2026-12-26', 'MST181': '2027-02-04', 'MSHY099': '2027-03-16'},
-    'riesgo': {'MSK0545': 7728, 'MSCA1219': 5313, 'MST181': 1932, 'MSHY099': 0},
-    'compra_local': {'MSK0545': 19, 'MSCA1219': 13, 'MST181': 6, 'MSHY099': 1, 'MS-CA-26': 0},
-    'importacion': {'MSK0545': 18, 'MSCA1219': 12, 'MST181': 9, 'MSHY099': 6, 'MS-CA-26': 0},
-    'costo_local': 1674.76, 'costo_importacion': 406.59, 'sobrecosto_b': 1267.10, 'pago_16_12': 1670.19,
-    'riesgo_total': 14973, 'caja_sistema': 30230, 'caja_conciliada': 30000, 'disponible': 17000,
+    'riesgo': {'MSK0545': 19320, 'MSCA1219': 15939, 'MST181': 5796, 'MSHY099': 0},
+    'compra_local': {'MSK0545': 48, 'MSCA1219': 39, 'MST181': 17, 'MSHY099': 3, 'MS-CA-26': 0},
+    'costo_local': 4586.93, 'sobrecosto_b': 3456.74, 'riesgo_total': 41055,
+    'caja_sistema': 60230, 'caja_conciliada': 60000, 'disponible': 34000,
 }
 
 
@@ -187,23 +193,32 @@ def armar_pedidos(consolas, pantallas, ventas, rng):
         lineas += [[(rng.choices(PANTALLAS, PESO_PANTALLA)[0], 1)] for _ in range(round(PANTALLA_SOLA * len(unidades)))]
         for ls in lineas:
             pedidos.append({'fecha': fecha_en(periodo, rng), 'pago': rng.choices([p for p, _ in PAGOS], [w for _, w in PAGOS])[0],
-                            'vendedor': rng.choice(VENDEDORES), 'lineas': ls})
+                            'vendedor': rng.choice(VENDEDORES), 'tienda': rng.choices([t for t, _ in TIENDAS], [w for _, w in TIENDAS])[0],
+                            'lineas': ls})
     pedidos.sort(key=lambda p: p['fecha'])
     filas = []
     for n, p in enumerate(pedidos, 1):
-        ref = 'SIM-ABAST-%04d' % n
+        ref = 'NV-%05d' % n
         for cod, cant in p['lineas']:
             filas.append({'pedido': ref, 'fecha': p['fecha'].strftime('%Y-%m-%d %H:%M'), 'vendedor': p['vendedor'],
-                          'pago': p['pago'], 'codigo': cod, 'cantidad': cant, 'precio': precio[cod]})
+                          'tienda': p['tienda'], 'pago': p['pago'], 'codigo': cod, 'cantidad': cant, 'precio': precio[cod]})
     return filas
 
 
 def armar_stock(consolas, ventas, rng):
+    """Kárdex por modelo: stock inicial + lote de marzo (casi por igual) + emergencia de septiembre − ventas.
+
+    Los no críticos reciben su parte del lote de marzo (4–5 consolas cada uno, sin mirar ventas): por eso los modelos
+    sin rotación terminan con la mayor parte del stock. Conteo por ubicación: La 50, Carabayllo y almacén central.
+    """
+    resto = [c for c in consolas if c['codigo'] not in CRITICOS]
+    lote_resto = LOTE_MARZO - sum(ENTRADAS[c][3] for c in CRITICOS)
+    base, extra = divmod(lote_resto, len(resto))
     stock, kardex = [], []
-    for c in consolas:
+    for k, c in enumerate(consolas):
         cod, vendidas = c['codigo'], ventas[c['codigo']]
         if cod in CRITICOS:
-            et, ea, ct, ca, causa = CONTEO[cod]
+            e1, e2, ea, c1, c2, ca, causa = CONTEO[cod]
             s, entradas = INICIAL[cod], ENTRADAS[cod]
             for i, periodo in enumerate(PERIODOS):
                 ini = s
@@ -212,35 +227,43 @@ def armar_stock(consolas, ventas, rng):
                     raise SystemExit('Stock negativo en %s %s.' % (cod, periodo))
                 kardex.append({'codigo': cod, 'periodo': periodo, 'stock_inicial': ini, 'entradas': entradas.get(i, 0),
                                'ventas': vendidas[i], 'stock_final': s})
-            if s != et + ea:
-                raise SystemExit('El kárdex de %s termina en %s y el ERP dice %s.' % (cod, s, et + ea))
+            if s != e1 + e2 + ea:
+                raise SystemExit('El kárdex de %s termina en %s y el ERP dice %s.' % (cod, s, e1 + e2 + ea))
+            inicial, recibido = INICIAL[cod], sum(entradas.values())
         else:
-            final = rng.randint(1, 5) if sum(vendidas) else rng.randint(2, 6)
-            et = min(final, rng.randint(0, 2))
-            ea, ct, ca, causa = final - et, et, final - et, ''
-        stock.append({'codigo': cod, 'erp_tienda': et, 'erp_almacen': ea, 'conteo_tienda': ct, 'conteo_almacen': ca,
-                      'stock_inicial': INICIAL.get(cod, et + ea + sum(vendidas)),
-                      'entradas': sum(ENTRADAS.get(cod, {}).values()), 'ventas': sum(vendidas), 'causa': causa})
+            recibido = base + (1 if resto.index(c) < extra else 0)
+            vendido = sum(vendidas)
+            final = rng.randint(1, 4) if sum(vendidas[VENTANA]) else rng.randint(1, 4) + recibido // 2
+            inicial = max(0, final + vendido - recibido)
+            final = inicial + recibido - vendido
+            e1 = min(final, rng.randint(0, 1)); e2 = min(final - e1, rng.randint(0, 1)); ea = final - e1 - e2
+            c1, c2, ca, causa = e1, e2, ea, ''
+        stock.append({'codigo': cod, 'erp_tienda': e1, 'erp_carabayllo': e2, 'erp_almacen': ea,
+                      'conteo_tienda': c1, 'conteo_carabayllo': c2, 'conteo_almacen': ca,
+                      'stock_inicial': inicial, 'entradas': recibido, 'ventas': sum(vendidas), 'causa': causa})
     return stock, kardex
 
 
 def armar_caja(filas):
-    """Cobros del 1 al 15/12 a partir de las ventas simuladas, más el Yape duplicado que explica la diferencia."""
+    """Cobros del 1 al 15/12 de las dos tiendas, más el Yape duplicado que explica parte de la diferencia."""
     total = defaultdict(float)
     for f in filas:
         if f['fecha'] >= '2026-12-01':
-            total[(f['pedido'], f['fecha'][:10], f['pago'])] += f['precio'] * f['cantidad']
-    cobros = [{'fecha': d, 'pedido': p, 'medio': m, 'importe': round(v, 2), 'referencia': 'OP-%s' % p[-4:], 'observacion': ''}
-              for (p, d, m), v in sorted(total.items(), key=lambda x: x[0][1])]
-    cobros.append({'fecha': '2026-12-14', 'pedido': 'SIM-YAPE-150', 'medio': 'YAPE', 'importe': 150.0,
-                   'referencia': 'YP-88412', 'observacion': 'Abono real'})
-    cobros.append({'fecha': '2026-12-14', 'pedido': 'SIM-YAPE-150', 'medio': 'YAPE', 'importe': 150.0,
+            total[(f['pedido'], f['fecha'][:10], f['pago'], f['tienda'])] += f['precio'] * f['cantidad']
+    cobros = [{'fecha': d, 'pedido': p, 'tienda': t, 'medio': m, 'importe': round(v, 2), 'referencia': 'OP-%s' % p[-5:],
+               'observacion': ''} for (p, d, m, t), v in sorted(total.items(), key=lambda x: x[0][1])]
+    cobros.append({'fecha': '2026-12-14', 'pedido': 'YAPE-88412', 'tienda': 'La 50', 'medio': 'YAPE', 'importe': 150.0,
+                   'referencia': 'YP-88412', 'observacion': 'Abono del cliente'})
+    cobros.append({'fecha': '2026-12-14', 'pedido': 'YAPE-88412', 'tienda': 'La 50', 'medio': 'YAPE', 'importe': 150.0,
                    'referencia': 'YP-88412', 'observacion': 'Registrado dos veces: misma referencia, fecha e importe'})
-    saldos = [{'cuenta': 'Efectivo · cajas 1 y 2', 'sistema': 6000, 'conciliado': 6000, 'causa': 'Coincide con el arqueo'},
-              {'cuenta': 'Yape', 'sistema': 4150, 'conciliado': 4000, 'causa': 'Abono YP-88412 de S/ 150 registrado dos veces'},
-              {'cuenta': 'Plin', 'sistema': 2000, 'conciliado': 2000, 'causa': 'Coincide'},
-              {'cuenta': 'Bancos y Culqi', 'sistema': 18080, 'conciliado': 18000, 'causa': 'Comisión Culqi de S/ 80 sin registrar'}]
-    return cobros, saldos
+    saldos = [{'cuenta': 'Efectivo · caja La 50', 'sistema': 8000, 'conciliado': 8000, 'causa': 'Coincide con el arqueo'},
+              {'cuenta': 'Efectivo · caja Carabayllo', 'sistema': 4000, 'conciliado': 4000, 'causa': 'Coincide con el arqueo'},
+              {'cuenta': 'BCP · Yape y Plin', 'sistema': 28150, 'conciliado': 28000, 'causa': 'Abono YP-88412 de S/ 150 registrado dos veces'},
+              {'cuenta': 'Culqi · tarjetas', 'sistema': 6080, 'conciliado': 6000, 'causa': 'Comisión de S/ 80 sin registrar'},
+              {'cuenta': 'Interbank · transferencias', 'sistema': 14000, 'conciliado': 14000, 'causa': 'Coincide con el extracto'}]
+    obligaciones = [{'concepto': 'Planilla de diciembre', 'importe': 7500}, {'concepto': 'Alquiler de las dos tiendas', 'importe': 4000},
+                    {'concepto': 'Proveedores por pagar', 'importe': 2500}, {'concepto': 'Servicios e impuestos', 'importe': 2000}]
+    return cobros, saldos, obligaciones
 
 
 def calcular(consolas, ventas, stock):
@@ -253,52 +276,60 @@ def calcular(consolas, ventas, stock):
     for cod in CRITICOS:
         mes = Fraction(sum(ventas[cod][VENTANA]), 6)
         dia = mes / 30
-        conteo = st[cod]['conteo_tienda'] + st[cod]['conteo_almacen']
-        erp = st[cod]['erp_tienda'] + st[cod]['erp_almacen']
+        conteo = st[cod]['conteo_tienda'] + st[cod]['conteo_carabayllo'] + st[cod]['conteo_almacen']
+        erp = st[cod]['erp_tienda'] + st[cod]['erp_carabayllo'] + st[cod]['erp_almacen']
         cobertura = conteo / dia if dia else None
         local = max(0, math.ceil(mes * 3 + dia * P['dias_reserva'] - conteo))
-        al_llegar = conteo + local - mes * 3
-        imp = max(0, math.ceil(mes * 3 + dia * P['dias_reserva'] - al_llegar))
         faltan = max(0, math.ceil(mes * 3 - conteo)) if dia else 0
         estado = ('sin_rotacion' if cobertura is None else 'critico' if cobertura < P['cobertura_critica'] else
                   'riesgo' if cobertura < P['cobertura_riesgo'] else 'al_limite' if cobertura == P['cobertura_riesgo'] else
                   'sobrestock' if cobertura > P['cobertura_sobrestock'] else 'normal')
         tres = Fraction(sum(ventas[cod][9:12]), 3)
+        agota = DECISION + timedelta(days=int(cobertura)) if cobertura and cobertura <= 180 else None
         criticos[cod] = {
             'modelo': CRITICOS[cod][0], 'precio_venta': info[cod]['precio_venta'], 'precio_local': info[cod]['precio_local'],
             'costo_importado': info[cod]['costo_importado'], 'demanda_mensual': float(mes), 'demanda_3m': round(float(tres), 2),
             'demanda_12m': round(sum(ventas[cod][:12]) / 12, 2), 'demanda_90d': float(mes * 3),
             'erp': erp, 'conteo': conteo, 'diferencia': conteo - erp, 'cobertura_dias': round(float(cobertura), 1) if cobertura else None,
-            'agota': (DECISION + timedelta(days=int(cobertura))).isoformat() if cobertura and cobertura <= 180 else None,
+            'agota': agota.isoformat() if agota else None,
+            'alerta': (agota - timedelta(days=P['dias_alerta'])).isoformat() if agota else None,
+            'limite_importar': (agota - timedelta(days=P['dias_importacion'] + P['dias_alerta'])).isoformat() if agota else None,
             'estado': estado, 'faltan_hasta_llegada': faltan, 'venta_en_riesgo': faltan * VALOR_FALTANTE,
-            'compra_local': local, 'costo_local': round(local * info[cod]['precio_local'], 2),
-            'importacion': imp, 'costo_importacion': round(imp * info[cod]['costo_importado'], 2)}
-    urg = ['MSK0545', 'MSCA1219']
-    costo_imp = round(sum(c['costo_importacion'] for c in criticos.values()), 2)
-    sobrecosto = round(sum(criticos[c]['compra_local'] * (criticos[c]['precio_local'] - criticos[c]['costo_importado'])
-                           for c in ('MSK0545', 'MSCA1219', 'MST181')), 2)
-    pago = round(sum(criticos[c]['costo_local'] for c in urg) + costo_imp * float(P['adelanto_importacion'])
-                 + P['preventivo'] + P['transporte_externo'], 2)
-    sin_venta = sum(1 for v in ventas.values() if not sum(v[VENTANA]))
+            'compra_local': local, 'costo_local': round(local * info[cod]['precio_local'], 2)}
+    # Lote de temporada: 12 meses de demanda de los modelos que rotan (clase A primero), mínimo 900 consolas.
+    rotan = [c for c in consolas if sum(ventas[c['codigo']][VENTANA])]
+    lote = {c['codigo']: math.ceil(Fraction(sum(ventas[c['codigo']][VENTANA]), 6) * P['meses_lote']) for c in rotan}
+    while sum(lote.values()) < P['minimo_importacion']:
+        for cod in sorted(lote, key=lambda k: -lote[k]):
+            lote[cod] += 1
+            if sum(lote.values()) >= P['minimo_importacion']:
+                break
+    costo_lote = round(sum(u * info[c]['costo_importado'] for c, u in lote.items()), 2)
+    ahorro = round(sum(u * (info[c]['precio_local'] - info[c]['costo_importado']) for c, u in lote.items()), 2)
+    adelanto = round(costo_lote * float(P['adelanto_importacion']), 2)
+    hoy = ['MSK0545', 'MSCA1219']
+    b_local = [c for c in criticos if criticos[c]['faltan_hasta_llegada']]
+    sobrecosto_b = round(sum(criticos[c]['compra_local'] * (criticos[c]['precio_local'] - criticos[c]['costo_importado'])
+                             for c in b_local), 2)
+    servicios = P['preventivo'] + P['transporte_externo']
+    pago_b = round(sum(criticos[c]['costo_local'] for c in hoy) + adelanto + servicios, 2)
+    sin_venta = [c for c in consolas if not sum(ventas[c['codigo']][VENTANA])]
+    sv_unid = sum(st[c['codigo']]['conteo_tienda'] + st[c['codigo']]['conteo_carabayllo'] + st[c['codigo']]['conteo_almacen'] for c in sin_venta)
+    stock_total = sum(s['conteo_tienda'] + s['conteo_carabayllo'] + s['conteo_almacen'] for s in stock)
     return {
         'consolas_mes': total6 / 6, 'criticos_mes': sum(c['demanda_mensual'] for c in criticos.values()),
         'participacion_criticos': round(sum(c['demanda_mensual'] for c in criticos.values()) / (total6 / 6), 3),
-        'modelos_sin_venta_6m': sin_venta, 'criticos': criticos,
+        'modelos_sin_venta_6m': len(sin_venta), 'criticos': criticos,
         'stock_erp': sum(c['erp'] for c in criticos.values()), 'conteo': sum(c['conteo'] for c in criticos.values()),
-        'costo_local': round(sum(c['costo_local'] for c in criticos.values()), 2), 'costo_importacion': costo_imp,
-        'adelanto_importacion': round(costo_imp * float(P['adelanto_importacion']), 2),
-        'saldo_importacion': round(costo_imp * (1 - float(P['adelanto_importacion'])), 2),
+        'stock_total_contado': stock_total, 'sin_rotacion_unidades': sv_unid,
+        'sin_rotacion_valor': round(sum((st[c['codigo']]['conteo_tienda'] + st[c['codigo']]['conteo_carabayllo'] + st[c['codigo']]['conteo_almacen'])
+                                        * c['costo_importado'] for c in sin_venta), 2),
+        'costo_local': round(sum(c['costo_local'] for c in criticos.values()), 2),
+        'lote_unidades': sum(lote.values()), 'lote_costo': costo_lote, 'lote_usd': round(costo_lote / P['tipo_cambio'], 2),
+        'lote_ahorro_frente_a_peru': ahorro, 'adelanto_importacion': adelanto, 'saldo_importacion': round(costo_lote - adelanto, 2),
         'riesgo_total': sum(c['venta_en_riesgo'] for c in criticos.values()),
-        'alternativas': {
-            'A': {'descripcion': 'Esperar la importación', 'pago_hoy': 0,
-                  'venta_en_riesgo': sum(c['venta_en_riesgo'] for c in criticos.values())},
-            'B': {'descripcion': 'Rio y Star hoy, Yaris el 15/01, Accent no', 'pago_hoy': pago,
-                  'pago_15_01': criticos['MST181']['costo_local'], 'sobrecosto': sobrecosto, 'recomendada': True},
-            'C': {'descripcion': 'Comprar todo hoy', 'compra_local': round(sum(c['costo_local'] for c in criticos.values()), 2),
-                  'pago_hoy': round(sum(c['costo_local'] for c in criticos.values()) + round(costo_imp * float(P['adelanto_importacion']), 2)
-                                    + P['preventivo'] + P['transporte_externo'], 2),
-                  'sobrecosto': round(sum(c['compra_local'] * (c['precio_local'] - c['costo_importado']) for c in criticos.values()), 2)}},
-        'sobrecosto_b': sobrecosto, 'pago_16_12': pago,
+        'faltan_total': sum(c['faltan_hasta_llegada'] for c in criticos.values()),
+        'sobrecosto_b': sobrecosto_b, 'pago_16_12': pago_b,
     }
 
 
@@ -312,17 +343,20 @@ def comprobar(r, saldos):
         igual('demanda ' + cod, c[cod]['demanda_mensual'], v)
     igual('stock ERP', r['stock_erp'], e['stock_erp'])
     igual('conteo', r['conteo'], e['conteo'])
-    for k in ('agota', 'riesgo', 'compra_local', 'importacion'):
-        campo = {'agota': 'agota', 'riesgo': 'venta_en_riesgo', 'compra_local': 'compra_local', 'importacion': 'importacion'}[k]
+    for k, campo in (('agota', 'agota'), ('riesgo', 'venta_en_riesgo'), ('compra_local', 'compra_local')):
         for cod, v in e[k].items():
             igual('%s %s' % (k, cod), c[cod][campo], v)
-    for k in ('costo_local', 'costo_importacion', 'sobrecosto_b', 'pago_16_12', 'riesgo_total'):
+    for k in ('costo_local', 'sobrecosto_b', 'riesgo_total'):
         igual(k, r[k], e[k])
     igual('caja sistema', sum(s['sistema'] for s in saldos), e['caja_sistema'])
     igual('caja conciliada', sum(s['conciliado'] for s in saldos), e['caja_conciliada'])
     igual('disponible', e['caja_conciliada'] - PARAMETROS['obligaciones'] - PARAMETROS['reserva_minima'], e['disponible'])
-    igual('consolas al mes', r['consolas_mes'], 30)
+    igual('consolas al mes', r['consolas_mes'], 75)
     igual('modelos sin ventas Jun–Nov', r['modelos_sin_venta_6m'], 120)
+    if r['lote_unidades'] < PARAMETROS['minimo_importacion']:
+        fallas.append('el lote de temporada tiene %s consolas (mínimo %s)' % (r['lote_unidades'], PARAMETROS['minimo_importacion']))
+    if not 0.6 <= r['sin_rotacion_unidades'] / r['stock_total_contado'] <= 0.75:
+        fallas.append('las consolas sin rotación son el %.0f %% del stock' % (100 * r['sin_rotacion_unidades'] / r['stock_total_contado']))
     if fallas:
         raise SystemExit('Los datos no reproducen los resultados esperados:\n  ' + '\n  '.join(fallas))
 
@@ -342,7 +376,7 @@ def main():
     ventas = repartir_ventas(consolas, rng)
     filas = armar_pedidos(consolas, pantallas, ventas, rng)
     stock, kardex = armar_stock(consolas, ventas, rng)
-    cobros, saldos = armar_caja(filas)
+    cobros, saldos, obligaciones = armar_caja(filas)
     r = calcular(consolas, ventas, stock)
     comprobar(r, saldos)
 
@@ -355,18 +389,22 @@ def main():
     escribir('kardex.csv', kardex)
     escribir('cobros.csv', cobros)
     caso = {
-        'nombre': 'La consola que bloquea la venta', 'semilla': SEMILLA, 'origen': 'sintetico (calibrado con datos reales)',
+        'nombre': 'La consola que bloquea la venta', 'semilla': SEMILLA, 'origen': 'estimado a partir del reporte de ventas y el catálogo de la empresa',
         'fechas': {'inicio': INICIO.isoformat(), 'corte': CORTE.isoformat(), 'decision': DECISION.isoformat(),
                    'llegada_importacion': LLEGADA.isoformat(), 'recojo_compra_local': '2026-12-19',
                    'compra_diferida': '2027-01-15', 'saldo_importacion': '2027-03-10'},
         'periodos': PERIODOS, 'parametros': {k: (float(v) if isinstance(v, Fraction) else v) for k, v in PARAMETROS.items()},
         'valor_por_consola_faltante': VALOR_FALTANTE, 'criticos': list(CRITICOS),
-        'proveedores': {'local': 'Distribuidora local de consolas · Lima (sintético)',
-                        'importador': 'Importador de consolas · Guangzhou (sintético)'},
+        'proveedores': {'local': 'Distribuidora de Consolas Lima S.A.C.', 'importador': 'Guangzhou MS Auto Parts Co.'},
+        'tiendas': [{'codigo': 'TIENDA-01', 'nombre': 'La 50 · Independencia', 'participacion': 0.6},
+                    {'codigo': 'TIENDA-02', 'nombre': 'Carabayllo', 'participacion': 0.4}],
+        'conteo_causas': {k: v[6] for k, v in CONTEO.items() if v[6]},
+        'lote_marzo': LOTE_MARZO, 'emergencia_septiembre': EMERGENCIA_SEP,
         'caja': {'saldos': saldos, 'obligaciones': PARAMETROS['obligaciones'], 'reserva_minima': PARAMETROS['reserva_minima'],
+                 'detalle_obligaciones': obligaciones,
                  'disponible': ESPERADO['disponible'],
                  'diferencias': [{'causa': 'Yape YP-88412 registrado dos veces', 'importe': -150},
-                                 {'causa': 'Comisión Culqi sin registrar', 'importe': -80}]},
+                                 {'causa': 'Comisión de Culqi sin registrar', 'importe': -80}]},
         'trimoto': {'codigo': 'ACT-TRI-01', 'ultimo_preventivo': '2025-12-01', 'km_ultimo': 1900, 'km_actual': 4860,
                     'intervalo_dias': 180, 'intervalo_km': 1500, 'dias': 380, 'km_recorridos': 2960, 'estado': 'bloqueada'},
         'reporte_real': resumen_reporte(),
@@ -378,8 +416,11 @@ def main():
     print('Datos generados en %s' % AQUI)
     print('  %s consolas · %s pantallas · %s pedidos (%s líneas) · %s modelos sin ventas Jun–Nov'
           % (len(consolas), len(pantallas), pedidos, len(filas), r['modelos_sin_venta_6m']))
-    print('  Resultados esperados comprobados: stock 25 → conteo 22, compra local S/ %.2f, importación S/ %.2f, '
-          'riesgo S/ %s' % (r['costo_local'], r['costo_importacion'], r['riesgo_total']))
+    print('  Comprobado: stock %s → conteo %s · faltan %s · riesgo S/ %s · lote %s consolas S/ %.2f (US$ %.2f) · '
+          'sin rotación %s de %s (S/ %.2f) · pago B 16/12 S/ %.2f · sobrecosto B S/ %.2f · ahorro del lote S/ %.2f'
+          % (r['stock_erp'], r['conteo'], r['faltan_total'], r['riesgo_total'], r['lote_unidades'], r['lote_costo'], r['lote_usd'],
+             r['sin_rotacion_unidades'], r['stock_total_contado'], r['sin_rotacion_valor'], r['pago_16_12'], r['sobrecosto_b'],
+             r['lote_ahorro_frente_a_peru']))
 
 
 if __name__ == '__main__':

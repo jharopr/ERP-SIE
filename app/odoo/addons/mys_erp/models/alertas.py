@@ -408,7 +408,7 @@ class Alerta(models.Model):
                 _('Contactar al cliente y registrar el cobro.'), _('¿Qué cobros están vencidos y por cuánto?'), registro=m))
         ahora = fields.Datetime.now()
         for o in self.env['sale.order'].sudo().search([('state', '=', 'sale'), ('invoice_status', '=', 'to invoice'),
-                                                        ('name', 'not like', 'SIM-ABAST-%')]):
+                                                        ('name', 'not like', 'NV-%')]):
             salidas = o.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state != 'cancel')
             if not salidas or any(p.state != 'done' for p in salidas) or (o.partner_id.ref or '').startswith('CARGA-'):
                 continue

@@ -18,7 +18,7 @@ Dos tipos de caso:
     sigue la ruta fija Comercial W4 → Logística W8 → Operaciones W6 (compra y trimoto) → Finanzas W9 → CEO W7. Se detiene
     en cuatro paradas humanas: Almacén valida el conteo, el gerente decide sobre la trimoto, Finanzas aprueba la
     corrección de caja y el gerente elige A, B o C. Las cifras las calcula mys.ops.api._abast_calcular, las mismas que
-    leen los chats de IA, con datos sintéticos hasta el corte del 15/12/2026.
+    leen los chats de IA, con datos hasta el corte del 15/12/2026.
 """
 from datetime import datetime
 
@@ -536,14 +536,14 @@ class Orquestador(models.AbstractModel):
         filas = ['%s: %s al mes (últimos 3 meses %s, %s), %s en 90 días, clase %s' % (
             m['modelo'], n(m['demanda_mensual']), n(m['demanda_3m']), tendencia(m), n(m['demanda_90d']), m['clase'])
             for m in sorted(c['modelos'], key=lambda m: (-m['demanda_mensual'], m['modelo']))]
-        ventas = self.env['sale.order'].sudo().search_count([('name', '=like', 'SIM-ABAST-%')])
+        ventas = self.env['sale.order'].sudo().search_count([('name', '=like', 'NV-%')])
         resultado = _('%(f)s. Total: %(t)s consolas al mes; los 5 modelos son el %(p)s %% de la demanda y %(s)s de %(m)s modelos no '
                       'vendieron nada entre junio y noviembre. %(d)s', f='; '.join(filas), t=n(c['consolas_por_mes']),
                       p=round(100 * c['participacion_5_criticos']), s=c['modelos_sin_venta_6_meses'], m=c['modelos_en_catalogo'],
                       d=c['kit_consola_pantalla'])
         return {'entrada': _('Ventas de 12 meses por modelo (01/12/2025 al corte del 15/12/2026): %(m)s modelos de consola y %(v)s '
-                             'ventas sintéticas calibradas con el reporte real.', m=c['modelos_en_catalogo'], v=ventas),
-                'regla': c['regla'], 'estado': 'ok', 'resultado': resultado, 'evidencia': 'SIM-ABAST-0001…%04d' % ventas}
+                             'ventas de las dos tiendas (La 50 y Carabayllo).', m=c['modelos_en_catalogo'], v=ventas),
+                'regla': c['regla'], 'estado': 'ok', 'resultado': resultado, 'evidencia': 'NV-00001…NV-%05d' % ventas}
 
     def _agente_a_logistica(self, caso):
         """W8 · Logística: conteo frente al ERP, cobertura, fecha de agotamiento y venta en riesgo. Se detiene hasta que Almacén valide."""
@@ -581,12 +581,15 @@ class Orquestador(models.AbstractModel):
         P = datos['parametros']
         n = self._num
         local = ['%s %s (%s)' % (m['modelo'], m['compra_local'], soles(m['costo_compra_local'])) for m in o['modelos']]
-        imp = ['%s %s (%s)' % (m['modelo'], m['importacion'], soles(m['costo_importacion'])) for m in o['modelos']]
+        lote = o['lote']
+        imp = ['%s %s' % (m['modelo'], m['unidades']) for m in lote['modelos'][:5]]
         resultado = _('Compra local en Perú (llega en %(d)s días; recojo el %(r)s): %(l)s → %(lu)s unidades, %(lc)s. '
-                      'Importación (llega el %(i)s): %(im)s → %(iu)s unidades, %(ic)s.', d=P['dias_compra_local'],
+                      'Lote de temporada a China (llega el %(i)s): %(iu)s consolas de %(mi)s modelos que rotan (%(im)s…), %(ic)s '
+                      '(US$ %(usd)s); mínimo %(min)s consolas.', d=P['dias_compra_local'],
                       r=self._fecha(datos['fechas']['recojo_compra_local']), l='; '.join(local), lu=o['compra_local_unidades'],
                       lc=soles(o['compra_local_costo']), i=self._fecha(r['llegada_importacion']), im='; '.join(imp),
-                      iu=o['importacion_unidades'], ic=soles(o['importacion_costo']))
+                      iu=lote['unidades'], mi=lote['modelos_incluidos'], ic=soles(lote['costo']), usd='{:,.0f}'.format(lote['usd']),
+                      min=lote['minimo'])
         _espera, b, c = o['plan']['alternativas']
         resultado += (f" El cálculo con reserva es C, con {soles(c['sobrecosto'])} de sobrecosto. "
                       f"Por urgencia (B), {b['unidades_locales']} locales por {soles(b['compra_local'])} "

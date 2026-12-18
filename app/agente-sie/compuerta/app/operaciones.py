@@ -154,6 +154,11 @@ def registrar_operaciones(app, config, repo, exigir, fuente, huella_agente, relo
             agente = propio
         return leer(request, quien, "agente_abastecimiento", agente or "todo", agente=agente)
 
+    @app.get("/ops/conocimiento")
+    def conocimiento(request: Request, quien=Depends(exigir("VENTAS", "ALMACEN", "COMPRAS", "FINANZAS", "GERENCIA"))):
+        """Reglas del negocio vigentes (base de conocimiento): las mismas que usa el cálculo del caso."""
+        return leer(request, quien, "agente_conocimiento", "reglas")
+
     @app.post("/ops/escalamientos")
     async def escalar(datos: SolicitudEscalamiento, request: Request, quien=Depends(exigir("ALMACEN", "COMPRAS", "FINANZAS"))):
         """Solo registra la solicitud; Odoo crea la tarea y el correo al gerente al sincronizar."""

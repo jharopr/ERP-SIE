@@ -335,7 +335,10 @@ const RUTA_ABAST = [
     ['a_compra', 'W6', 'Operaciones · compra', 'fa-cogs'], ['a_mantenimiento', 'W6', 'Operaciones · trimoto', 'fa-wrench'],
     ['a_finanzas', 'W9', 'Finanzas', 'fa-university'], ['a_ceo', 'W7', 'CEO', 'fa-line-chart'],
 ];
-const FASES = ['Recibe los datos', 'Aplica la regla', 'Entrega el resultado'];
+const FASES = ['Revisa los datos', 'Aplica la regla', 'Explica el resultado'];
+const COLORES = ['#b92331', '#282b32', '#a86a12', '#387354', '#d8cfc5'];
+const ICONOS = Object.fromEntries(RUTA_ABAST.map(r => [r[0], r[3]]));
+const miles = v => Number(v || 0).toLocaleString('en-US', {maximumFractionDigits:0});
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const recortar = (t, n=170) => !t ? '' : t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t;
 
@@ -345,6 +348,7 @@ class Recorrido extends Component {
     setup() {
         this.FASES = FASES;
         this.recortar = recortar;
+        this.miles = miles;
         this.state = useState({caso:null, vistos:0, activo:-1, fase:0, motivo:'', error:'', ocupado:false});
         this.lista = useRef('lista');
         this.vivo = true;
@@ -417,7 +421,44 @@ class Recorrido extends Component {
         const c = this.state.caso;
         if (!c) return [];
         const n = this.state.activo >= 0 ? this.state.activo + 1 : this.state.vistos;
-        return c.pasos.slice(0, n).map((p, i) => ({...p, idx:i, activo:i === this.state.activo}));
+        const visibles = c.pasos.slice(0, n).map((p, i) => ({...p, idx:i, activo:i === this.state.activo}));
+        // Una tarjeta por agente: si el mismo agente volvió a actuar (tras la decisión de una persona), se muestra su
+        // estado final en el lugar de la primera tarjeta y se oculta la repetición.
+        const ultimo = {};
+        visibles.forEach((p, i) => { if (p.actor === 'agente') ultimo[p.etapa] = i; });
+        const vistos = new Set();
+        return visibles.flatMap((p, i) => {
+            if (p.actor !== 'agente') return [p];
+            if (vistos.has(p.etapa)) return [];
+            vistos.add(p.etapa);
+            const fin = visibles[ultimo[p.etapa]];
+            return [fin === p ? p : {...fin, activo: fin.activo}];
+        });
+    }
+    icono(etapa) { return ICONOS[etapa] || 'fa-cog'; }
+    maxDe(datos, campo) { return Math.max(...datos.map(d => d[campo] || 0)) || 1; }
+    mayor(a, b) { return Math.max(a, b); }
+    pct(v) { return Math.round((v || 0) * 100) + ' %'; }
+    dias(v) { return (Math.round(v * 10) / 10).toLocaleString('es-PE') + ' días'; }
+    soles(v, d=0) { return 'S/ ' + Number(v || 0).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+    escala(v, max) { return max ? Math.max(2, Math.min(100, (v / max) * 100)).toFixed(1) : 0; }
+    sumaPrincipales(datos) { return datos.slice(0, 4).reduce((a, d) => a + d.valor, 0); }
+    anillo(datos) {
+        const total = datos.reduce((a, d) => a + d.valor, 0) || 1, C = 2 * Math.PI * 42;
+        let acum = 0;
+        return datos.map((d, i) => {
+            const largo = (d.valor / total) * C, seg = {etiqueta:d.etiqueta, valor:d.valor, color:COLORES[i % COLORES.length],
+                dash:`${largo.toFixed(2)} ${(C - largo).toFixed(2)}`, offset:(-acum).toFixed(2)};
+            acum += largo;
+            return seg;
+        });
+    }
+    linea(datos) {
+        const W = 320, H = 92, x0 = 10, y0 = 14, max = Math.max(...datos.map(d => d.valor)) || 1, paso = (W - 2 * x0) / Math.max(1, datos.length - 1);
+        const marcas = datos.map((d, i) => ({x:+(x0 + i * paso).toFixed(1), y:+(y0 + (H - y0) * (1 - d.valor / max)).toFixed(1),
+            valor:d.valor, etiqueta:d.etiqueta, rotulo: i === 0 || i === datos.length - 1 || i % 3 === 0}));
+        const puntos = marcas.map(m => `${m.x},${m.y}`).join(' ');
+        return {marcas, puntos, area:`M${marcas[0].x},${H} L${puntos.replaceAll(' ', ' L')} L${marcas[marcas.length - 1].x},${H} Z`};
     }
     get terminado() { return this.state.caso && this.state.activo < 0 && this.state.vistos >= this.state.caso.pasos.length; }
     get nodos() {

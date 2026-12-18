@@ -25,16 +25,108 @@
                 <div t-if="p.actor === 'orquestador'" class="ia_rec_orq" t-att-class="{activo: p.activo}">
                     <i class="fa fa-sitemap"/> <b>Orquestador</b> · <t t-esc="p.titular"/>
                 </div>
-                <article t-else="" class="ia_rec_agente" t-att-class="[p.activo ? 'activo' : '', p.estado].join(' ')">
-                    <header><b t-esc="p.agente"/>
+                <article t-else="" class="ia_rec_agente" t-att-class="[p.activo ? 'activo' : '', p.estado, p.narrativa ? 'narrada' : ''].join(' ')">
+                    <header><b><i t-att-class="'fa ' + icono(p.etapa)"/> <t t-esc="p.agente"/><small t-if="p.narrativa" t-esc="' · ' + p.narrativa.titulo"/></b>
                         <span t-if="p.activo" class="ia_rec_fase"><i class="fa fa-circle-o-notch fa-spin"/> <t t-esc="FASES[state.fase - 1]"/></span>
-                        <span t-else="" class="ia_rec_estado" t-esc="p.estado === 'ok' ? 'Cumple' : p.estado === 'bloqueado' ? 'Bloqueado: decide una persona' : 'Espera a una persona'"/>
+                        <span t-else="" class="ia_rec_estado" t-esc="p.estado === 'ok' ? 'Listo' : p.estado === 'bloqueado' ? 'Bloqueado: decide una persona' : 'Espera a una persona'"/>
                     </header>
                     <div t-if="p.activo" class="ia_rec_barra"><span t-att-style="'width:' + (state.fase * 33.4) + '%'"/></div>
-                    <p t-if="!p.activo or state.fase >= 1" class="l1"><b>Recibe</b> <t t-esc="recortar(p.entrada)"/></p>
-                    <p t-if="!p.activo or state.fase >= 2" class="l2"><b>Regla</b> <t t-esc="recortar(p.regla, 150)"/></p>
-                    <p t-if="!p.activo or state.fase >= 3" class="l3 ia_rec_titular"><b>Resultado</b> <t t-esc="p.titular"/></p>
+                    <t t-if="p.narrativa">
+                        <div class="ia_nar">
+                            <div class="ia_nar_texto">
+                                <p t-if="!p.activo or state.fase >= 1" class="ia_nar_h"><b>Qué encontró</b><t t-esc="p.narrativa.hallazgo"/></p>
+                                <p t-if="!p.activo or state.fase >= 3" class="ia_nar_i"><b>Por qué importa</b><t t-esc="p.narrativa.importancia"/></p>
+                                <ul t-if="!p.activo or state.fase >= 2" class="ia_chips">
+                                    <li t-foreach="p.narrativa.cifras" t-as="c" t-key="c_index" t-att-class="c.tono"><span t-esc="c.etiqueta"/><b t-esc="c.valor"/></li>
+                                </ul>
+                            </div>
+                            <div t-if="!p.activo or state.fase >= 2" class="ia_graficos">
+                                <figure t-foreach="p.narrativa.graficos" t-as="g" t-key="g_index" t-att-class="'ia_g ia_g_' + g.tipo">
+                                    <figcaption t-esc="g.titulo"/>
+                                    <t t-if="g.tipo === 'anillo'">
+                                        <div class="ia_anillo">
+                                            <svg viewBox="0 0 120 120" role="img" t-att-aria-label="g.titulo">
+                                                <circle cx="60" cy="60" r="42" class="fondo"/>
+                                                <circle t-foreach="anillo(g.datos)" t-as="s" t-key="s_index" cx="60" cy="60" r="42" class="seg"
+                                                        t-att-stroke="s.color" t-att-stroke-dasharray="s.dash" t-att-stroke-dashoffset="s.offset"
+                                                        t-att-style="'animation-delay:' + (s_index * 0.18) + 's'"/>
+                                                <text x="60" y="57" class="tot" t-esc="pct(sumaPrincipales(g.datos))"/>
+                                                <text x="60" y="72" class="sub">4 principales</text>
+                                            </svg>
+                                            <ul><li t-foreach="anillo(g.datos)" t-as="s" t-key="s_index"><i t-att-style="'background:' + s.color"/><t t-esc="s.etiqueta"/> <b t-esc="pct(s.valor)"/></li></ul>
+                                        </div>
+                                    </t>
+                                    <t t-elif="g.tipo === 'linea'">
+                                        <svg viewBox="0 0 320 110" class="ia_linea" role="img" t-att-aria-label="g.titulo">
+                                            <t t-set="L" t-value="linea(g.datos)"/>
+                                            <path t-att-d="L.area" class="area"/>
+                                            <polyline t-att-points="L.puntos" class="trazo"/>
+                                            <t t-foreach="L.marcas" t-as="m" t-key="m_index">
+                                                <circle t-att-cx="m.x" t-att-cy="m.y" r="2.6" class="punto"/>
+                                                <text t-if="m.rotulo" t-att-x="m.x" t-att-y="m.y - 7" class="val" t-esc="m.valor"/>
+                                                <text t-if="m.rotulo" t-att-x="m.x" y="106" class="eje" t-esc="m.etiqueta"/>
+                                            </t>
+                                        </svg>
+                                    </t>
+                                    <t t-elif="g.tipo === 'barras_cobertura'">
+                                        <div class="ia_barras cob">
+                                            <div t-foreach="g.datos" t-as="d" t-key="d_index" class="fila">
+                                                <span class="et" t-esc="d.etiqueta"/>
+                                                <div class="pista"><i class="meta" t-att-style="'left:' + escala(g.meta, 120) + '%'"/>
+                                                    <span class="barra" t-att-class="d.estado.replace(' ', '_')" t-att-style="'width:' + escala(d.valor, 120) + '%;animation-delay:' + (d_index * 0.12) + 's'"/></div>
+                                                <span class="v"><b t-esc="dias(d.valor)"/> <small t-esc="d.nota"/></span>
+                                            </div>
+                                            <small class="ley"><i class="meta"/> llegada del lote (90 días)</small>
+                                        </div>
+                                    </t>
+                                    <t t-elif="g.tipo === 'comparacion'">
+                                        <div class="ia_barras comp">
+                                            <t t-set="maxu" t-value="maxDe(g.datos, 'unitario')"/>
+                                            <div t-foreach="g.datos" t-as="d" t-key="d_index" class="fila">
+                                                <span class="et" t-esc="d.etiqueta"/>
+                                                <div class="pista"><span class="barra" t-att-class="d_index ? 'ok' : 'alerta'" t-att-style="'width:' + escala(d.unitario, maxu) + '%;animation-delay:' + (d_index * 0.15) + 's'"/></div>
+                                                <span class="v"><b t-esc="soles(d.unitario, 2)"/> <small>por consola · <t t-esc="d.unidades"/> u.</small></span>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-elif="g.tipo === 'estado'">
+                                        <div class="ia_barras est">
+                                            <div t-foreach="g.datos" t-as="d" t-key="d_index" class="fila">
+                                                <span class="et" t-esc="d.etiqueta"/>
+                                                <div class="pista"><i class="meta" t-att-style="'left:' + escala(d.limite, mayor(d.valor, d.limite)) + '%'"/>
+                                                    <span class="barra critico" t-att-style="'width:' + escala(d.valor, mayor(d.valor, d.limite)) + '%'"/></div>
+                                                <span class="v"><b t-esc="miles(d.valor)"/> <small t-esc="'de ' + miles(d.limite)"/></span>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-elif="g.tipo === 'utilidad_modelos'">
+                                        <div class="ia_barras util">
+                                            <t t-set="maxv" t-value="maxDe(g.datos, 'mensual')"/>
+                                            <div t-foreach="g.datos" t-as="d" t-key="d_index" class="fila">
+                                                <span class="et" t-esc="d.etiqueta"/>
+                                                <div class="pista"><span class="barra ok" t-att-style="'width:' + escala(d.mensual, maxv) + '%;animation-delay:' + (d_index * 0.12) + 's'"/></div>
+                                                <span class="v"><b t-esc="soles(d.mensual)"/> <small>al mes<t t-if="d.valor"> · protege <t t-esc="soles(d.valor)"/></t></small></span>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-elif="g.tipo === 'calendario'">
+                                        <ol class="ia_cal">
+                                            <li t-foreach="g.datos" t-as="h" t-key="h_index" t-att-class="h.tipo" t-att-style="'animation-delay:' + (h_index * 0.22) + 's'">
+                                                <span class="f" t-esc="h.fecha"/><i/><span class="a" t-esc="h.accion"/><b t-esc="h.monto"/>
+                                            </li>
+                                        </ol>
+                                    </t>
+                                </figure>
+                            </div>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <p t-if="!p.activo or state.fase >= 1" class="l1"><b>Recibe</b> <t t-esc="recortar(p.entrada)"/></p>
+                        <p t-if="!p.activo or state.fase >= 2" class="l2"><b>Regla</b> <t t-esc="recortar(p.regla, 150)"/></p>
+                        <p t-if="!p.activo or state.fase >= 3" class="l3 ia_rec_titular"><b>Resultado</b> <t t-esc="p.titular"/></p>
+                    </t>
                     <details t-if="!p.activo"><summary>Ver detalle registrado en Odoo</summary>
+                        <p><b>Recibe</b> · <t t-esc="p.entrada"/></p><p><b>Regla</b> · <t t-esc="p.regla"/></p>
                         <p t-esc="p.resultado"/><p t-if="p.evidencia"><b>Evidencia</b> · <t t-esc="p.evidencia"/></p>
                         <p t-if="p.siguiente"><b>Siguiente</b> · <t t-esc="p.siguiente"/></p></details>
                 </article>
@@ -46,6 +138,13 @@
                 <div class="ia_rec_acciones">
                     <button t-if="state.caso.puede.validar_conteo" class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('validar_conteo')">Validar conteo (Almacén)</button>
                     <button t-if="state.caso.puede.aprobar_caja" class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('aprobar_caja')">Aprobar corrección de caja</button>
+                    <div t-if="state.caso.etapa_clave === 'a_ceo' and state.caso.alternativas and state.caso.alternativas.length" class="ia_alts">
+                        <div t-foreach="state.caso.alternativas" t-as="a" t-key="a.opcion" class="ia_alt" t-att-class="{rec: a.recomendada}">
+                            <span t-if="a.recomendada" class="ia_alt_tag">Recomendada</span>
+                            <b><t t-esc="a.opcion"/> · <t t-esc="a.titulo"/></b><p t-esc="a.texto"/>
+                            <dl><t t-foreach="a.cifras" t-as="c" t-key="c_index"><dt t-esc="c[0]"/><dd t-esc="c[1]"/></t></dl>
+                        </div>
+                    </div>
                     <t t-if="state.caso.puede.trimoto or state.caso.puede.decidir">
                         <input type="text" class="form-control" placeholder="Motivo de la decisión" t-model="state.motivo"/>
                     </t>
@@ -54,9 +153,9 @@
                         <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('trimoto_rechazar')">Usar la trimoto sin preventivo</button>
                     </t>
                     <t t-if="state.caso.puede.decidir">
-                        <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_A')">A · Esperar la importación</button>
-                        <button class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_B')">B · Comprar por urgencia</button>
-                        <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_C')">C · Comprar todo hoy</button>
+                        <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_A')">Elegir A · Esperar el lote</button>
+                        <button class="ia_rec_btn" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_B')">Elegir B · Comprar en Perú lo urgente</button>
+                        <button class="ia_rec_btn sec" t-att-disabled="state.ocupado" t-on-click="() => this.accion('decidir_C')">Elegir C · Comprar todo hoy</button>
                     </t>
                     <small t-if="!state.caso.puede.validar_conteo and !state.caso.puede.aprobar_caja and !state.caso.puede.trimoto and !state.caso.puede.decidir">
                         Esta decisión no corresponde a tu rol: la ves en vivo cuando la persona responsable actúe.</small>

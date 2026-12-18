@@ -148,8 +148,10 @@ def w1():
         herramienta_http("segmentar_clientes", "Cartera de clientes segmentada por capacidad de compra (ALTA, MEDIA, BAJA, SIN_COMPRAS según lo comprado en 6 meses) con nivel, ticket promedio, días sin comprar y categorías. Con categoria devuelve solo los clientes afines: los que ya compran esa categoría o a quienes se les sugiere como complemento. El vendedor ve solo sus clientes; el gerente, toda la cartera.",
                          "GET", f"={COMPUERTA}/analisis/clientes?categoria={{{{ encodeURIComponent({ia('categoria', 'Categoría o producto para buscar clientes afines, vacío para toda la cartera')}) }}}}&capacidad_minima={{{{ {ia('capacidad_minima', 'ALTA, MEDIA, BAJA o vacío')} }}}}&limite=15",
                          [1080, y + 200], pv),
-        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), única fuente para cualquier pregunta de consolas (demanda, tendencia, totales de 90 días, modelos que no rotan y origen de los datos), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas, diferencia, disponible, sobrecosto, pago del 16/12 y estado de resultados estimado de B frente a A (margen bruto y utilidad operativa que se protege); ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Cifras en soles con punto decimal y coma de millar (S/ 14,973).",
+        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), única fuente para cualquier pregunta de consolas (demanda, tendencia, totales de 90 días, modelos que no rotan y origen de los datos), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas de 5 cuentas, diferencia, disponible, calendario de pagos de B, estado de resultados de la compra urgente, ahorro del lote y utilidad de los 4 modelos principales (sin proyecciones); operaciones también trae el lote de temporada (mínimo 900 consolas) y la fecha límite para importar; logística trae alertas de 14 días, transferencias entre tiendas y stock sin rotación; ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Cifras en soles con punto decimal y coma de millar (S/ 14,973).",
                          "GET", f"={COMPUERTA}/ops/abastecimiento?agente=comercial", [1260, y + 200], pv),
+        herramienta_http("base_conocimiento", "Base de conocimiento de MYS: reglas del negocio vigentes que usan los agentes y el orquestador (alerta de compra 14 días antes de agotarse, prioridad por clase A/B/C, transferir entre tiendas antes de comprar, pedido mínimo a China de 900 consolas, temporada de importación de enero a abril, plazos de 90 y 3 días, fecha límite para importar, reserva mínima de caja, cuadre de caja, preventivo de la trimoto, pantallas universales). Úsala para explicar por qué se decide algo; las cifras del caso salen de caso_abastecimiento.",
+                         "GET", f"={COMPUERTA}/ops/conocimiento", [1440, y + 200], pv),
     ]
     escalar = nodo("escalar_al_dueno", "@n8n/n8n-nodes-langchain.toolWorkflow", 2, [1440, y], {
         "name": "escalar_al_dueno",
@@ -374,7 +376,7 @@ def w6():
     return agente_ops("W6", "W6 · Agente de Operaciones (compras, reposición y mantenimiento)",
                       "system_prompt_operaciones.md", "mys-agente-operaciones", "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e02",
                       {"reposicion_sugerida", "plazo_reposicion", "ordenes_compra", "comprobantes_proveedor", "mantenimiento_equipos",
-                       "movimientos_almacen", "excepciones_abiertas", "escalar_excepcion", "caso_abastecimiento"})
+                       "movimientos_almacen", "excepciones_abiertas", "escalar_excepcion", "caso_abastecimiento", "base_conocimiento"})
 
 
 def w7():
@@ -383,14 +385,14 @@ def w7():
                       "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e07",
                       {"caso_integrado", "indicadores_operacion", "excepciones_abiertas", "mantenimiento_equipos",
                        "reposicion_sugerida", "plazo_reposicion", "ordenes_compra", "ubicacion_producto", "rutas_reparto",
-                       "factura_lista", "caso_abastecimiento"})
+                       "factura_lista", "caso_abastecimiento", "base_conocimiento"})
 
 
 def w8():
     return agente_ops("W8", "W8 · Agente de Logística", "system_prompt_logistica.md", "mys-agente-logistica",
                       "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e08",
                       {"ubicacion_producto", "rutas_reparto", "mantenimiento_equipos", "movimientos_almacen", "excepciones_abiertas",
-                       "escalar_excepcion", "caso_abastecimiento"})
+                       "escalar_excepcion", "caso_abastecimiento", "base_conocimiento"})
 
 
 def w9():
@@ -398,7 +400,7 @@ def w9():
                       "8d2b7e64-1f3a-4c55-9e0b-6a7c2d1f4e09",
                       {"situacion_financiera", "resultados_gerenciales", "trazabilidad_financiera", "control_entrega_factura",
                        "simular_caja", "factura_lista", "flujo_caja", "indicadores_operacion", "comprobantes_proveedor",
-                       "excepciones_abiertas", "escalar_excepcion", "caso_abastecimiento", "presupuesto_vs_real"})
+                       "excepciones_abiertas", "escalar_excepcion", "caso_abastecimiento", "presupuesto_vs_real", "base_conocimiento"})
 
 
 def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
@@ -459,8 +461,10 @@ def agente_ops(clave, titulo, archivo_prompt, ruta_webhook, webhook_id, solo):
                          "GET", f"={COMPUERTA}/ops/mantenimiento?activo=" + enc("activo", "Código ACT-… o nombre del equipo; vacío para todos"), [180, y + 200], pv),
         herramienta_http("factura_lista", "Regla de facturación de una venta: LISTA PARA EMITIR si la entrega fue aceptada, BLOQUEADA si falta la constancia de entrega, o EMITIDA con su número. Solo Finanzas y Gerencia.",
                          "GET", f"={COMPUERTA}/ops/factura?venta=" + q("venta", "Número de venta, p. ej. S00002"), [360, y + 200], pv),
-        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas, diferencia, disponible, sobrecosto, pago del 16/12 y estado de resultados estimado de B frente a A (margen bruto y utilidad operativa que se protege); ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Cifras en soles con punto decimal y coma de millar (S/ 14,973).",
+        herramienta_http("caso_abastecimiento", "Caso del examen final «La consola que bloquea la venta» (corte 15/12/2026, decisión 16/12/2026), calculado por Odoo con ventas, stock, conteo y precios cargados: comercial = demanda por modelo (promedio de 6 meses frente a 3 y 12) y participación; logistica = stock ERP frente a conteo, cobertura, fecha de agotamiento y venta en riesgo; operaciones = compra local frente a importación con costos y estado de la trimoto; finanzas = cierre de cajas de 5 cuentas, diferencia, disponible, calendario de pagos de B, estado de resultados de la compra urgente, ahorro del lote y utilidad de los 4 modelos principales (sin proyecciones); operaciones también trae el lote de temporada (mínimo 900 consolas) y la fecha límite para importar; logística trae alertas de 14 días, transferencias entre tiendas y stock sin rotación; ceo = alternativas A, B y C con la recomendación. Única fuente válida para cifras de este caso. Cifras en soles con punto decimal y coma de millar (S/ 14,973).",
                          "GET", f"={COMPUERTA}/ops/abastecimiento?agente=" + q("agente", "comercial, logistica, operaciones, finanzas o ceo; vacío para todo (solo Gerencia)"), [540, y + 200], pv),
+        herramienta_http("base_conocimiento", "Base de conocimiento de MYS: reglas del negocio vigentes que usan los agentes y el orquestador (alerta de compra 14 días antes de agotarse, prioridad por clase A/B/C, transferir entre tiendas antes de comprar, pedido mínimo a China de 900 consolas, temporada de importación de enero a abril, plazos de 90 y 3 días, fecha límite para importar, reserva mínima de caja, cuadre de caja, preventivo de la trimoto, pantallas universales). Úsala para explicar por qué se decide algo; las cifras del caso salen de caso_abastecimiento.",
+                         "GET", f"={COMPUERTA}/ops/conocimiento", [720, y + 200], pv),
         herramienta_http("resultados_gerenciales", "Ventas, margen y flujo de efectivo del último periodo cerrado frente al anterior, calculados por Odoo: ventas (pedidos), costo de ventas, utilidad bruta, margen bruto y cuánto queda por cada S/ 100 vendidos; puente de la utilidad bruta (efecto volumen frente a efecto margen); margen y participación por línea de producto; flujo de efectivo por actividades (cobros de clientes, pagos a proveedores, otros pagos, inversión, financiación) con el puente de la caja operativa; el recorrido pedido → entregado → facturado → cobrado; de qué proceso sale cada dato y una lectura lista. Úsala para preguntas de resultados, margen, rentabilidad, ventas frente a caja o «vendimos más y hay menos caja».",
                          "GET", f"={COMPUERTA}/ops/resultados?meses=" + q("meses", "Meses por periodo, de 1 a 6 (1 = último mes cerrado frente al anterior)", "number"), [1620, y], pv),
         herramienta_http("trazabilidad_financiera", "Rastro de un documento por su ID con los asientos contables del PCGE de cada paso: venta → entrega (69/20) → factura (12/40/70) → cobro (104/12) → banco, o compra → recepción (20/61) → comprobante del proveedor (60/40/42, con 3 vías) → pago (42/104) → banco. Dice qué eslabón falta y quién actúa. Úsala para «¿qué asiento genera…?», «¿por qué no se ha facturado o pagado…?» o para seguir un pedido hasta la caja.",

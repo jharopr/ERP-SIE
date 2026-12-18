@@ -75,3 +75,8 @@ alerta_gerente,Alertas gerente,model_mys_alerta,mys_erp.group_mys_manager,1,0,0,
 
 presupuesto_finanzas,Presupuesto finanzas,model_mys_presupuesto,mys_erp.group_mys_finanzas,1,1,1,1
 presupuesto_manager,Presupuesto gerente,model_mys_presupuesto,mys_erp.group_mys_manager,1,1,1,1
+mys_conocimiento_seller,MYS conocimiento seller,model_mys_conocimiento,mys_erp.group_mys_seller,1,0,0,0
+mys_conocimiento_almacen,MYS conocimiento almacen,model_mys_conocimiento,mys_erp.group_mys_almacen,1,0,0,0
+mys_conocimiento_compras,MYS conocimiento compras,model_mys_conocimiento,mys_erp.group_mys_compras,1,0,0,0
+mys_conocimiento_finanzas,MYS conocimiento finanzas,model_mys_conocimiento,mys_erp.group_mys_finanzas,1,0,0,0
+mys_conocimiento_manager,MYS conocimiento gerente,model_mys_conocimiento,mys_erp.group_mys_manager,1,1,1,1

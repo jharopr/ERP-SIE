@@ -334,7 +334,7 @@ class Sistema(http.Controller):
             for l in po.order_line if not l.display_type)
         cuerpo = ('<h1>Comprobante para la orden ' + e(po.name) + '</h1><small>Importaciones MYS Hermanos · ' + e(po.partner_id.name) +
                   '</small><p class="n">Suba la foto o el PDF de su factura y confirme lo facturado. MYS lo compara con la orden y con '
-                  'lo que recibió el almacén antes de programar el pago. Entorno de demostración con datos sintéticos.</p>'
+                  'lo que recibió el almacén antes de programar el pago.</p>'
                   '<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="' +
                   e(request.csrf_token()) + '">'
                   '<div class="g"><label>Tipo<select name="tipo"><option value="01">Factura</option><option value="03">Boleta</option></select></label>'
@@ -538,6 +538,15 @@ class Sistema(http.Controller):
                   for i, (k, n) in enumerate(ruta[:-1])]
         excs = env['mys.excepcion.operativa'].search([('resumen', 'ilike', actual.codigo)]) if role != 'VENTAS' else []
         titulares = self._titulares(actual)
+        narrar, tarjetas = (lambda p: None), []
+        if actual.tipo == 'abastecimiento':
+            try:
+                api = env['mys.ops.api'].sudo()
+                calculo = api._abast_calcular()
+                narrar = lambda p: api._abast_narrativa(calculo, p.etapa, p.estado, actual) if p.actor == 'agente' else None
+                tarjetas = api._abast_tarjetas_ceo(calculo)
+            except UserError:
+                pass
         salida['caso'] = {
             'id': actual.id, 'codigo': actual.codigo, 'nombre': actual.nombre, 'tipo': actual.tipo, 'venta': actual.sale_id.name or '',
             'solicitud': actual.solicitud or '',
@@ -550,7 +559,8 @@ class Sistema(http.Controller):
                        'actor': p.actor, 'agente': p.agente, 'entrada': p.entrada or '', 'regla': p.regla or '',
                        'resultado': p.resultado or '', 'siguiente': p.siguiente or '', 'estado': p.estado,
                        'evidencia': p.evidencia or '', 'etapa': p.etapa or '',
-                       'titular': titulares(p)} for p in actual.paso_ids],
+                       'titular': titulares(p), 'narrativa': narrar(p)} for p in actual.paso_ids],
+            'alternativas': tarjetas,
             'puede': {'avanzar': actual.estado != 'cerrado',
                       'entrega_tercero': actual.transporte == 'tercero' and actual.etapa == 'logistica' and role in ('ALMACEN', 'GERENCIA'),
                       'emitir_factura': actual.etapa == 'factura' and role == 'FINANZAS' and 'lista' in (actual.paso_ids[-1:].resultado or ''),

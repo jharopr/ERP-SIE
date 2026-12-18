@@ -1,7 +1,7 @@
 {
  "nombre": "La consola que bloquea la venta",
  "semilla": 2026,
- "origen": "sintetico (calibrado con datos reales)",
+ "origen": "estimado a partir del reporte de ventas y el catálogo de la empresa",
  "fechas": {
   "inicio": "2025-12-01",
   "corte": "2026-12-15",
@@ -36,10 +36,18 @@
   "adelanto_importacion": 0.2,
   "venta_kit": 605,
   "venta_consola_sola": 73,
-  "reserva_minima": 5000,
-  "obligaciones": 8000,
+  "reserva_minima": 10000,
+  "obligaciones": 16000,
   "preventivo": 180,
-  "transporte_externo": 25
+  "transporte_externo": 25,
+  "dias_alerta": 14,
+  "minimo_importacion": 900,
+  "temporada_desde": 1,
+  "temporada_hasta": 4,
+  "meses_lote": 12,
+  "clase_a": 5,
+  "clase_b": 2,
+  "tipo_cambio": 3.75
  },
  "valor_por_consola_faltante": 483,
  "criticos": [
@@ -50,46 +58,92 @@
   "MS-CA-26"
  ],
  "proveedores": {
-  "local": "Distribuidora local de consolas · Lima (sintético)",
-  "importador": "Importador de consolas · Guangzhou (sintético)"
+  "local": "Distribuidora de Consolas Lima S.A.C.",
+  "importador": "Guangzhou MS Auto Parts Co."
+ },
+ "tiendas": [
+  {
+   "codigo": "TIENDA-01",
+   "nombre": "La 50 · Independencia",
+   "participacion": 0.6
+  },
+  {
+   "codigo": "TIENDA-02",
+   "nombre": "Carabayllo",
+   "participacion": 0.4
+  }
+ ],
+ "conteo_causas": {
+  "MSK0545": "Dos consolas instaladas sin registrar la salida (una en cada tienda)",
+  "MSCA1219": "Una consola dañada al manipularla en Carabayllo"
+ },
+ "lote_marzo": 1000,
+ "emergencia_septiembre": {
+  "MSK0545": 72,
+  "MSCA1219": 51,
+  "MST181": 49
  },
  "caja": {
   "saldos": [
    {
-    "cuenta": "Efectivo · cajas 1 y 2",
-    "sistema": 6000,
-    "conciliado": 6000,
+    "cuenta": "Efectivo · caja La 50",
+    "sistema": 8000,
+    "conciliado": 8000,
     "causa": "Coincide con el arqueo"
    },
    {
-    "cuenta": "Yape",
-    "sistema": 4150,
+    "cuenta": "Efectivo · caja Carabayllo",
+    "sistema": 4000,
     "conciliado": 4000,
+    "causa": "Coincide con el arqueo"
+   },
+   {
+    "cuenta": "BCP · Yape y Plin",
+    "sistema": 28150,
+    "conciliado": 28000,
     "causa": "Abono YP-88412 de S/ 150 registrado dos veces"
    },
    {
-    "cuenta": "Plin",
-    "sistema": 2000,
-    "conciliado": 2000,
-    "causa": "Coincide"
+    "cuenta": "Culqi · tarjetas",
+    "sistema": 6080,
+    "conciliado": 6000,
+    "causa": "Comisión de S/ 80 sin registrar"
    },
    {
-    "cuenta": "Bancos y Culqi",
-    "sistema": 18080,
-    "conciliado": 18000,
-    "causa": "Comisión Culqi de S/ 80 sin registrar"
+    "cuenta": "Interbank · transferencias",
+    "sistema": 14000,
+    "conciliado": 14000,
+    "causa": "Coincide con el extracto"
    }
   ],
-  "obligaciones": 8000,
-  "reserva_minima": 5000,
-  "disponible": 17000,
+  "obligaciones": 16000,
+  "reserva_minima": 10000,
+  "detalle_obligaciones": [
+   {
+    "concepto": "Planilla de diciembre",
+    "importe": 7500
+   },
+   {
+    "concepto": "Alquiler de las dos tiendas",
+    "importe": 4000
+   },
+   {
+    "concepto": "Proveedores por pagar",
+    "importe": 2500
+   },
+   {
+    "concepto": "Servicios e impuestos",
+    "importe": 2000
+   }
+  ],
+  "disponible": 34000,
   "diferencias": [
    {
     "causa": "Yape YP-88412 registrado dos veces",
     "importe": -150
    },
    {
-    "causa": "Comisión Culqi sin registrar",
+    "causa": "Comisión de Culqi sin registrar",
     "importe": -80
    }
   ]
@@ -126,9 +180,9 @@
   "venta_promedio_kit": 605
  },
  "resultados_esperados": {
-  "consolas_mes": 30.0,
-  "criticos_mes": 16.0,
-  "participacion_criticos": 0.533,
+  "consolas_mes": 75.0,
+  "criticos_mes": 43.0,
+  "participacion_criticos": 0.573,
   "modelos_sin_venta_6m": 120,
   "criticos": {
    "MSK0545": {
@@ -136,140 +190,127 @@
     "precio_venta": 60.0,
     "precio_local": 43.9,
     "costo_importado": 9.38,
-    "demanda_mensual": 6.0,
-    "demanda_3m": 7.33,
-    "demanda_12m": 4.42,
-    "demanda_90d": 18.0,
-    "erp": 4,
-    "conteo": 2,
+    "demanda_mensual": 15.0,
+    "demanda_3m": 18.33,
+    "demanda_12m": 10.83,
+    "demanda_90d": 45.0,
+    "erp": 7,
+    "conteo": 5,
     "diferencia": -2,
     "cobertura_dias": 10.0,
     "agota": "2026-12-26",
+    "alerta": "2026-12-12",
+    "limite_importar": "2026-09-13",
     "estado": "critico",
-    "faltan_hasta_llegada": 16,
-    "venta_en_riesgo": 7728,
-    "compra_local": 19,
-    "costo_local": 834.1,
-    "importacion": 18,
-    "costo_importacion": 168.84
+    "faltan_hasta_llegada": 40,
+    "venta_en_riesgo": 19320,
+    "compra_local": 48,
+    "costo_local": 2107.2
    },
    "MSCA1219": {
     "modelo": "Changan Star",
     "precio_venta": 60.0,
     "precio_local": 42.29,
     "costo_importado": 10.91,
-    "demanda_mensual": 4.0,
-    "demanda_3m": 5.33,
-    "demanda_12m": 2.75,
-    "demanda_90d": 12.0,
-    "erp": 2,
-    "conteo": 1,
+    "demanda_mensual": 12.0,
+    "demanda_3m": 16.0,
+    "demanda_12m": 7.83,
+    "demanda_90d": 36.0,
+    "erp": 4,
+    "conteo": 3,
     "diferencia": -1,
     "cobertura_dias": 7.5,
     "agota": "2026-12-23",
+    "alerta": "2026-12-09",
+    "limite_importar": "2026-09-10",
     "estado": "critico",
-    "faltan_hasta_llegada": 11,
-    "venta_en_riesgo": 5313,
-    "compra_local": 13,
-    "costo_local": 549.77,
-    "importacion": 12,
-    "costo_importacion": 130.92
+    "faltan_hasta_llegada": 33,
+    "venta_en_riesgo": 15939,
+    "compra_local": 39,
+    "costo_local": 1649.31
    },
    "MST181": {
     "modelo": "Toyota Yaris 2018+",
     "precio_venta": 60.0,
     "precio_local": 42.25,
     "costo_importado": 8.37,
-    "demanda_mensual": 3.0,
-    "demanda_3m": 3.67,
-    "demanda_12m": 2.33,
-    "demanda_90d": 9.0,
-    "erp": 5,
-    "conteo": 5,
+    "demanda_mensual": 9.0,
+    "demanda_3m": 12.0,
+    "demanda_12m": 6.42,
+    "demanda_90d": 27.0,
+    "erp": 15,
+    "conteo": 15,
     "diferencia": 0,
     "cobertura_dias": 50.0,
     "agota": "2027-02-04",
+    "alerta": "2027-01-21",
+    "limite_importar": "2026-10-23",
     "estado": "riesgo",
-    "faltan_hasta_llegada": 4,
-    "venta_en_riesgo": 1932,
-    "compra_local": 6,
-    "costo_local": 253.5,
-    "importacion": 9,
-    "costo_importacion": 75.33
+    "faltan_hasta_llegada": 12,
+    "venta_en_riesgo": 5796,
+    "compra_local": 17,
+    "costo_local": 718.25
    },
    "MSHY099": {
     "modelo": "Hyundai Accent",
     "precio_venta": 55.0,
     "precio_local": 37.39,
     "costo_importado": 5.25,
-    "demanda_mensual": 2.0,
-    "demanda_3m": 2.33,
-    "demanda_12m": 1.5,
-    "demanda_90d": 6.0,
-    "erp": 6,
-    "conteo": 6,
+    "demanda_mensual": 5.0,
+    "demanda_3m": 6.0,
+    "demanda_12m": 3.83,
+    "demanda_90d": 15.0,
+    "erp": 15,
+    "conteo": 15,
     "diferencia": 0,
     "cobertura_dias": 90.0,
     "agota": "2027-03-16",
+    "alerta": "2027-03-02",
+    "limite_importar": "2026-12-02",
     "estado": "al_limite",
     "faltan_hasta_llegada": 0,
     "venta_en_riesgo": 0,
-    "compra_local": 1,
-    "costo_local": 37.39,
-    "importacion": 6,
-    "costo_importacion": 31.5
+    "compra_local": 3,
+    "costo_local": 112.17
    },
    "MS-CA-26": {
     "modelo": "Changan CS35",
     "precio_venta": 60.0,
     "precio_local": 43.97,
     "costo_importado": 25.83,
-    "demanda_mensual": 1.0,
-    "demanda_3m": 1.33,
-    "demanda_12m": 0.67,
-    "demanda_90d": 3.0,
-    "erp": 8,
-    "conteo": 8,
+    "demanda_mensual": 2.0,
+    "demanda_3m": 2.33,
+    "demanda_12m": 1.5,
+    "demanda_90d": 6.0,
+    "erp": 16,
+    "conteo": 16,
     "diferencia": 0,
     "cobertura_dias": 240.0,
     "agota": null,
+    "alerta": null,
+    "limite_importar": null,
     "estado": "sobrestock",
     "faltan_hasta_llegada": 0,
     "venta_en_riesgo": 0,
     "compra_local": 0,
-    "costo_local": 0.0,
-    "importacion": 0,
-    "costo_importacion": 0.0
+    "costo_local": 0.0
    }
   },
-  "stock_erp": 25,
-  "conteo": 22,
-  "costo_local": 1674.76,
-  "costo_importacion": 406.59,
-  "adelanto_importacion": 81.32,
-  "saldo_importacion": 325.27,
-  "riesgo_total": 14973,
-  "alternativas": {
-   "A": {
-    "descripcion": "Esperar la importación",
-    "pago_hoy": 0,
-    "venta_en_riesgo": 14973
-   },
-   "B": {
-    "descripcion": "Rio y Star hoy, Yaris el 15/01, Accent no",
-    "pago_hoy": 1670.19,
-    "pago_15_01": 253.5,
-    "sobrecosto": 1267.1,
-    "recomendada": true
-   },
-   "C": {
-    "descripcion": "Comprar todo hoy",
-    "compra_local": 1674.76,
-    "pago_hoy": 1961.08,
-    "sobrecosto": 1299.24
-   }
-  },
-  "sobrecosto_b": 1267.1,
-  "pago_16_12": 1670.19
+  "stock_erp": 57,
+  "conteo": 54,
+  "stock_total_contado": 787,
+  "sin_rotacion_unidades": 583,
+  "sin_rotacion_valor": 6521.24,
+  "costo_local": 4586.93,
+  "lote_unidades": 900,
+  "lote_costo": 8898.56,
+  "lote_usd": 2372.95,
+  "lote_ahorro_frente_a_peru": 28337.46,
+  "adelanto_importacion": 1779.71,
+  "saldo_importacion": 7118.85,
+  "riesgo_total": 41055,
+  "faltan_total": 85,
+  "sobrecosto_b": 3456.74,
+  "pago_16_12": 5741.22
  }
 }

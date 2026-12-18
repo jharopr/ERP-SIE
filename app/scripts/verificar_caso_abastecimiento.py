@@ -76,11 +76,11 @@ with mock.patch.object(MailMail, 'send', lambda self, *a, **k: True):
          caso.etapa == 'a_ceo' and caso.estado == 'espera' and bool(caso.caja_aprobada_por), (caso.etapa, caso.estado))
     hito('Almacén no puede decidir la compra', falla(AccessError, lambda: caso.with_user(almacen).action_decidir_b()))
     hito('el gerente no decide sin motivo', falla(UserError, lambda: caso.with_user(gerente).action_decidir_b()))
-    caso.with_user(gerente).decidir_compra('B', 'Prueba de verificación: protege S/ 14 973 con S/ 1 267 de sobrecosto')
+    caso.with_user(gerente).decidir_compra('B', 'Prueba de verificación: protege S/ 41 055 con S/ 3 457 de sobrecosto')
     hito('5 · el gerente elige B: el caso se cierra', caso.etapa == 'cerrado' and caso.estado == 'cerrado'
          and caso.decision_compra == 'B', (caso.etapa, caso.estado, caso.decision_compra))
     hito('El resumen gerencial distingue B y C y deja las fechas de los pagos',
-         all(v in caso.resumen_ceo for v in ('15/01/2027', '10/03/2027', '1,267.10', '1,299.24', '1,961.08')))
+         all(v in caso.resumen_ceo for v in ('15/01/2027', '10/03/2027', '3,456.74', '3,553.16', '6,571.64')))
     agentes = {p.agente for p in caso.paso_ids if p.actor == 'agente'}
     hito('quedaron registrados W4, W8, W6, W9 y W7', len(agentes) == 6, sorted(agentes))
     hito('cada paso guarda entrada, regla, resultado y evidencia',
@@ -106,71 +106,81 @@ def comprobar(nombre, obtenido, esperado, tolerancia=0.005):
 
 def parte_a(c):
     com, log, ope, fin, ceo = (c[k] for k in ('comercial', 'logistica', 'operaciones', 'finanzas', 'ceo'))
+    K = ('MSK0545', 'MSCA1219', 'MST181', 'MSHY099', 'MS-CA-26')
     print('\nA · Cifras de los agentes')
     print(' W4 · Comercial')
     por = {m['codigo']: m for m in com['modelos']}
-    for cod, mes in (('MSK0545', 6), ('MSCA1219', 4), ('MST181', 3), ('MSHY099', 2), ('MS-CA-26', 1)):
+    for cod, mes in zip(K, (15, 12, 9, 5, 2)):
         comprobar('demanda mensual %s' % por[cod]['modelo'], por[cod]['demanda_mensual'], float(mes))
-    comprobar('Kia Rio, promedio de 3 meses', por['MSK0545']['demanda_3m'], 7.33, 0.01)
-    comprobar('Kia Rio, promedio de 12 meses', por['MSK0545']['demanda_12m'], 4.42, 0.01)
-    comprobar('Changan Star, promedio de 3 meses', por['MSCA1219']['demanda_3m'], 5.33, 0.01)
-    comprobar('demanda en 90 días (Rio, Star, Yaris, Accent, CS35)',
-              [por[k]['demanda_90d'] for k in ('MSK0545', 'MSCA1219', 'MST181', 'MSHY099', 'MS-CA-26')], [18.0, 12.0, 9.0, 6.0, 3.0])
-    comprobar('consolas al mes', com['consolas_por_mes'], 30.0, 0.05)
-    comprobar('los 5 modelos son el 53 %', round(com['participacion_5_criticos'] * 100), 53)
+    comprobar('Kia Rio, promedio de 3 meses', por['MSK0545']['demanda_3m'], 18.33, 0.01)
+    comprobar('Kia Rio, promedio de 12 meses', por['MSK0545']['demanda_12m'], 10.83, 0.01)
+    comprobar('Changan Star, promedio de 3 meses', por['MSCA1219']['demanda_3m'], 16.0, 0.01)
+    comprobar('demanda en 90 días (Rio, Star, Yaris, Accent, CS35)', [por[k]['demanda_90d'] for k in K], [45.0, 36.0, 27.0, 15.0, 6.0])
+    comprobar('consolas al mes (dos tiendas)', com['consolas_por_mes'], 75.0, 0.05)
+    comprobar('los 5 modelos son el 57 %', round(com['participacion_5_criticos'] * 100), 57)
     comprobar('modelos en el catálogo', com['modelos_en_catalogo'], 179)
     comprobar('modelos sin ventas entre junio y noviembre', com['modelos_sin_venta_6_meses'], 120)
-    comprobar('clase A (Rio, Star, Yaris, Accent) y B (CS35)', [por[k]['clase'] for k in ('MSK0545', 'MSCA1219', 'MST181', 'MSHY099', 'MS-CA-26')],
-              ['A', 'A', 'A', 'A', 'B'])
+    comprobar('clase A (Rio, Star, Yaris, Accent) y B (CS35)', [por[k]['clase'] for k in K], ['A', 'A', 'A', 'A', 'B'])
+    comprobar('ventas de noviembre', com['ventas_mensuales'][-1]['unidades'], 105)
+    comprobar('dos tiendas con venta', sorted(t['tienda'] for t in com['por_tienda']), ['Carabayllo', 'La 50'])
     print(' W8 · Logística')
-    comprobar('stock ERP / conteo / diferencia', (log['stock_erp'], log['conteo'], log['diferencia']), (25, 22, -3))
-    esperado = {'MSCA1219': (7.5, '2026-12-23', 5313), 'MSK0545': (10.0, '2026-12-26', 7728), 'MST181': (50.0, '2027-02-04', 1932),
+    comprobar('stock ERP / conteo / diferencia', (log['stock_erp'], log['conteo'], log['diferencia']), (57, 54, -3))
+    esperado = {'MSCA1219': (7.5, '2026-12-23', 15939), 'MSK0545': (10.0, '2026-12-26', 19320), 'MST181': (50.0, '2027-02-04', 5796),
                 'MSHY099': (90.0, '2027-03-16', 0), 'MS-CA-26': (240.0, None, 0)}
     lg = {m['codigo']: m for m in log['modelos']}
     for cod, (cob, agota, riesgo) in esperado.items():
         comprobar('%s · cobertura / se agota / venta en riesgo' % lg[cod]['modelo'],
                   (lg[cod]['cobertura_dias'], lg[cod]['se_agota'] or None, lg[cod]['venta_en_riesgo']), (cob, agota, riesgo), 0)
-    comprobar('venta en riesgo total', log['venta_en_riesgo'], 14973, 0)
+    comprobar('venta en riesgo total y faltantes', (log['venta_en_riesgo'], log['faltan']), (41055, 85), 0)
+    comprobar('alertas de 14 días (Star, Rio): fecha y días vencida',
+              [(lg[k]['alerta'], lg[k]['alerta_vencida_dias']) for k in ('MSCA1219', 'MSK0545')], [('2026-12-09', 7), ('2026-12-12', 4)])
+    comprobar('Carabayllo sin Star ni Rio: transferir desde el almacén', [(lg[k]['conteo_carabayllo'], lg[k]['transferir']) for k in ('MSCA1219', 'MSK0545')], [(0, 1), (0, 1)])
+    comprobar('stock que no rota es más del 70 %', log['sin_rotacion']['participacion'] >= 0.7, True)
     print(' W6 · Operaciones')
     op = {m['codigo']: m for m in ope['modelos']}
-    comprobar('compra local (Rio, Star, Yaris, Accent, CS35)', [op[k]['compra_local'] for k in ('MSK0545', 'MSCA1219', 'MST181', 'MSHY099', 'MS-CA-26')], [19, 13, 6, 1, 0])
-    comprobar('compra local: unidades y costo', (ope['compra_local_unidades'], ope['compra_local_costo']), (39, 1674.76), 0.005)
-    comprobar('importación (Rio, Star, Yaris, Accent, CS35)', [op[k]['importacion'] for k in ('MSK0545', 'MSCA1219', 'MST181', 'MSHY099', 'MS-CA-26')], [18, 12, 9, 6, 0])
-    comprobar('importación: unidades y costo', (ope['importacion_unidades'], ope['importacion_costo']), (45, 406.59), 0.005)
+    comprobar('compra en Perú (Rio, Star, Yaris, Accent, CS35)', [op[k]['compra_local'] for k in K], [48, 39, 17, 3, 0])
+    comprobar('compra en Perú: unidades y costo', (ope['compra_local_unidades'], ope['compra_local_costo']), (107, 4586.93), 0.005)
+    comprobar('fecha límite para importar vencida (Star, Rio, Yaris)', [op[k]['limite_vencido'] for k in ('MSCA1219', 'MSK0545', 'MST181')], [True, True, True])
+    lote = ope['lote']
+    comprobar('lote de temporada: unidades, costo y temporada', (lote['unidades'], lote['costo'], lote['en_temporada']), (900, 8898.56, True), 0.005)
+    comprobar('el lote solo lleva modelos que rotan (59)', lote['modelos_incluidos'], 59)
+    comprobar('ahorro del lote frente a comprarlo en Perú', lote['ahorro_frente_a_peru'], 28337.46)
     comprobar('trimoto: días, km y estado', (ope['trimoto']['dias'], ope['trimoto']['km_recorridos'], ope['trimoto']['estado']), (380, 2960, 'bloqueada'))
     print(' W9 · Finanzas')
-    comprobar('diferencia de caja', fin['diferencia'], -230, 0)
-    comprobar('disponible para comprar', fin['disponible'], 17000, 0)
-    comprobar('sobrecosto de la alternativa B', fin['sobrecosto_compra_local'], 1267.10)
-    comprobar('pago del 16/12', fin['pago_16_12'], 1670.19)
-    comprobar('saldo de la importación', fin['saldo_importacion'], 325.27)
+    comprobar('caja: sistema, conciliado y diferencia', (fin['total_sistema'], fin['total_conciliado'], fin['diferencia']), (60230, 60000, -230), 0)
+    comprobar('disponible para comprar', fin['disponible'], 34000, 0)
+    comprobar('sobrecosto de la alternativa B', fin['sobrecosto_compra_local'], 3456.74)
+    comprobar('pago del 16/12', fin['pago_16_12'], 5741.22)
+    comprobar('adelanto y saldo del lote', (fin['adelanto_importacion'], fin['saldo_importacion']), (1779.71, 7118.85), 0.005)
     er = fin['estado_resultados']
     comprobar('estado de resultados: ventas, consolas, pantallas', (er['ingresos'], round(er['costo_consolas_local']),
-              round(er['costo_pantallas'])), (14973, 1337, 4373))
+              round(er['costo_pantallas'])), (41055, 3659, 11990))
     comprobar('estado de resultados: margen bruto y utilidad operativa', (round(er['margen_bruto']), round(er['utilidad_operativa'])),
-              (9264, 9059))
+              (25407, 25202))
+    comprobar('utilidad de los 4 principales (modelos)', [u['modelo'] for u in fin['utilidad_modelos']],
+              ['Kia Rio 2017', 'Changan Star', 'Toyota Yaris 2018+', 'Hyundai Accent'])
+    comprobar('calendario sin proyección: 6 hitos', len(fin['calendario']), 6)
     print(' W7 · CEO')
     alt = {a['opcion']: a for a in ceo['alternativas']}
     comprobar('Mismo plan en Operaciones, Finanzas y CEO', ope['plan'] == fin['plan'] == ceo, True)
     comprobar('Una única opción recomendada', [x['opcion'] for x in ceo['alternativas'] if x['recomendada']], ['B'])
-    b, c = alt['B'], alt['C']
+    b, cc = alt['B'], alt['C']
     comprobar('B · compra inmediata (Star y Rio)', [(m['modelo'], m['unidades']) for m in b['compra_inicial']['modelos']],
-              [('Changan Star', 13), ('Kia Rio 2017', 19)])
+              [('Changan Star', 39), ('Kia Rio 2017', 48)])
     diferida = b['compra_diferida']
     comprobar('B · solo Yaris en enero', (diferida['fecha'], diferida['modelos']),
-              ('2027-01-15', [{'modelo': 'Toyota Yaris 2018+', 'unidades': 6, 'costo': 253.5}]))
+              ('2027-01-15', [{'modelo': 'Toyota Yaris 2018+', 'unidades': 17, 'costo': 718.25}]))
     comprobar('B · cantidad, local, inicial y total', (b['unidades_locales'], b['compra_local'], b['pago_hoy'], b['total_plan']),
-              (38, 1637.37, 1670.19, 2248.96))
-    comprobar('C · cantidad, sobrecosto e inicial', (c['unidades_locales'], c['sobrecosto'], c['pago_hoy']),
-              (39, 1299.24, 1961.08))
-    comprobar('W6 muestra el sobrecosto con reserva', ope['sobrecosto_compra_local'], c['sobrecosto'])
+              (104, 4474.76, 5741.22, 13578.32))
+    comprobar('C · cantidad, sobrecosto e inicial', (cc['unidades_locales'], cc['sobrecosto'], cc['pago_hoy']), (107, 3553.16, 6571.64))
+    comprobar('W6 muestra el sobrecosto con reserva', ope['sobrecosto_compra_local'], cc['sobrecosto'])
     comprobar('Saldo y llegada', (ceo['fecha_saldo'], ceo['importacion_bc']['fecha']), ('2027-03-10', '2027-03-16'))
-    for x in (b, c):
+    for x in (b, cc):
         comprobar(x['opcion'] + ' · desembolso completo', x['total_plan'],
                   round(x['compra_local'] + ceo['servicios'] + ceo['importacion_bc']['costo'], 2))
-    comprobar('A pone en riesgo', alt['A']['venta_en_riesgo'], 14973, 0)
-    comprobar('B recomendada, con sobrecosto', (alt['B'].get('recomendada'), alt['B']['sobrecosto']), (True, 1267.10), 0.005)
-    comprobar('C compra todo hoy', alt['C']['compra_local'], 1674.76)
+    comprobar('A pone en riesgo', alt['A']['venta_en_riesgo'], 41055, 0)
+    comprobar('B recomendada, con sobrecosto', (alt['B'].get('recomendada'), alt['B']['sobrecosto']), (True, 3456.74), 0.005)
+    comprobar('C compra todo hoy', alt['C']['compra_local'], 4586.93)
     comprobar('la recomendación es B y no importa los modelos sin rotación', ('B:' in ceo['recomendacion'], 'sin rotación' in ceo['recomendacion']), (True, True))
 
 

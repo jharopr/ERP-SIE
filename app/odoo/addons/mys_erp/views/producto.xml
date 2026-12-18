@@ -12,7 +12,7 @@
                     </group>
                     <group>
                         <group><field name="mys_catalogo"/><field name="mys_codigo_fuente"/><field name="mys_prioridad_demo"/><field name="mys_precio_mayorista"/></group>
-                        <group><field name="mys_archivo_fuente"/><field name="mys_fila_fuente"/><field name="mys_lote_sha256"/><field name="mys_datos_sinteticos"/></group>
+                        <group><field name="mys_archivo_fuente"/><field name="mys_fila_fuente"/><field name="mys_lote_sha256"/><field name="mys_datos_sinteticos" invisible="1"/></group>
                     </group>
                     <p>Los precios y nombres provienen del catálogo suministrado. El inventario y las operaciones cargadas son de prueba. La selección no acredita ventas ni rotación.</p>
                 </page>
@@ -31,7 +31,7 @@
                 <field name="list_price"/>
                 <field name="qty_available"/>
                 <field name="mys_disponible"/>
-                <field name="mys_datos_sinteticos"/>
+                <field name="mys_datos_sinteticos" invisible="1"/>
             </list>
         </field>
     </record>

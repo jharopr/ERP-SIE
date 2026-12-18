@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="regla_alerta" model="mys.conocimiento"><field name="orden">1</field><field name="codigo">R-ALERTA</field>
+        <field name="name">Alerta de compra antes de que se agote</field><field name="valor">14</field><field name="unidad">días</field>
+        <field name="parametro">dias_alerta</field><field name="responsable">Logística</field><field name="agentes">W8, W6, W7</field>
+        <field name="descripcion">El sistema avisa la compra de un modelo 14 días antes de la fecha en que se agotaría. Primero los modelos de clase A.</field></record>
+    <record id="regla_prioridad" model="mys.conocimiento"><field name="orden">2</field><field name="codigo">R-PRIORIDAD</field>
+        <field name="name">Prioridad por lo que más se vende</field><field name="valor">5</field><field name="unidad">consolas/mes (clase A)</field>
+        <field name="parametro">clase_a</field><field name="responsable">Comercial</field><field name="agentes">W4, W6, W7</field>
+        <field name="descripcion">Clase A: desde 5 consolas al mes; clase B: desde 2; clase C: menos de 2. Un modelo que vende poco nunca pasa antes que uno que vende mucho.</field></record>
+    <record id="regla_clase_b" model="mys.conocimiento"><field name="orden">3</field><field name="codigo">R-CLASE-B</field>
+        <field name="name">Límite de la clase B</field><field name="valor">2</field><field name="unidad">consolas/mes</field>
+        <field name="parametro">clase_b</field><field name="responsable">Comercial</field><field name="agentes">W4</field>
+        <field name="descripcion">Un modelo es clase B si vende desde 2 consolas al mes y menos de 5.</field></record>
+    <record id="regla_transferencia" model="mys.conocimiento"><field name="orden">4</field><field name="codigo">R-TRANSFERENCIA</field>
+        <field name="name">Transferir antes de comprar</field><field name="responsable">Almacén</field><field name="agentes">W8</field>
+        <field name="descripcion">Si una tienda (La 50 o Carabayllo) se queda sin un modelo y el almacén central tiene, primero se transfiere; solo se compra si falta en todas.</field></record>
+    <record id="regla_minimo" model="mys.conocimiento"><field name="orden">5</field><field name="codigo">R-MIN-IMPORT</field>
+        <field name="name">Pedido mínimo a China</field><field name="valor">900</field><field name="unidad">consolas</field>
+        <field name="parametro">minimo_importacion</field><field name="responsable">Gerencia</field><field name="agentes">W6, W9, W7</field>
+        <field name="descripcion">Un pedido a China debe tener al menos 900 consolas (unos US$ 2 400). Por debajo de ese volumen solo se compra en Perú.</field></record>
+    <record id="regla_temporada_desde" model="mys.conocimiento"><field name="orden">6</field><field name="codigo">R-TEMPORADA</field>
+        <field name="name">Temporada de importación (desde el mes)</field><field name="valor">1</field><field name="unidad">mes (enero)</field>
+        <field name="parametro">temporada_desde</field><field name="responsable">Gerencia</field><field name="agentes">W6, W7</field>
+        <field name="descripcion">Si la mercadería llega entre enero y abril, el pedido a China se hace sí o sí. Fuera de esos meses se evalúa.</field></record>
+    <record id="regla_temporada_hasta" model="mys.conocimiento"><field name="orden">7</field><field name="codigo">R-TEMPORADA-FIN</field>
+        <field name="name">Temporada de importación (hasta el mes)</field><field name="valor">4</field><field name="unidad">mes (abril)</field>
+        <field name="parametro">temporada_hasta</field><field name="responsable">Gerencia</field><field name="agentes">W6, W7</field>
+        <field name="descripcion">Último mes de llegada que cuenta como temporada de importación.</field></record>
+    <record id="regla_plazo_import" model="mys.conocimiento"><field name="orden">8</field><field name="codigo">R-PLAZO-CHINA</field>
+        <field name="name">Plazo de la importación</field><field name="valor">90</field><field name="unidad">días</field>
+        <field name="parametro">dias_importacion</field><field name="responsable">Compras</field><field name="agentes">W6, W8</field>
+        <field name="descripcion">Un pedido a China llega en 90 días.</field></record>
+    <record id="regla_plazo_local" model="mys.conocimiento"><field name="orden">9</field><field name="codigo">R-PLAZO-PERU</field>
+        <field name="name">Plazo de la compra en Perú</field><field name="valor">3</field><field name="unidad">días</field>
+        <field name="parametro">dias_compra_local</field><field name="responsable">Compras</field><field name="agentes">W6</field>
+        <field name="descripcion">El proveedor de Lima entrega en 3 días, a un precio entre 26 % y 33 % menor que el de venta.</field></record>
+    <record id="regla_limite" model="mys.conocimiento"><field name="orden">10</field><field name="codigo">R-LIMITE</field>
+        <field name="name">Fecha límite para importar</field><field name="responsable">Compras</field><field name="agentes">W6, W7</field>
+        <field name="descripcion">Fecha límite = fecha de agotamiento − (90 + 14) días. Si ya pasó, se compra en Perú solo lo que falta hasta que llegue el lote.</field></record>
+    <record id="regla_lote" model="mys.conocimiento"><field name="orden">11</field><field name="codigo">R-LOTE</field>
+        <field name="name">Meses que cubre el lote de temporada</field><field name="valor">12</field><field name="unidad">meses</field>
+        <field name="parametro">meses_lote</field><field name="responsable">Gerencia</field><field name="agentes">W6</field>
+        <field name="descripcion">El lote se arma con 12 meses de demanda de los modelos que se venden, primero la clase A. Los modelos sin ventas no entran.</field></record>
+    <record id="regla_reserva" model="mys.conocimiento"><field name="orden">12</field><field name="codigo">R-RESERVA</field>
+        <field name="name">Reserva mínima de caja</field><field name="valor">10000</field><field name="unidad">soles</field>
+        <field name="parametro">reserva_minima</field><field name="responsable">Finanzas</field><field name="agentes">W9, W7</field>
+        <field name="descripcion">No se usa la reserva mínima para comprar. Disponible = caja conciliada − obligaciones de 30 días − reserva.</field></record>
+    <record id="regla_caja" model="mys.conocimiento"><field name="orden">13</field><field name="codigo">R-CAJA</field>
+        <field name="name">Cuadre de caja</field><field name="responsable">Finanzas</field><field name="agentes">W9</field>
+        <field name="descripcion">Cada cobro debe coincidir en importe, fecha y referencia con el extracto. Las diferencias las aprueba Finanzas antes de usar el saldo.</field></record>
+    <record id="regla_preventivo" model="mys.conocimiento"><field name="orden">14</field><field name="codigo">R-PREVENTIVO</field>
+        <field name="name">Mantenimiento preventivo de la trimoto</field><field name="valor">180</field><field name="unidad">días (o 1 500 km)</field>
+        <field name="responsable">Operaciones</field><field name="agentes">W6</field>
+        <field name="descripcion">Un vehículo con el preventivo vencido (180 días o 1 500 km) no se usa. Si se bloquea, decide el gerente.</field></record>
+    <record id="regla_medidas" model="mys.conocimiento"><field name="orden">15</field><field name="codigo">R-MEDIDAS</field>
+        <field name="name">Pantallas universales, consolas por modelo</field><field name="responsable">Comercial</field><field name="agentes">W4, W6</field>
+        <field name="descripcion">Las pantallas de 9" y 10" son universales. Cada consola es del modelo exacto del vehículo y de una medida: sin la consola no se instala la pantalla.</field></record>
+</odoo>

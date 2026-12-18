@@ -201,7 +201,7 @@
     .flecha { flex:1 1 18px; min-width:18px; height:3px; background:#e2dcd4; position:relative; overflow:hidden; border-radius:2px;
         span { position:absolute; top:0; bottom:0; width:30%; left:-30%; background:#986218; }
         &.fluye span { animation:ia-viaje .6s linear infinite; } }
-    .ia_rec_pasos { max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
+    .ia_rec_pasos { max-height:640px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
     .ia_rec_orq { font-size:12.5px; color:#6f6259; padding:6px 10px; border-left:3px solid #282b32; background:#f6f4f1; border-radius:6px;
         animation:ia-entra .35s ease both; i { margin-right:4px; } &.activo { background:#efe9e1; } }
     .ia_rec_agente { border:1px solid #ebe4dc; border-left:4px solid #387354; border-radius:10px; padding:10px 14px; font-size:12.5px; line-height:1.45;
@@ -227,7 +227,61 @@
     .ia_rec_fin { margin-top:12px; padding:10px 14px; border-radius:10px; background:#eef6f0; color:#2e5f45; font-size:13px; animation:ia-entra .35s ease both;
         i { margin-right:6px; } }
     .ia_rec_nota { display:block; margin-top:10px; font-size:11px; color:#9a928a; }
+    // Tarjetas narradas: qué encontró, por qué importa, cifras y gráfico animado.
+    .ia_rec_agente.narrada { padding:14px 16px; header b { font-size:14px; small { color:#8b8279; font-weight:500; } i { color:#b92331; margin-right:3px; } } }
+    .ia_nar { display:grid; grid-template-columns:minmax(0, 1.05fr) minmax(0, 1fr); gap:18px; align-items:start; margin-top:4px; }
+    .ia_nar_texto p { animation:ia-entra .45s ease both; font-size:13.5px; line-height:1.5; color:#282b32;
+        b { display:block; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:#b92331; margin:0 0 2px; } }
+    .ia_nar_i { margin-top:8px !important; color:#4a4540 !important; b { color:#6f6259 !important; } }
+    .ia_chips { list-style:none; padding:0; margin:10px 0 0; display:flex; flex-wrap:wrap; gap:6px;
+        li { border:1px solid #e7e2db; border-radius:9px; padding:5px 10px; background:#faf8f5; animation:ia-entra .4s ease both;
+            span { display:block; font-size:10.5px; color:#8b8279; } b { font-size:14px; color:#282b32; }
+            &.ok { border-color:#cfe3d5; background:#f1f8f3; b { color:#2e5f45; } }
+            &.alerta { border-color:#f0dcb4; background:#fdf6e9; b { color:#8a560e; } }
+            &.peligro { border-color:#efc5c8; background:#fbefef; b { color:#b92331; } } } }
+    .ia_graficos { display:flex; flex-direction:column; gap:10px; }
+    .ia_g { margin:0; border:1px solid #efe9e2; border-radius:10px; padding:10px 12px; background:#fff; animation:ia-entra .45s ease both;
+        figcaption { font-size:11.5px; font-weight:600; color:#6f6259; margin-bottom:6px; } }
+    .ia_anillo { display:flex; align-items:center; gap:12px;
+        svg { width:118px; height:118px; flex:none; transform:rotate(-90deg); }
+        .fondo { fill:none; stroke:#f1ece5; stroke-width:16; }
+        .seg { fill:none; stroke-width:16; animation:ia-anillo .9s ease-out both; }
+        text { transform:rotate(90deg); transform-origin:60px 60px; text-anchor:middle; fill:#282b32; }
+        .tot { font-size:17px; font-weight:700; } .sub { font-size:8.5px; fill:#8b8279; }
+        ul { list-style:none; padding:0; margin:0; font-size:12px; li { display:flex; align-items:center; gap:6px; margin:2px 0; color:#4a4540;
+            i { width:10px; height:10px; border-radius:3px; flex:none; } b { margin-left:auto; padding-left:8px; color:#282b32; } } } }
+    .ia_linea { width:100%; height:auto; overflow:visible;
+        .area { fill:#b92331; opacity:.09; animation:ia-aparece 1s ease both .3s; }
+        .trazo { fill:none; stroke:#b92331; stroke-width:2.2; stroke-linejoin:round; stroke-dasharray:900; stroke-dashoffset:900; animation:ia-traza 1.4s ease-out forwards; }
+        .punto { fill:#b92331; } .val { font-size:8.5px; text-anchor:middle; fill:#282b32; font-weight:600; } .eje { font-size:8px; text-anchor:middle; fill:#8b8279; } }
+    .ia_barras { display:flex; flex-direction:column; gap:7px;
+        .fila { display:grid; grid-template-columns:112px 1fr 128px; align-items:center; gap:8px; font-size:12px; }
+        .et { color:#4a4540; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .pista { position:relative; height:12px; background:#f4f0eb; border-radius:6px; }
+        .barra { position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:#387354; transform-origin:left; animation:ia-crece .9s cubic-bezier(.2,.8,.2,1) both;
+            &.crítico, &.critico, &.peligro { background:#b92331; } &.en_riesgo, &.alerta, &.al_límite { background:#a86a12; }
+            &.sobrestock { background:#8b8279; } &.ok, &.normal { background:#387354; } }
+        .meta { position:absolute; top:-3px; bottom:-3px; width:2px; background:#282b32; z-index:1; }
+        .v { font-size:12px; color:#282b32; small { color:#8b8279; } }
+        .ley { font-size:10.5px; color:#8b8279; display:flex; align-items:center; gap:6px; .meta { position:static; display:inline-block; height:10px; } } }
+    .ia_cal { list-style:none; padding:0 0 0 4px; margin:0; position:relative;
+        &::before { content:''; position:absolute; left:82px; top:6px; bottom:6px; width:2px; background:#ece5dd; }
+        li { display:grid; grid-template-columns:72px 14px 1fr auto; gap:6px; align-items:center; padding:4px 0; font-size:12px; animation:ia-entra .45s ease both;
+            .f { font-weight:700; color:#282b32; font-size:11.5px; } i { width:11px; height:11px; border-radius:50%; background:#8b8279; border:2px solid #fff; box-shadow:0 0 0 1px #d8cfc5; z-index:1; }
+            .a { color:#4a4540; } b { color:#282b32; white-space:nowrap; }
+            &.peru i { background:#b92331; } &.china i { background:#387354; } &.pago i { background:#a86a12; } &.llegada i { background:#282b32; } &.revision i { background:#d8cfc5; } } }
+    .ia_alts { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; width:100%; margin-bottom:8px;
+        .ia_alt { position:relative; border:1px solid #e7e2db; border-radius:10px; padding:10px 12px; background:#fff; font-size:12.5px; animation:ia-entra .45s ease both;
+            > b { display:block; font-size:13.5px; color:#282b32; } p { margin:3px 0 6px; color:#5d5650; font-size:12.5px; }
+            dl { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; margin:0; dt { font-weight:500; color:#8b8279; } dd { margin:0; text-align:right; font-weight:700; color:#282b32; } }
+            &.rec { border:2px solid #387354; background:#f4faf6; } }
+        .ia_alt_tag { position:absolute; top:-9px; right:10px; background:#387354; color:#fff; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:8px; } }
 }
+@keyframes ia-crece { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes ia-anillo { from { stroke-dasharray:0 264; } }
+@keyframes ia-traza { to { stroke-dashoffset:0; } }
+@keyframes ia-aparece { from { opacity:0; } }
+@media (max-width: 1100px) { .mys_workspace.mys_centro .ia_recorrido .ia_nar { grid-template-columns:1fr; } }
 @media (prefers-reduced-motion: reduce) {
     .mys_workspace.mys_centro .ia_recorrido * { animation:none !important; transition:none !important; }
 }

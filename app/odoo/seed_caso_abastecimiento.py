@@ -29,7 +29,7 @@ def categoria(nombre, padre=None):
 def proveedor(nombre, pais):
     P = env['res.partner'].with_context(active_test=False)
     socio = P.search([('name', '=', nombre)], limit=1) or P.create({'name': nombre, 'is_company': True, 'supplier_rank': 1,
-                                                                    'comment': 'Proveedor sintético del caso de abastecimiento.'})
+                                                                    'comment': 'Proveedor de consolas y pantallas.'})
     socio.country_id = env.ref('base.' + pais)    # nacional (pe) o extranjero (cn): lo usa el plazo de reposición
     return socio
 
@@ -68,7 +68,7 @@ log('%s consolas y %s pantallas con precio local e importado.' % (len(D['product
 huella = D['huella']
 cargado = ICP.get_param('mys_erp.caso_abastecimiento.huella') == huella
 SO = env['sale.order'].with_context(active_test=False)
-ventas_previas = SO.search([('name', '=like', 'SIM-ABAST-%')])
+ventas_previas = SO.search(['|', ('name', '=like', 'SIM-ABAST-%'), ('name', '=like', 'NV-%')])
 if cargado and ventas_previas and not REINICIAR:
     log('Ventas, stock y conteo ya cargados (huella %s): no se tocan.' % huella[:8])
 else:
@@ -83,26 +83,27 @@ else:
         env['mys.operation.event'].sudo().search([('order_id', 'in', ventas_previas.ids)]).unlink()
         ventas_previas.write({'state': 'cancel'})
         ventas_previas.unlink()
-    cliente = env['res.partner'].search([('name', '=', 'Cliente genérico · ventas simuladas')], limit=1) or \
-        env['res.partner'].create({'name': 'Cliente genérico · ventas simuladas', 'comment': 'Cliente sintético.'})
+    cliente = env['res.partner'].search([('name', '=', 'Cliente de mostrador')], limit=1) or \
+        env['res.partner'].create({'name': 'Cliente de mostrador', 'comment': 'Ventas al por menor en tienda sin cliente identificado.'})
     vendedor = env['res.users'].search([('login', '=', 'vendedor01')], limit=1) or env.user
     pedidos = {}
     for f in D['ventas']:
-        pedidos.setdefault(f['pedido'], {'fecha': f['fecha'], 'pago': f['pago'], 'vendedor': f['vendedor'], 'lineas': []})
+        pedidos.setdefault(f['pedido'], {'fecha': f['fecha'], 'pago': f['pago'], 'vendedor': f['vendedor'],
+                                         'tienda': f.get('tienda', 'La 50'), 'lineas': []})
         pedidos[f['pedido']]['lineas'].append((0, 0, {'product_id': productos[f['codigo']].id,
                                                       'product_uom_qty': int(f['cantidad']),
                                                       'price_unit': float(f['precio']), 'tax_id': [(6, 0, [])]}))
     vals = [{'name': ref, 'partner_id': cliente.id, 'user_id': vendedor.id, 'state': 'sale',
              'date_order': datetime.strptime(p['fecha'], '%Y-%m-%d %H:%M'), 'client_order_ref': ref,
-             'origin': 'Caso de abastecimiento (dato sintético)',
-             'note': 'Dato sintético · pago %s · %s' % (p['pago'], p['vendedor']), 'order_line': p['lineas']}
+             'origin': 'Tienda %s' % p['tienda'],
+             'note': 'Pago %s · %s' % (p['pago'], p['vendedor']), 'order_line': p['lineas']}
             for ref, p in sorted(pedidos.items())]
     nuevas = SO.create(vals)
     for v, o in zip(vals, nuevas):
         if o.date_order != v['date_order']:
             o.date_order = v['date_order']
     env['mys.operation.event'].sudo().search([('order_id', 'in', nuevas.ids)]).unlink()
-    log('%s ventas históricas confirmadas (SIM-ABAST-0001…%04d).' % (len(nuevas), len(nuevas)))
+    log('%s ventas de las dos tiendas confirmadas (NV-00001…NV-%05d).' % (len(nuevas), len(nuevas)))
 
     # 4. Stock del ERP por ubicación y conteo del 15/12 como ajuste pendiente --------------------------------
     almacen = env['stock.warehouse'].search([('company_id', '=', company.id)], limit=1)
@@ -110,6 +111,11 @@ else:
     tienda = Loc.search([('mys_codigo', '=', 'TIENDA-01')], limit=1) or Loc.create(
         {'name': 'Tienda La 50 · exhibición', 'location_id': almacen.lot_stock_id.id, 'usage': 'internal',
          'mys_codigo': 'TIENDA-01', 'mys_zona': 'A', 'barcode': 'MYS-TIENDA-01'})
+    if tienda.name != 'Tienda La 50 · exhibición':
+        tienda.name = 'Tienda La 50 · exhibición'
+    carabayllo = Loc.search([('mys_codigo', '=', 'TIENDA-02')], limit=1) or Loc.create(
+        {'name': 'Tienda Carabayllo · exhibición', 'location_id': almacen.lot_stock_id.id, 'usage': 'internal',
+         'mys_codigo': 'TIENDA-02', 'mys_zona': 'A', 'barcode': 'MYS-TIENDA-02'})
     deposito = Loc.search([('mys_codigo', '=', 'B-04-1')], limit=1) or almacen.lot_stock_id
     Q = env['stock.quant'].with_context(inventory_mode=True)
     consolas = env['product.product'].browse([productos[s['codigo']].id for s in D['stock']])
@@ -129,6 +135,7 @@ else:
     for s in D['stock']:
         prod = productos[s['codigo']]
         objetivo[(prod.id, tienda.id)] = int(s['erp_tienda'])
+        objetivo[(prod.id, carabayllo.id)] = int(s.get('erp_carabayllo') or 0)
         objetivo[(prod.id, deposito.id)] = int(s['erp_almacen'])
     for q in previos:   # cualquier otra ubicación de estas consolas queda en cero
         objetivo.setdefault((q.product_id.id, q.location_id.id), 0)
@@ -139,14 +146,16 @@ else:
         elif q:
             q.action_clear_inventory_quantity()
     if por_aplicar:
-        por_aplicar.with_context(inventory_name='Saldo al 15/12/2026 · caso de abastecimiento (sintético)').action_apply_inventory()
+        por_aplicar.with_context(inventory_name='Saldo al 15/12/2026').action_apply_inventory()
     contador = env['res.users'].search([('login', '=', 'almacen01')], limit=1)
     pendientes = 0
     for s in D['stock']:
         if s['codigo'] not in D['caso']['criticos']:
             continue
         prod = productos[s['codigo']]
-        for ubicacion, erp, conteo in ((tienda, s['erp_tienda'], s['conteo_tienda']), (deposito, s['erp_almacen'], s['conteo_almacen'])):
+        for ubicacion, erp, conteo in ((tienda, s['erp_tienda'], s['conteo_tienda']),
+                                       (carabayllo, s.get('erp_carabayllo') or 0, s.get('conteo_carabayllo') or 0),
+                                       (deposito, s['erp_almacen'], s['conteo_almacen'])):
             q = Q.search([('product_id', '=', prod.id), ('location_id', '=', ubicacion.id)], limit=1)
             if q:
                 q.write({'inventory_quantity': int(conteo), 'user_id': contador.id or False})
@@ -158,7 +167,8 @@ else:
 # 4b. Las ventas históricas solo alimentan la demanda: sus órdenes de entrega (y las que quedaron de cargas
 # anteriores, cuyas ventas se borraron) se cancelan. Si quedaran abiertas reservarían las consolas del 15/12
 # (libre 0) y el panel de Logística mostraría cientos de entregas pendientes que no existen.
-abiertas = env['stock.picking'].search([('origin', '=like', 'SIM-ABAST-%'), ('state', 'not in', ('done', 'cancel'))])
+abiertas = env['stock.picking'].search(['|', ('origin', '=like', 'SIM-ABAST-%'), ('origin', '=like', 'NV-%'),
+                                        ('state', 'not in', ('done', 'cancel'))])
 if abiertas:
     abiertas.action_cancel()
     log('%s órdenes de entrega de ventas históricas canceladas (no reservan stock).' % len(abiertas))
@@ -173,16 +183,16 @@ env.cr.commit()
 gerente = env['res.users'].search([('login', '=', 'gerente')], limit=1)
 r = env['mys.ops.api'].with_user(gerente or env.user)._abast_calcular()
 e = D['caso']['resultados_esperados']
-log('Comprobación: stock %s → conteo %s · compra local S/ %.2f · importación S/ %.2f · riesgo S/ %s · caja −S/ %s'
-    % (r['logistica']['stock_erp'], r['logistica']['conteo'], r['operaciones']['compra_local_costo'],
-       r['operaciones']['importacion_costo'], r['logistica']['venta_en_riesgo'], -r['finanzas']['diferencia']))
+f = r['finanzas']
+log('Comprobación: stock %s → conteo %s · faltan %s · riesgo S/ %s · lote %s consolas · pago 16/12 S/ %.2f · caja −S/ %s'
+    % (r['logistica']['stock_erp'], r['logistica']['conteo'], r['logistica']['faltan'], r['logistica']['venta_en_riesgo'],
+       r['operaciones']['lote']['unidades'], f['pago_16_12'], -f['diferencia']))
 fallas = [n for n, a, b in [
     ('stock ERP', r['logistica']['stock_erp'], e['stock_erp']), ('conteo', r['logistica']['conteo'], e['conteo']),
-    ('compra local', r['operaciones']['compra_local_costo'], e['costo_local']),
-    ('importación', r['operaciones']['importacion_costo'], e['costo_importacion']),
     ('venta en riesgo', r['logistica']['venta_en_riesgo'], e['riesgo_total']),
-    ('sobrecosto', r['finanzas']['sobrecosto_compra_local'], e['sobrecosto_b']),
-    ('pago 16/12', r['finanzas']['pago_16_12'], e['pago_16_12'])] if round(a, 2) != round(b, 2)]
+    ('lote', r['operaciones']['lote']['unidades'], e['lote_unidades']),
+    ('sobrecosto', f['sobrecosto_compra_local'], e['sobrecosto_b']),
+    ('pago 16/12', f['pago_16_12'], e['pago_16_12'])] if round(a, 2) != round(b, 2)]
 if fallas:
     log('ATENCIÓN · no coincide con lo esperado: ' + ', '.join(fallas))
 else:

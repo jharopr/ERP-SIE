@@ -512,7 +512,7 @@ class OpsApi(models.AbstractModel):
                                 order='invoice_date_due')
             facturas, i1 = self._filtrar_socios(facturas, texto)
             ventas = self.env['sale.order'].sudo().search([('state', '=', 'sale'), ('invoice_status', '=', 'to invoice'),
-                                                           ('name', 'not like', 'SIM-ABAST-%')])
+                                                           ('name', 'not like', 'NV-%')])
             ventas = ventas.filtered(lambda o: not (o.partner_id.ref or '').startswith('CARGA-'))
             ventas, i2 = self._filtrar_socios(ventas, texto)
             interpretacion += i1 + i2
@@ -878,7 +878,7 @@ class OpsApi(models.AbstractModel):
             n = len(tiempos)
             mediana = tiempos[n // 2] if n % 2 else (tiempos[n // 2 - 1] + tiempos[n // 2]) / 2
         ventas = self.env['sale.order'].sudo().search([('state', '=', 'sale'), ('invoice_status', '=', 'to invoice'),
-                                                       ('name', 'not like', 'SIM-ABAST-%')], order='date_order')
+                                                       ('name', 'not like', 'NV-%')], order='date_order')
         ventas = ventas.filtered(lambda o: not (o.partner_id.ref or '').startswith('CARGA-'))
         detalle, resumen = [], {}
         for o in ventas:
@@ -935,7 +935,7 @@ class OpsApi(models.AbstractModel):
             abiertos = M.search([('state', '=', 'posted'), ('amount_residual', '>', 0),
                                  ('move_type', 'in', ('out_invoice', 'in_invoice'))], order='invoice_date_due')
             ventas = self.env['sale.order'].sudo().search([('state', '=', 'sale'), ('invoice_status', '=', 'to invoice'),
-                                                           ('name', 'not like', 'SIM-ABAST-%')], limit=8)
+                                                           ('name', 'not like', 'NV-%')], limit=8)
             return {'proyeccion': base, 'se_puede_simular': [m.name for m in abiertos] + ventas.mapped('name'),
                     'como': _('Indica el documento y cuántos días se mueve (dias) o la nueva fecha (fecha).')}
         mov = M.search([('name', 'ilike', texto), ('state', '=', 'posted'), ('amount_residual', '>', 0),

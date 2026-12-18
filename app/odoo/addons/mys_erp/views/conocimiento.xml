@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_conocimiento_list" model="ir.ui.view">
+        <field name="name">mys.conocimiento.list</field>
+        <field name="model">mys.conocimiento</field>
+        <field name="arch" type="xml">
+            <list string="Base de conocimiento">
+                <field name="orden" widget="handle"/>
+                <field name="codigo"/>
+                <field name="name"/>
+                <field name="valor"/>
+                <field name="unidad"/>
+                <field name="responsable"/>
+                <field name="agentes"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_conocimiento_form" model="ir.ui.view">
+        <field name="name">mys.conocimiento.form</field>
+        <field name="model">mys.conocimiento</field>
+        <field name="arch" type="xml">
+            <form string="Regla del negocio">
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1><field name="codigo"/></div>
+                    <group>
+                        <group><field name="valor"/><field name="unidad"/><field name="parametro" groups="base.group_no_one"/></group>
+                        <group><field name="responsable"/><field name="agentes"/><field name="active"/></group>
+                    </group>
+                    <field name="descripcion" placeholder="Cómo se aplica la regla"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_conocimiento" model="ir.actions.act_window">
+        <field name="name">Base de conocimiento</field>
+        <field name="res_model">mys.conocimiento</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p>Reglas del negocio que usan los agentes y el orquestador. Si el gerente cambia un valor,
+            los agentes recalculan con él.</p></field>
+    </record>
+    <menuitem id="menu_mys_conocimiento" name="Base de conocimiento" parent="menu_mys_ops" action="action_conocimiento" sequence="2"/>
+</odoo>

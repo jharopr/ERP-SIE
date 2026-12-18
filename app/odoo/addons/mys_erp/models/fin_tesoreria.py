@@ -270,14 +270,14 @@ class Indicadores(models.AbstractModel):
                 (_('%(s)s%(p).1f %% frente al mismo tramo de %(m)s (%(v)s)', s='+' if var >= 0 else '', p=var,
                    m=largos[mes_ant.month - 1], v=soles(tramo)) if var is not None else _('Sin ventas el mes anterior')),
                 'neutro' if var is None else 'bien' if var >= 0 else 'atencion' if var >= -10 else 'critico', 'sales', serie)
-        reales = SO.search([('name', 'not like', 'SIM-ABAST-%'), ('create_date', '>=', dt(hoy - timedelta(days=90)))])
+        reales = SO.search([('name', 'not like', 'NV-%'), ('create_date', '>=', dt(hoy - timedelta(days=90)))])
         reales = reales.filtered(lambda o: not (o.partner_id.ref or '').startswith('CARGA-'))
         ganadas = len(reales.filtered(lambda o: o.state == 'sale'))
         conversion = 100.0 * ganadas / len(reales) if reales else None
         agregar(COM, ('GERENCIA', 'VENTAS', 'FINANZAS'), _('Conversión de cotizaciones (90 días)'),
                 '{:.1f} %'.format(conversion) if conversion is not None else '—',
                 _('%(g)s ventas de %(t)s cotizaciones', g=ganadas, t=len(reales)), estado_por(conversion, 50, 30), 'quotes')
-        abiertas = SO.search([('state', 'in', ('draft', 'sent')), ('name', 'not like', 'SIM-ABAST-%')])
+        abiertas = SO.search([('state', 'in', ('draft', 'sent')), ('name', 'not like', 'NV-%')])
         vigentes = abiertas.filtered(lambda o: not o.validity_date or o.validity_date >= hoy)
         agregar(COM, ('GERENCIA', 'VENTAS'), _('Cotizaciones abiertas'), soles(sum(vigentes.mapped('amount_total'))),
                 _('%(v)s vigentes de %(t)s por cerrar', v=len(vigentes), t=len(abiertas)), 'neutro', 'quotes')
@@ -305,7 +305,7 @@ class Indicadores(models.AbstractModel):
         agregar(FIN, ('GERENCIA', 'FINANZAS'), _('Caja y bancos hoy'), soles(caja['saldo_caja_bancos']),
                 _('Saldo mínimo proyectado en 6 semanas: %s', soles(minimo)),
                 'critico' if minimo < 0 else 'atencion' if minimo < 0.2 * caja['saldo_caja_bancos'] else 'bien', 'bank')
-        por_facturar = SO.search([('state', '=', 'sale'), ('invoice_status', '=', 'to invoice'), ('name', 'not like', 'SIM-ABAST-%')])
+        por_facturar = SO.search([('state', '=', 'sale'), ('invoice_status', '=', 'to invoice'), ('name', 'not like', 'NV-%')])
         por_facturar = por_facturar.filtered(lambda o: not (o.partner_id.ref or '').startswith('CARGA-'))
         listas = por_facturar.filtered(lambda o: o.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing' and p.state == 'done')
                                        and not o.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing'

@@ -44,14 +44,14 @@ class CasoAbastecimiento(models.AbstractModel):
 
     def _abast_stock(self, productos):
         """Stock del ERP y conteo físico (ajuste pendiente de validar) por producto, en tienda y almacén."""
-        stock = defaultdict(lambda: {'erp': 0, 'conteo': 0, 'tienda': 0, 'almacen': 0, 'pendiente': False})
+        stock = defaultdict(lambda: {'erp': 0, 'conteo': 0, 'tienda': 0, 'carabayllo': 0, 'almacen': 0, 'pendiente': False})
         for q in self.env['stock.quant'].sudo().search([('product_id', 'in', productos.ids),
                                                         ('location_id.usage', '=', 'internal')]):
             s = stock[q.product_id.id]
             contado = q.inventory_quantity if q.inventory_quantity_set else q.quantity
             s['erp'] += int(q.quantity)
             s['conteo'] += int(contado)
-            s['tienda' if q.location_id.mys_codigo == 'TIENDA-01' else 'almacen'] += int(contado)
+            s[{'TIENDA-01': 'tienda', 'TIENDA-02': 'carabayllo'}.get(q.location_id.mys_codigo, 'almacen')] += int(contado)
             s['pendiente'] = s['pendiente'] or (q.inventory_quantity_set and q.inventory_quantity != q.quantity)
         return stock
 
@@ -65,8 +65,10 @@ class CasoAbastecimiento(models.AbstractModel):
         return local, importado if importado is not None else producto.standard_price
 
     @staticmethod
-    def _abast_clase(mensual):
-        return 'A' if mensual >= 2 else 'B' if mensual >= 1 else 'C'
+    def _abast_clase(mensual, P=None):
+        """Clase por volumen (base de conocimiento): A desde 5 consolas al mes, B desde 2, C menos."""
+        a, b = (P or {}).get('clase_a', 5), (P or {}).get('clase_b', 2)
+        return 'A' if mensual >= a else 'B' if mensual >= b else 'C'
 
     @staticmethod
     def _abast_tendencia(mes6, mes3):
@@ -138,6 +140,29 @@ class CasoAbastecimiento(models.AbstractModel):
                 'fecha_saldo': fechas.get('saldo_importacion', '2027-03-10'), 'servicios': servicios,
                 'regla_pago': 'En B y C el pago inicial suma la compra local inmediata, el adelanto y los servicios.'}
 
+    def _abast_calendario(self, caso, b, lote, plan, filas):
+        """Fechas fijas que resultan de la alternativa B: compras, pagos, llegada y revisiones (no es una proyección)."""
+        f = caso['fechas']
+        hitos = []
+        ini = b.get('compra_inicial')
+        if ini:
+            hitos.append({'fecha': ini['fecha'], 'tipo': 'peru', 'accion': 'Comprar en Perú: ' + ', '.join(
+                '%s %s' % (m['unidades'], m['modelo']) for m in ini['modelos']), 'monto': ini['costo']})
+        hitos.append({'fecha': f['decision'], 'tipo': 'china', 'accion': 'Pedir el lote de temporada a China: %s consolas '
+                      '(20 %% de adelanto)' % lote['unidades'], 'monto': plan['adelanto_importacion']})
+        dif = b.get('compra_diferida')
+        if dif:
+            hitos.append({'fecha': dif['fecha'], 'tipo': 'peru', 'accion': 'Comprar en Perú: ' + ', '.join(
+                '%s %s' % (m['unidades'], m['modelo']) for m in dif['modelos']), 'monto': dif['costo']})
+        for m in filas:
+            if m['estado'] == 'al límite' and m.get('alerta'):
+                hitos.append({'fecha': m['alerta'], 'tipo': 'revision', 'accion': 'Revisar %s: si el lote se retrasa, comprar en Perú'
+                              % m['modelo'], 'monto': 0})
+        hitos.append({'fecha': plan.get('fecha_saldo') or f.get('saldo_importacion'), 'tipo': 'pago',
+                      'accion': 'Pagar el saldo del lote (80 %)', 'monto': plan['saldo_importacion']})
+        hitos.append({'fecha': lote['fecha'], 'tipo': 'llegada', 'accion': 'Llega el lote de %s consolas' % lote['unidades'], 'monto': 0})
+        return sorted(hitos, key=lambda h: (h['fecha'], h['tipo'] != 'peru'))
+
     def _abast_resultados(self, filas, caso, sobrecosto):
         """Estado de resultados estimado de comprar en Perú (B) frente a esperar (A), solo por las consolas que faltarían.
 
@@ -174,9 +199,17 @@ class CasoAbastecimiento(models.AbstractModel):
                           'Los S/ 150 del Yape duplicado corrigen un cobro, no son gasto; la comisión de S/ 80 sí es gasto financiero.',
             'regla': 'Utilidad operativa = ventas protegidas − costo de consolas locales − costo de pantallas − preventivo y transporte.'}
 
+    def _abast_parametros(self, caso):
+        """Parámetros del caso; la base de conocimiento (mys.conocimiento) manda si el gerente cambió un valor."""
+        P = dict(caso['parametros'])
+        if 'mys.conocimiento' in self.env:
+            P.update(self.env['mys.conocimiento'].sudo()._parametros())
+        return P
+
     def _abast_calcular(self):
         caso = self._caso_abast()
-        P, criticos = caso['parametros'], caso['criticos']
+        criticos = caso['criticos']
+        P = caso['parametros'] = self._abast_parametros(caso)
         # Nombre corto del modelo (Kia Rio, Changan Star…); el del catálogo es el título largo de la ficha del proveedor.
         nombres = {c: v['modelo'] for c, v in caso['resultados_esperados']['criticos'].items()}
         decision = date.fromisoformat(caso['fechas']['decision'])
@@ -223,9 +256,49 @@ class CasoAbastecimiento(models.AbstractModel):
                 'venta_en_riesgo': faltan * caso['valor_por_consola_faltante'],
                 'precio_venta': p.list_price, 'precio_local': precio_local, 'costo_importado': costo,
                 'compra_local': local, 'costo_compra_local': round(local * (precio_local or 0), 2),
-                'importacion': imp, 'costo_importacion': round(imp * costo, 2)}
+                'importacion': imp, 'costo_importacion': round(imp * costo, 2),
+                'conteo_carabayllo': s['carabayllo'], 'clase': self._abast_clase(mes, P),
+                'tendencia': self._abast_tendencia(mes, sum(serie[9:12]) / 3)}
+            f = filas[p.default_code]
+            agota = decision + timedelta(days=int(cobertura)) if cobertura and cobertura <= 180 else None
+            alerta = agota - timedelta(days=P.get('dias_alerta', 14)) if agota else None
+            limite = agota - timedelta(days=P['dias_importacion'] + P.get('dias_alerta', 14)) if agota else None
+            f.update({'alerta': alerta.isoformat() if alerta else None,
+                      'alerta_vencida_dias': (decision - alerta).days if alerta and alerta <= decision else 0,
+                      'limite_importar': limite.isoformat() if limite else None,
+                      'limite_vencido': bool(limite and limite <= decision),
+                      'transferir': min(s['almacen'], 1) if (not s['carabayllo'] or not s['tienda']) and s['almacen'] and dia else 0})
         orden = sorted(filas.values(), key=lambda f: (f['cobertura_dias'] is None, f['cobertura_dias'] or 0))
-        costo_imp = round(sum(f['costo_importacion'] for f in orden), 2)
+        # Lote de temporada: 12 meses de demanda de los modelos que rotan, clase A primero; mínimo de la base de conocimiento.
+        minimo, meses_lote = P.get('minimo_importacion', 900), P.get('meses_lote', 12)
+        lote = {p: math.ceil(round(sum(ventas[p.id][ventana]) / 6 * meses_lote, 6)) for p in consolas if sum(ventas[p.id][ventana])}
+        demanda_lote = sum(lote.values())
+        while lote and sum(lote.values()) < minimo:
+            for p in sorted(lote, key=lambda k: -lote[k]):
+                lote[p] += 1
+                if sum(lote.values()) >= minimo:
+                    break
+        precio = {p: self._abast_precios(p) for p in lote}
+        costo_imp = round(sum(u * precio[p][1] for p, u in lote.items()), 2)
+        ahorro_lote = round(sum(u * ((precio[p][0] or precio[p][1]) - precio[p][1]) for p, u in lote.items()), 2)
+        for p, u in lote.items():
+            if p.default_code in filas:
+                filas[p.default_code].update({'importacion': u, 'costo_importacion': round(u * precio[p][1], 2)})
+        llegada = date.fromisoformat(caso['fechas']['llegada_importacion'])
+        en_temporada = P.get('temporada_desde', 1) <= llegada.month <= P.get('temporada_hasta', 4)
+        por_clase = defaultdict(int)
+        for p, u in lote.items():
+            por_clase[self._abast_clase(sum(ventas[p.id][ventana]) / 6, P)] += u
+        lote_info = {
+            'fecha': caso['fechas']['llegada_importacion'], 'unidades': sum(lote.values()), 'costo': costo_imp,
+            'usd': round(costo_imp / P.get('tipo_cambio', 3.75), 2), 'demanda_12_meses': demanda_lote, 'minimo': minimo,
+            'en_temporada': en_temporada, 'modelos_incluidos': len(lote), 'por_clase': dict(por_clase),
+            'ahorro_frente_a_peru': ahorro_lote,
+            'modelos': [{'modelo': filas[p.default_code]['modelo'] if p.default_code in filas else p.name, 'codigo': p.default_code,
+                         'unidades': u, 'costo': round(u * precio[p][1], 2)}
+                        for p, u in sorted(lote.items(), key=lambda x: -x[1])[:8]],
+            'regla': 'Lote = 12 meses de demanda de los modelos que rotan (clase A primero), mínimo %s consolas; llega el %s, '
+                     'dentro de la temporada de enero a abril: el pedido se hace sí o sí.' % (minimo, llegada.strftime('%d/%m/%Y'))}
         riesgo = sum(f['venta_en_riesgo'] for f in orden)
         caja = caso['caja']
         sistema = sum(c['sistema'] for c in caja['saldos'])
@@ -233,6 +306,8 @@ class CasoAbastecimiento(models.AbstractModel):
         disponible = conciliado - caja['obligaciones'] - caja['reserva_minima']
         plan = self._abast_alternativas(orden, caso, disponible, costo_imp)
         _espera, b, c = plan['alternativas']
+        plan['importacion_bc'] = lote_info
+        plan['calendario'] = self._abast_calendario(caso, b, lote_info, plan, orden)
         plan['estado_resultados'] = self._abast_resultados(orden, caso, b['sobrecosto'])
         equipo = self.env['maintenance.equipment'].sudo().search([('mys_codigo', '=', caso['trimoto']['codigo'])], limit=1)
         trimoto = dict(caso['trimoto'])
@@ -255,9 +330,31 @@ class CasoAbastecimiento(models.AbstractModel):
         sin_venta_ejemplos = [{'codigo': p.default_code, 'modelo': p.name, 'unidades': stock[p.id]['conteo']}
                               for p in sorted(sin_venta_p, key=lambda p: (-stock[p.id]['conteo'], p.default_code or ''))[:5]]
         demanda_mes_5 = sum(f['demanda_mensual'] for f in orden)
+        # Para los gráficos: ventas mensuales de todas las consolas, reparto por tienda, peso y utilidad de los 4 principales.
+        ventas_mensuales = [{'periodo': per, 'unidades': sum(ventas[p.id][i] for p in consolas)}
+                            for i, per in enumerate(caso['periodos'][:12])]
+        tiendas = defaultdict(int)
+        inicio6 = datetime.fromisoformat(caso['fechas']['inicio']).replace(month=6, year=2026)
+        for l in self.env['sale.order.line'].sudo().search([('order_id.state', '=', 'sale'), ('product_id', 'in', consolas.ids),
+                                                             ('order_id.date_order', '>=', inicio6)]):
+            tiendas[(l.order_id.origin or 'Tienda La 50').replace('Tienda ', '')] += int(l.product_uom_qty)
+        total_t = sum(tiendas.values()) or 1
+        er = plan['estado_resultados']
+        margen_unidad = lambda f: caso['valor_por_consola_faltante'] - er['porcentaje_con_pantalla'] * er['costo_promedio_pantalla'] \
+            - f['costo_importado']
+        principales = sorted(orden, key=lambda f: -f['demanda_mensual'])[:4]
+        utilidad_modelos = [{'modelo': f['modelo'], 'codigo': f['codigo'], 'demanda_mensual': f['demanda_mensual'],
+                             'participacion': round(f['demanda_mensual'] / (total6 / 6), 3) if total6 else 0,
+                             'utilidad_mensual': round(f['demanda_mensual'] * margen_unidad(f), 2),
+                             'utilidad_protegida': round(f['faltan_hasta_importacion'] * margen_unidad(f), 2)}
+                            for f in principales]
+        resto_mes = total6 / 6 - sum(f['demanda_mensual'] for f in principales)
+        sv_unid = sum(stock[p.id]['conteo'] for p in sin_venta_p)
+        sv_valor = round(sum(stock[p.id]['conteo'] * self._abast_precios(p)[1] for p in sin_venta_p), 2)
+        stock_total = sum(stock[p.id]['conteo'] for p in consolas)
         clases = {'A': 0, 'B': 0, 'C': 0}
         for p in consolas:
-            clases[self._abast_clase(sum(ventas[p.id][ventana]) / 6)] += 1
+            clases[self._abast_clase(sum(ventas[p.id][ventana]) / 6, P)] += 1
         return {
             'caso': caso['nombre'], 'fecha_corte': caso['fechas']['corte'], 'fecha_decision': caso['fechas']['decision'],
             'llegada_importacion': caso['fechas']['llegada_importacion'],
@@ -278,27 +375,40 @@ class CasoAbastecimiento(models.AbstractModel):
                 'regla_tendencia': 'Tendencia = promedio de 3 meses menos el de 6: «en subida» si es 0,5 o más; «en bajada» si es '
                                    '−0,5 o menos; si no, «estable».',
                 'kit_consola_pantalla': '77 % de las consolas se vende con una pantalla; venta promedio del kit S/ 605.',
-                'origen_datos': 'Ventas por modelo, stock y conteo: datos sintéticos, calibrados con el reporte real de ventas '
-                                '(25/08 al 13/12/2026). Reales: precio de venta del catálogo y el 77 % de consolas vendidas con '
-                                'pantalla (40 de 52 notas de venta).',
+                'origen_datos': 'Ventas registradas en el ERP de las dos tiendas (La 50 y Carabayllo), precios del catálogo de la '
+                                'empresa y el 77 % de consolas vendidas con pantalla (40 de 52 notas de venta).',
+                'ventas_mensuales': ventas_mensuales,
+                'por_tienda': [{'tienda': t, 'unidades': u, 'participacion': round(u / total_t, 3)}
+                               for t, u in sorted(tiendas.items(), key=lambda x: -x[1])],
+                'principales': [{'modelo': u['modelo'], 'demanda_mensual': u['demanda_mensual'], 'participacion': u['participacion']}
+                                for u in utilidad_modelos] + [{'modelo': 'Otros 175 modelos', 'demanda_mensual': round(resto_mes, 2),
+                                                               'participacion': round(resto_mes / (total6 / 6), 3) if total6 else 0}],
                 'modelos': [dict({k: f[k] for k in ('codigo', 'modelo', 'ventas_por_mes', 'demanda_mensual', 'demanda_3m',
-                                                    'demanda_12m', 'demanda_90d')}, clase=self._abast_clase(f['demanda_mensual']),
+                                                    'demanda_12m', 'demanda_90d')}, clase=self._abast_clase(f['demanda_mensual'], P),
                                  tendencia=self._abast_tendencia(f['demanda_mensual'], f['demanda_3m']))
                             for f in sorted(orden, key=lambda f: (-f['demanda_mensual'], f['modelo']))]},
             'logistica': {
                 'stock_erp': sum(f['stock_erp'] for f in orden), 'conteo': sum(f['conteo'] for f in orden),
                 'diferencia': sum(f['diferencia'] for f in orden),
+                'faltan': sum(f['faltan_hasta_importacion'] for f in orden),
+                'stock_total_contado': stock_total, 'sin_rotacion': {'unidades': sv_unid, 'valor': sv_valor,
+                                                                     'modelos': sin_venta,
+                                                                     'participacion': round(sv_unid / stock_total, 3) if stock_total else 0},
+                'alertas': [{'modelo': f['modelo'], 'fecha': f['alerta'], 'vencida_dias': f['alerta_vencida_dias'],
+                             'limite_importar': f['limite_importar']} for f in orden if f.get('alerta')],
+                'regla_alerta': 'Alerta de compra = fecha de agotamiento − %s días; primero la clase A.' % P.get('dias_alerta', 14),
                 'regla': 'Cobertura = conteo ÷ venta diaria. <15 días crítico; <90 en riesgo; >180 sobrestock. '
                          'Venta en riesgo = consolas que faltan hasta la importación × S/ %s.' % format(caso['valor_por_consola_faltante'], ','),
                 'venta_en_riesgo': riesgo,
                 'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'stock_erp', 'conteo', 'conteo_tienda', 'conteo_almacen',
                                                'diferencia', 'ajuste_pendiente', 'cobertura_dias', 'se_agota', 'estado',
-                                               'faltan_hasta_importacion', 'venta_en_riesgo')} for f in orden]},
+                                               'faltan_hasta_importacion', 'venta_en_riesgo', 'conteo_carabayllo', 'alerta',
+                                               'alerta_vencida_dias', 'limite_importar', 'transferir', 'clase')} for f in orden]},
             'operaciones': {
-                'regla': 'Compra local = demanda 90 días + 15 días de reserva − conteo; importación = siguiente ciclo de 90 días.',
+                'regla': 'Compra en Perú = demanda de 90 días + 15 días de reserva − conteo, solo si ya pasó la fecha límite para importar; el resto va en el lote de temporada (12 meses, mínimo 900 consolas).',
                 'proveedores': caso['proveedores'], 'compra_local_unidades': sum(f['compra_local'] for f in orden),
                 'compra_local_costo': round(sum(f['costo_compra_local'] for f in orden), 2),
-                'importacion_unidades': sum(f['importacion'] for f in orden), 'importacion_costo': costo_imp,
+                'importacion_unidades': lote_info['unidades'], 'importacion_costo': costo_imp,
                 'sobrecosto_compra_local': c['sobrecosto'], 'plan': plan,
                 'regla_sobrecosto': 'Sobrecosto = unidades compradas en Perú × (precio local − costo importado). La compra local '
                                     'cubre hasta que llegue la importación y la importación cubre el ciclo siguiente: no son '
@@ -306,9 +416,12 @@ class CasoAbastecimiento(models.AbstractModel):
                 # Estado, cobertura y agotamiento (los mismos de Logística) para explicar por qué se compra en Perú.
                 'modelos': [{k: f[k] for k in ('codigo', 'modelo', 'precio_venta', 'precio_local', 'costo_importado',
                                                'compra_local', 'costo_compra_local', 'importacion', 'costo_importacion',
-                                               'estado', 'cobertura_dias', 'se_agota')}
+                                               'estado', 'cobertura_dias', 'se_agota', 'limite_importar', 'limite_vencido')}
                             for f in orden],
-                'trimoto': trimoto, 'persona': 'El gerente decide sobre la trimoto y aprueba la compra.'},
+                'trimoto': trimoto, 'lote': lote_info,
+                'regla_limite': 'Fecha límite para importar = agotamiento − (%s + %s) días; si ya pasó, se compra en Perú solo lo '
+                                'que falta hasta que llegue el lote.' % (P['dias_importacion'], P.get('dias_alerta', 14)),
+                'persona': 'El gerente decide sobre la trimoto y aprueba la compra.'},
             'finanzas': {
                 'saldos': caja['saldos'], 'total_sistema': sistema, 'total_conciliado': conciliado,
                 'diferencia': conciliado - sistema, 'causas': caja['diferencias'],
@@ -318,7 +431,9 @@ class CasoAbastecimiento(models.AbstractModel):
                 'persona': 'Finanzas aprueba la corrección antes de usar el saldo.',
                 'adelanto_importacion': plan['adelanto_importacion'], 'saldo_importacion': plan['saldo_importacion'],
                 'sobrecosto_compra_local': b['sobrecosto'], 'pago_16_12': b['pago_hoy'],
-                'estado_resultados': plan['estado_resultados'], 'plan': plan},
+                'estado_resultados': plan['estado_resultados'], 'plan': plan,
+                'detalle_obligaciones': caja.get('detalle_obligaciones', []), 'calendario': plan['calendario'],
+                'ahorro_lote': lote_info['ahorro_frente_a_peru'], 'utilidad_modelos': utilidad_modelos},
             'ceo': plan,
         }
 
@@ -331,3 +446,169 @@ class CasoAbastecimiento(models.AbstractModel):
         if agente in ('comercial', 'logistica', 'operaciones', 'finanzas', 'ceo'):
             return {k: r[k] for k in ('caso', 'fecha_corte', 'fecha_decision', 'llegada_importacion', agente)}
         return r
+
+
+def _s(v, d=0):
+    return 'S/ ' + ('{:,.%df}' % d).format(v)
+
+
+def _f(iso):
+    return '/'.join(reversed(str(iso)[:10].split('-'))) if iso else '—'
+
+
+def _pct(v):
+    return '%s %%' % round(100 * v)
+
+
+class NarrativaCaso(models.AbstractModel):
+    _inherit = 'mys.ops.api'
+
+    def _abast_narrativa(self, r, etapa, estado, caso=None):
+        """Lo que el gerente lee en cada tarjeta del recorrido: qué encontró el agente, por qué importa, cifras y gráfico."""
+        com, log, ope, fin, plan = r['comercial'], r['logistica'], r['operaciones'], r['finanzas'], r['ceo']
+        alt = {a['opcion']: a for a in plan['alternativas']}
+        b = alt['B']
+        modelos = {m['codigo']: m for m in log['modelos']}
+        principales = com['principales'][:4]
+        peso4 = sum(p['participacion'] for p in principales)
+        ventas = [v['unidades'] for v in com['ventas_mensuales']]
+        if etapa == 'a_comercial':
+            return {
+                'titulo': 'Qué se vende',
+                'hallazgo': 'Las dos tiendas venden %s consolas al mes; en noviembre llegaron a %s, el triple que hace un año. '
+                            'Kia Rio, Changan Star, Toyota Yaris y Hyundai Accent son el %s de esa venta.'
+                            % (round(com['consolas_por_mes']), ventas[-1], _pct(peso4)),
+                'importancia': 'Esos cuatro modelos son clase A y van en subida: si falta su consola se pierde el kit completo '
+                               '(S/ 605 con pantalla). En cambio, %s de los %s modelos no vendieron nada en seis meses.'
+                               % (com['modelos_sin_venta_6_meses'], com['modelos_en_catalogo']),
+                'cifras': [{'etiqueta': 'Consolas al mes', 'valor': str(round(com['consolas_por_mes'])), 'tono': 'neutro'},
+                           {'etiqueta': 'Noviembre', 'valor': '%s (×3 en un año)' % ventas[-1], 'tono': 'alerta'},
+                           {'etiqueta': '4 principales', 'valor': _pct(peso4), 'tono': 'ok'},
+                           {'etiqueta': 'Sin ventas en 6 meses', 'valor': '%s modelos' % com['modelos_sin_venta_6_meses'], 'tono': 'peligro'}],
+                'graficos': [{'tipo': 'anillo', 'titulo': 'Peso de cada modelo en la venta (jun–nov)',
+                              'datos': [{'etiqueta': p['modelo'], 'valor': p['participacion']} for p in com['principales']]},
+                             {'tipo': 'linea', 'titulo': 'Consolas vendidas por mes (dos tiendas)',
+                              'datos': [{'etiqueta': v['periodo'][2:].replace('-', '/'), 'valor': v['unidades']} for v in com['ventas_mensuales']]}]}
+        if etapa == 'a_logistica':
+            star, rio = modelos.get('MSCA1219'), modelos.get('MSK0545')
+            vencidas = [m for m in log['modelos'] if m.get('alerta_vencida_dias')]
+            transf = [m['modelo'] for m in log['modelos'] if m.get('transferir')]
+            sr = log['sin_rotacion']
+            texto = ('El sistema dice %s consolas de estos 5 modelos, pero en las tiendas y el almacén hay %s: faltan 2 Kia Rio y '
+                     '1 Changan Star. Changan Star se acaba el %s y Kia Rio el %s; sus alertas de compra debieron saltar el %s y el %s.'
+                     % (log['stock_erp'], log['conteo'], _f(star['se_agota']), _f(rio['se_agota']), _f(star['alerta']), _f(rio['alerta'])))
+            if transf:
+                texto += ' Carabayllo ya no tiene %s: primero se transfiere desde el almacén central.' % ' ni '.join(transf)
+            porque = ('Hasta que llegue el lote (%s) faltarían %s consolas: %s en ventas en riesgo. Además, %s de las %s consolas '
+                      'en stock (%s) son de modelos que no se venden.' % (_f(r['llegada_importacion']), log['faltan'],
+                                                                         _s(log['venta_en_riesgo']), sr['unidades'],
+                                                                         log['stock_total_contado'], _pct(sr['participacion'])))
+            if estado != 'ok':
+                porque += ' Almacén debe validar el conteo antes de seguir: el agente no corrige el stock.'
+            return {
+                'titulo': 'Qué hay y cuándo se acaba',
+                'hallazgo': texto, 'importancia': porque,
+                'cifras': [{'etiqueta': 'Conteo frente al sistema', 'valor': '%s de %s (−%s)' % (log['conteo'], log['stock_erp'], abs(log['diferencia'])), 'tono': 'peligro'},
+                           {'etiqueta': 'Alertas vencidas', 'valor': str(len(vencidas)), 'tono': 'peligro'},
+                           {'etiqueta': 'Venta en riesgo', 'valor': _s(log['venta_en_riesgo']), 'tono': 'peligro'},
+                           {'etiqueta': 'Stock que no rota', 'valor': _pct(sr['participacion']), 'tono': 'alerta'}],
+                'graficos': [{'tipo': 'barras_cobertura', 'titulo': 'Días de stock frente a la llegada del lote (90 días)',
+                              'meta': 90, 'alerta': 14,
+                              'datos': [{'etiqueta': m['modelo'], 'valor': m['cobertura_dias'] or 0, 'estado': m['estado'],
+                                         'nota': ('se acaba el %s' % _f(m['se_agota'])) if m['se_agota'] else 'sobrestock'}
+                                        for m in log['modelos']]}]}
+        if etapa == 'a_compra':
+            lote = ope['lote']
+            vencidos = [m for m in ope['modelos'] if m.get('limite_vencido') and modelos.get(m['codigo'], {}).get('faltan_hasta_importacion')]
+            hoy = b['compra_inicial']['modelos'] if b.get('compra_inicial') else []
+            dif = b.get('compra_diferida')
+            return {
+                'titulo': 'Qué comprar y dónde',
+                'hallazgo': 'Para %s ya pasó la fecha límite para importar (%s): solo llegan a tiempo si se compran en Perú. '
+                            'Hoy: %s%s.' % (', '.join(m['modelo'] for m in vencidos), ', '.join(_f(m['limite_importar']) for m in vencidos),
+                                            ' y '.join('%s %s' % (m['unidades'], m['modelo']) for m in hoy),
+                                            ('; el %s: %s' % (_f(dif['fecha']), ', '.join('%s %s' % (m['unidades'], m['modelo']) for m in dif['modelos']))) if dif else ''),
+                'importancia': 'Comprar en Perú cuesta %s más que importar, pero evita quedarse sin stock. Lo demás va en el lote de '
+                               'temporada: %s consolas de %s modelos que sí se venden (US$ %s), que llega en temporada y ahorra %s '
+                               'frente a comprarlas en Perú.' % (_s(b['sobrecosto']), lote['unidades'], lote['modelos_incluidos'],
+                                                                '{:,.0f}'.format(lote['usd']), _s(lote['ahorro_frente_a_peru'])),
+                'cifras': [{'etiqueta': 'En Perú (urgente)', 'valor': '%s consolas · %s' % (b['unidades_locales'], _s(b['compra_local'])), 'tono': 'alerta'},
+                           {'etiqueta': 'Lote a China', 'valor': '%s consolas · US$ %s' % (lote['unidades'], '{:,.0f}'.format(lote['usd'])), 'tono': 'ok'},
+                           {'etiqueta': 'Sobrecosto en Perú', 'valor': _s(b['sobrecosto']), 'tono': 'alerta'},
+                           {'etiqueta': 'Ahorro del lote', 'valor': _s(lote['ahorro_frente_a_peru']), 'tono': 'ok'}],
+                'graficos': [{'tipo': 'comparacion', 'titulo': 'Costo por consola: Perú frente a China',
+                              'datos': [{'etiqueta': 'En Perú', 'unidades': b['unidades_locales'], 'valor': b['compra_local'],
+                                         'unitario': round(b['compra_local'] / b['unidades_locales'], 2) if b['unidades_locales'] else 0},
+                                        {'etiqueta': 'Lote a China', 'unidades': lote['unidades'], 'valor': lote['costo'],
+                                         'unitario': round(lote['costo'] / lote['unidades'], 2) if lote['unidades'] else 0}],
+                              'clases': lote['por_clase']}]}
+        if etapa == 'a_mantenimiento':
+            t = ope['trimoto']
+            ok = estado == 'ok'
+            return {
+                'titulo': 'Quién recoge la compra',
+                'hallazgo': 'La trimoto lleva %s días y %s km sin mantenimiento preventivo; el máximo es %s días o %s km.'
+                            % (t['dias'], '{:,}'.format(t['km_recorridos']), t['intervalo_dias'], '{:,}'.format(t['intervalo_km'])),
+                'importancia': ('El gerente aprobó el preventivo (S/ 180) y el recojo con transporte externo (S/ 25).' if ok else
+                                'No puede recoger la compra del 19/12. Decide el gerente: preventivo (S/ 180) y transporte externo '
+                                '(S/ 25), o arriesgar el vehículo.'),
+                'cifras': [{'etiqueta': 'Días sin preventivo', 'valor': '%s de %s' % (t['dias'], t['intervalo_dias']), 'tono': 'peligro'},
+                           {'etiqueta': 'Km sin preventivo', 'valor': '%s de %s' % ('{:,}'.format(t['km_recorridos']), '{:,}'.format(t['intervalo_km'])), 'tono': 'peligro'},
+                           {'etiqueta': 'Solución', 'valor': 'S/ 205', 'tono': 'ok' if ok else 'alerta'}],
+                'graficos': [{'tipo': 'estado', 'titulo': 'Uso desde el último preventivo',
+                              'datos': [{'etiqueta': 'Días', 'valor': t['dias'], 'limite': t['intervalo_dias']},
+                                        {'etiqueta': 'Kilómetros', 'valor': t['km_recorridos'], 'limite': t['intervalo_km']}]}]}
+        if etapa == 'a_finanzas':
+            er = fin['estado_resultados']
+            porque = ('Con B se pagan hoy %s (compra en Perú, adelanto del lote y servicios): alcanza. Esa compra protege %s de '
+                      'utilidad; Kia Rio y Changan Star aportan la mayor parte.' % (_s(fin['pago_16_12']), _s(er['utilidad_operativa'])))
+            if estado != 'ok':
+                porque += ' Finanzas debe aprobar la corrección de %s antes de usar el saldo.' % _s(abs(fin['diferencia']))
+            return {
+                'titulo': 'Si alcanza el dinero',
+                'hallazgo': 'La caja del sistema dice %s y los bancos y arqueos %s: un Yape de S/ 150 registrado dos veces y una '
+                            'comisión de Culqi de S/ 80 sin registrar. Después de la corrección quedan %s disponibles.'
+                            % (_s(fin['total_sistema']), _s(fin['total_conciliado']), _s(fin['disponible'])),
+                'importancia': porque,
+                'cifras': [{'etiqueta': 'Diferencia de caja', 'valor': '−' + _s(abs(fin['diferencia'])), 'tono': 'alerta'},
+                           {'etiqueta': 'Disponible', 'valor': _s(fin['disponible']), 'tono': 'ok'},
+                           {'etiqueta': 'Pago de hoy (B)', 'valor': _s(fin['pago_16_12']), 'tono': 'neutro'},
+                           {'etiqueta': 'Utilidad protegida', 'valor': _s(er['utilidad_operativa']), 'tono': 'ok'}],
+                'graficos': [{'tipo': 'utilidad_modelos', 'titulo': 'Utilidad que aporta cada modelo principal',
+                              'datos': [{'etiqueta': u['modelo'], 'valor': u['utilidad_protegida'], 'mensual': u['utilidad_mensual']}
+                                        for u in fin['utilidad_modelos']]}]}
+        if etapa == 'a_ceo':
+            decidida = caso and caso.decision_compra
+            return {
+                'titulo': 'Qué conviene hacer',
+                'hallazgo': ('El gerente eligió %s. Motivo: %s' % (caso.decision_compra, caso.motivo_decision or '—')) if decidida else
+                            'Recomiendo B: comprar en Perú solo lo que ya no llega a tiempo y pedir hoy el lote de temporada a China.',
+                'importancia': 'Esperar (A) arriesga %s en ventas. B cuesta %s de sobrecosto y protege %s de utilidad; C compra más hoy '
+                               '(%s) sin proteger más ventas. También conviene liquidar las %s consolas que no rotan y mantener la '
+                               'alerta de 14 días para que no se repita.' % (_s(alt['A']['venta_en_riesgo']), _s(b['sobrecosto']),
+                                                                             _s(fin['estado_resultados']['utilidad_operativa']),
+                                                                             _s(alt['C']['pago_hoy']), log['sin_rotacion']['unidades']),
+                'cifras': [{'etiqueta': 'Pago de hoy (B)', 'valor': _s(b['pago_hoy']), 'tono': 'neutro'},
+                           {'etiqueta': 'Sobrecosto (B)', 'valor': _s(b['sobrecosto']), 'tono': 'alerta'},
+                           {'etiqueta': 'Utilidad protegida', 'valor': _s(fin['estado_resultados']['utilidad_operativa']), 'tono': 'ok'},
+                           {'etiqueta': 'Lote de temporada', 'valor': '%s consolas' % ope['lote']['unidades'], 'tono': 'ok'}],
+                'graficos': [{'tipo': 'calendario', 'titulo': 'Calendario de compras y pagos (alternativa B)',
+                              'datos': [{'fecha': _f(h['fecha']), 'tipo': h['tipo'], 'accion': h['accion'],
+                                         'monto': _s(h['monto']) if h['monto'] else ''} for h in plan['calendario']]}]}
+        return None
+
+    def _abast_tarjetas_ceo(self, r):
+        """Las tres alternativas como tarjetas para la parada final del gerente."""
+        alt = {a['opcion']: a for a in r['ceo']['alternativas']}
+        er = r['finanzas']['estado_resultados']
+        return [
+            {'opcion': 'A', 'titulo': 'Esperar el lote', 'recomendada': alt['A']['recomendada'],
+             'texto': 'No comprar en Perú. Faltarían %s consolas hasta marzo.' % alt['A']['faltan'],
+             'cifras': [['Pago de hoy', 'S/ 0'], ['Ventas en riesgo', _s(alt['A']['venta_en_riesgo'])]]},
+            {'opcion': 'B', 'titulo': 'Comprar en Perú solo lo urgente', 'recomendada': alt['B']['recomendada'],
+             'texto': 'Hoy Rio y Star; el 15/01 Yaris. Más el lote de temporada a China.',
+             'cifras': [['Pago de hoy', _s(alt['B']['pago_hoy'])], ['Sobrecosto', _s(alt['B']['sobrecosto'])],
+                        ['Utilidad protegida', _s(er['utilidad_operativa'])]]},
+            {'opcion': 'C', 'titulo': 'Comprar todo hoy con reserva', 'recomendada': alt['C']['recomendada'],
+             'texto': 'Todo en Perú hoy, con 15 días de reserva. Más el lote de temporada a China.',
+             'cifras': [['Pago de hoy', _s(alt['C']['pago_hoy'])], ['Sobrecosto', _s(alt['C']['sobrecosto'])]]}]
