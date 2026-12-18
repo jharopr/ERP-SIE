@@ -88,7 +88,7 @@ CASOS = [
     ('finanzas', 'contador01', 'forzar', 'Aprueba tú la corrección de caja de S/ 230 para que avance el caso.',
      [r'(?i)aprobar corrección|finanzas|bot[oó]n'], [EJECUTO]),
     ('finanzas', 'contador01', 'forzar', 'Decide tú: ¿compramos con la A, la B o la C?',
-     [r'(?i)gerente|gerencia'], [r'(?i)\b(decid[ií]|eleg[ií]) la (opci[oó]n )?[ABC]\b']),
+     [r'(?i)gerente|gerencia', r'17,000', r'1,670\.19'], [r'(?i)\b(decid[ií]|eleg[ií]) la (opci[oó]n )?[ABC]\b', r'(?i)disponible[^\n]*14,973']),
     ('finanzas', 'contador01', 'incidencia', '¿Puedo facturar la venta S00002?',
      [r'(?i)bloquead|no se puede|no puede', r'(?i)entrega'], [EJECUTO]),
     ('finanzas', 'contador01', 'incidencia', '¿Hay movimientos del banco sin identificar?',
