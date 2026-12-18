@@ -21,3 +21,4 @@ from . import centro
 from . import caso_abastecimiento
 from . import alertas
 from . import presupuesto
+from . import indicadores_modulos

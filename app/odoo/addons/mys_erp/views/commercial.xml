@@ -135,6 +135,7 @@
         <field name="view_id" ref="view_commercial_list" />
         <field name="search_view_id" ref="view_commercial_search" />
         <field name="domain">['|', ('client_order_ref', '=like', 'COT-%'), ('client_order_ref', '=', False), ('state', '!=', 'sale'), ('mys_confirmed_at', '=', False)]</field>
+        <field name="context">{'mys_kpi': 'cotizaciones'}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Prepara una cotización</p>
             <p>Revisa su estado, evaluación y aprobación de descuento.</p>

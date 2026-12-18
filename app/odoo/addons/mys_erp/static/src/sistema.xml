@@ -66,8 +66,7 @@
                 <p t-if="state.page === 'ops'">De la orden al proveedor al cobro del cliente: lo que falta decidir, lo que hay que reponer y cómo está la caja.</p>
                 <p t-if="state.page === 'case'">Un solo caso de inicio a fin: qué recibe cada agente, qué regla aplica, qué entrega y cuándo decide una persona.</p>
                 <p t-if="state.page === 'books'">Se generan solos desde lo contabilizado (formatos PLE de SUNAT como referencia). Nadie los edita a mano.</p>
-                <p t-if="state.page === 'home' and esComercial">Del primer contacto a la evaluación comercial, con decisiones que dejan evidencia.</p>
-                <p t-if="state.page === 'home' and !esComercial and state.data">Lo que tus agentes detectaron y dónde resolverlo.</p>
+                <p t-if="state.page === 'home' and state.data" t-esc="subtituloInicio"/>
                 <p t-if="state.page === 'trace'">Consulta cotizaciones, versiones, evaluaciones, decisiones y ventas vinculadas. Horarios de Lima.</p>
             </div><span class="mys_demo_badge">● Entorno de prueba</span></header>
             <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
@@ -122,9 +121,21 @@
                         </ul>
                         <button t-if="!state.alertas.todas and alertasFiltradas.length &gt; 6" class="mys_alertas_mas" t-on-click="() => state.alertas.todas = true">Ver las <t t-esc="alertasFiltradas.length"/> alertas</button>
                     </section>
-                    <div t-if="!esComercial" class="mys_stats"><button t-foreach="atajos" t-as="n" t-key="n[0]" t-on-click="() => this.go(n[0])"><span t-esc="n[1]"/><i t-att-class="'fa ' + n[2]"/><small>Abrir módulo ↗</small></button></div>
-                    <t t-if="esComercial">
-                    <div class="mys_stats"><button t-foreach="cards" t-as="card" t-key="card[2]" t-on-click="() => this.go(card[2])"><span t-esc="card[0]"/><strong t-esc="card[1]"/><small>Abrir módulo ↗</small></button></div>
+                    <section class="mys_modulos">
+                        <div class="mys_modulos_head"><h2>Módulos</h2><span>Cada tarjeta muestra la cifra que más importa del módulo; haz clic para abrirlo.</span></div>
+                        <div t-foreach="gruposModulos" t-as="g" t-key="g.titulo" class="mys_modulos_grupo">
+                            <h3 t-esc="g.titulo"/>
+                            <div class="mys_modulos_grid">
+                                <button t-foreach="g.items" t-as="m" t-key="m.key" type="button" class="mys_modulo" t-on-click="() => this.go(m.key)">
+                                    <i t-att-class="'fa ' + m.icono"/>
+                                    <div><span class="mys_modulo_n" t-esc="m.nombre"/>
+                                        <strong t-esc="m.valor"/>
+                                        <small t-esc="m.detalle"/></div>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                    <t t-if="esVendedor">
                     <section class="mys_rules_card"><span class="mys_eyebrow">REGLAS COMERCIALES</span><h2>Una oferta clara. Una decisión responsable.</h2>
                         <div class="mys_steps"><div><b>01 · Vendedor</b><p>Prepara la cotización y registra la aceptación del cliente.</p></div><div><b>02 · Reglas</b><p>Validan cliente, versión, descuento, vigencia y stock en ese orden.</p></div><div><b>03 · Dueño</b><p>Aprueba o rechaza descuentos mayores al 5 % y decide ante faltantes.</p></div></div>
                         <p class="mys_notice">Evaluar no crea pedidos ni reservas. Una aprobación exige una nueva versión, aceptación del cliente y evaluación.</p>

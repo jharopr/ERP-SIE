@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Se carga al final: todas las listas del módulo muestran 20 registros por página. -->
+    <function model="mys.indicadores" name="_mys_paginar"/>
+</odoo>
