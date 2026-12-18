@@ -146,17 +146,15 @@ class CasoAbastecimiento(models.AbstractModel):
         hitos = []
         ini = b.get('compra_inicial')
         if ini:
-            hitos.append({'fecha': ini['fecha'], 'tipo': 'peru', 'accion': 'Comprar en Perú: ' + ', '.join(
-                '%s %s' % (m['unidades'], m['modelo']) for m in ini['modelos']), 'monto': ini['costo']})
+            hitos.append({'fecha': ini['fecha'], 'tipo': 'peru', 'accion': 'Comprar en Perú ' + _consolas(ini['modelos']), 'monto': ini['costo']})
         hitos.append({'fecha': f['decision'], 'tipo': 'china', 'accion': 'Pedir el lote de temporada a China: %s consolas '
                       '(20 %% de adelanto)' % lote['unidades'], 'monto': plan['adelanto_importacion']})
         dif = b.get('compra_diferida')
         if dif:
-            hitos.append({'fecha': dif['fecha'], 'tipo': 'peru', 'accion': 'Comprar en Perú: ' + ', '.join(
-                '%s %s' % (m['unidades'], m['modelo']) for m in dif['modelos']), 'monto': dif['costo']})
+            hitos.append({'fecha': dif['fecha'], 'tipo': 'peru', 'accion': 'Comprar en Perú ' + _consolas(dif['modelos']), 'monto': dif['costo']})
         for m in filas:
             if m['estado'] == 'al límite' and m.get('alerta'):
-                hitos.append({'fecha': m['alerta'], 'tipo': 'revision', 'accion': 'Revisar %s: si el lote se retrasa, comprar en Perú'
+                hitos.append({'fecha': m['alerta'], 'tipo': 'revision', 'accion': 'Revisar las consolas para %s: si el lote se retrasa, comprar en Perú'
                               % m['modelo'], 'monto': 0})
         hitos.append({'fecha': plan.get('fecha_saldo') or f.get('saldo_importacion'), 'tipo': 'pago',
                       'accion': 'Pagar el saldo del lote (80 %)', 'monto': plan['saldo_importacion']})
@@ -452,6 +450,13 @@ def _s(v, d=0):
     return 'S/ ' + ('{:,.%df}' % d).format(v)
 
 
+def _consolas(modelos):
+    """«48 consolas para Kia Rio 2017 y 39 para Changan Star»: el producto y el modelo de auto de cada compra."""
+    partes = [('%s consolas para %s' if not k else '%s para %s') % (m['unidades'], m['modelo'])
+              for k, m in enumerate(x for x in modelos if x['unidades'])]
+    return partes[0] if len(partes) == 1 else ', '.join(partes[:-1]) + ' y ' + partes[-1] if partes else ''
+
+
 def _f(iso):
     return '/'.join(reversed(str(iso)[:10].split('-'))) if iso else '—'
 
@@ -494,21 +499,27 @@ class NarrativaCaso(models.AbstractModel):
             vencidas = [m for m in log['modelos'] if m.get('alerta_vencida_dias')]
             transf = [m['modelo'] for m in log['modelos'] if m.get('transferir')]
             sr = log['sin_rotacion']
-            texto = ('El sistema dice %s consolas de estos 5 modelos, pero en las tiendas y el almacén hay %s: faltan 2 Kia Rio y '
-                     '1 Changan Star. Changan Star se acaba el %s y Kia Rio el %s; sus alertas de compra debieron saltar el %s y el %s.'
-                     % (log['stock_erp'], log['conteo'], _f(star['se_agota']), _f(rio['se_agota']), _f(star['alerta']), _f(rio['alerta'])))
+            faltantes = ' y '.join('%s %s' % (abs(m['diferencia']), m['modelo'])
+                                   for m in log['modelos'] if m['diferencia'] < 0)
+            texto = ('Alerta: en el kárdex hay un conteo físico de %s consolas que todavía no se aprueba, frente a %s en el sistema'
+                     % (log['conteo'], log['stock_erp']))
+            texto += (' (faltan %s).' % faltantes) if faltantes else '.'
+            texto += (' Esta diferencia debió marcarse cuando se registró el conteo, antes de que el sistema siguiera '
+                      'calculando compras con %s.' % log['stock_erp'])
+            texto += (' Con lo contado, Changan Star se acaba el %s y Kia Rio el %s; sus alertas de compra debieron saltar el %s y el %s.'
+                      % (_f(star['se_agota']), _f(rio['se_agota']), _f(star['alerta']), _f(rio['alerta'])))
             if transf:
                 texto += ' Carabayllo ya no tiene %s: primero se transfiere desde el almacén central.' % ' ni '.join(transf)
             porque = ('Hasta que llegue el lote (%s) faltarían %s consolas: %s en ventas en riesgo. Además, %s de las %s consolas '
                       'en stock (%s) son de modelos que no se venden.' % (_f(r['llegada_importacion']), log['faltan'],
                                                                          _s(log['venta_en_riesgo']), sr['unidades'],
                                                                          log['stock_total_contado'], _pct(sr['participacion'])))
-            if estado != 'ok':
-                porque += ' Almacén debe validar el conteo antes de seguir: el agente no corrige el stock.'
+            porque += (' El agente sugiere que almacén valide si el conteo físico es correcto y apruebe el ajuste en el kárdex: '
+                       'el agente no corrige el stock.')
             return {
                 'titulo': 'Qué hay y cuándo se acaba',
                 'hallazgo': texto, 'importancia': porque,
-                'cifras': [{'etiqueta': 'Conteo frente al sistema', 'valor': '%s de %s (−%s)' % (log['conteo'], log['stock_erp'], abs(log['diferencia'])), 'tono': 'peligro'},
+                'cifras': [{'etiqueta': 'Conteo físico sin aprobar', 'valor': '%s vs %s (−%s)' % (log['conteo'], log['stock_erp'], abs(log['diferencia'])), 'tono': 'peligro'},
                            {'etiqueta': 'Alertas vencidas', 'valor': str(len(vencidas)), 'tono': 'peligro'},
                            {'etiqueta': 'Venta en riesgo', 'valor': _s(log['venta_en_riesgo']), 'tono': 'peligro'},
                            {'etiqueta': 'Stock que no rota', 'valor': _pct(sr['participacion']), 'tono': 'alerta'}],
@@ -605,17 +616,11 @@ class NarrativaCaso(models.AbstractModel):
         er = r['finanzas']['estado_resultados']
         lote = r['operaciones']['lote']
 
-        def consolas(compra):
-            """«48 consolas para Kia Rio 2017 y 39 para Changan Star»: el producto y el modelo de auto de cada compra."""
-            partes = [('%s consolas para %s' if not k else '%s para %s') % (m['unidades'], m['modelo'])
-                      for k, m in enumerate(x for x in compra['modelos'] if x['unidades'])]
-            return partes[0] if len(partes) == 1 else ', '.join(partes[:-1]) + ' y ' + partes[-1]
-
         def compras(a):
             lineas = []
             for c in (a.get('compra_inicial'), a.get('compra_diferida')):
                 if c and c['unidades']:
-                    lineas.append('%s · Perú: %s (%s)' % (_f(c['fecha']), consolas(c), _s(c['costo'])))
+                    lineas.append('%s · Perú: %s (%s)' % (_f(c['fecha']), _consolas(c['modelos']), _s(c['costo'])))
             return lineas
 
         china = 'Lote a China: %s consolas de %s modelos que se venden, llega el %s' % (
