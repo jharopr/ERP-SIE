@@ -43,7 +43,7 @@
     </record>
     <record id="action_excepciones" model="ir.actions.act_window">
         <field name="name">Excepciones y decisiones</field><field name="res_model">mys.excepcion.operativa</field>
-        <field name="view_mode">list,form</field><field name="context">{'search_default_abiertas': 1}</field>
+        <field name="view_mode">list,form</field><field name="context">{'search_default_abiertas': 1, 'mys_kpi': 'excepciones'}</field>
     </record>
     <record id="view_excepcion_search" model="ir.ui.view">
         <field name="name">mys.excepcion.search</field><field name="model">mys.excepcion.operativa</field>
@@ -123,6 +123,7 @@
     </record>
     <record id="action_compras_mys" model="ir.actions.act_window">
         <field name="name">Órdenes de compra</field><field name="res_model">purchase.order</field><field name="view_mode">list,form</field>
+        <field name="context">{'mys_kpi': 'compras'}</field>
     </record>
 
     <!-- =================== Almacén =================== -->
@@ -170,17 +171,21 @@
     <record id="view_productos_abc_list" model="ir.ui.view">
         <field name="name">product.product.abc</field><field name="model">product.product</field>
         <field name="arch" type="xml">
-            <list create="0" decoration-bf="mys_clase_abc == 'A'">
+            <list create="0" decoration-bf="mys_clase_abc == 'A'" default_order="mys_clase_abc, mys_valor_vendido_90 desc, default_code">
                 <header><button name="action_mys_slotting" type="object" string="Recalcular ABC y ubicaciones" class="btn-primary" display="always"/></header>
-                <field name="default_code"/><field name="name"/><field name="mys_clase_abc" widget="badge"/><field name="mys_codigo_ubicacion"/>
-                <field name="mys_valor_vendido_90"/><field name="qty_available" string="Stock"/><field name="mys_dias_salida"/>
-                <field name="mys_antiguedad_dias"/><field name="mys_ultimo_ingreso" optional="hide"/><field name="weight" optional="hide"/><field name="volume" optional="hide"/>
+                <field name="default_code" string="Código"/><field name="name" string="Producto"/>
+                <field name="mys_clase_abc" string="ABC" widget="badge" decoration-success="mys_clase_abc == 'A'" decoration-info="mys_clase_abc == 'B'"/>
+                <field name="mys_codigo_ubicacion" string="Ubicación"/>
+                <field name="mys_valor_vendido_90" string="Ventas 90 d"/><field name="qty_available" string="Stock"/>
+                <field name="mys_dias_salida" string="Salida (d)"/>
+                <field name="mys_antiguedad_dias" string="Antigüedad (d)"/><field name="mys_ultimo_ingreso" optional="hide"/><field name="weight" optional="hide"/><field name="volume" optional="hide"/>
             </list>
         </field>
     </record>
     <record id="action_productos_abc" model="ir.actions.act_window">
         <field name="name">Rotación, ABC y ubicación</field><field name="res_model">product.product</field><field name="view_mode">list</field>
         <field name="view_id" ref="view_productos_abc_list"/><field name="domain">[('is_storable', '=', True)]</field>
+        <field name="search_view_id" ref="view_productos_abc_search"/><field name="context">{'mys_kpi': 'almacen'}</field>
     </record>
 
     <!-- =================== Despacho =================== -->
@@ -277,7 +282,7 @@
     </record>
     <record id="action_reposicion" model="ir.actions.act_window">
         <field name="name">Reposición inteligente</field><field name="res_model">mys.reposicion.linea</field><field name="view_mode">list</field>
-        <field name="context">{'search_default_pedir': 1}</field>
+        <field name="context">{'search_default_pedir': 1, 'mys_kpi': 'reposicion'}</field>
     </record>
     <record id="view_modelo_form" model="ir.ui.view">
         <field name="name">mys.modelo.form</field><field name="model">mys.modelo.conversion</field>
@@ -296,7 +301,7 @@
     <!-- =================== Finanzas =================== -->
     <record id="action_facturas_clientes" model="ir.actions.act_window">
         <field name="name">Facturas y boletas emitidas</field><field name="res_model">account.move</field><field name="view_mode">list,form</field>
-        <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund'))]</field><field name="context">{'default_move_type': 'out_invoice'}</field>
+        <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund'))]</field><field name="context">{'default_move_type': 'out_invoice', 'mys_kpi': 'facturas'}</field>
     </record>
     <record id="action_facturas_proveedor" model="ir.actions.act_window">
         <field name="name">Facturas de proveedores</field><field name="res_model">account.move</field><field name="view_mode">list,form</field>

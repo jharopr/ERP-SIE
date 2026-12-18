@@ -69,7 +69,7 @@ export class MysSidebar extends Component {
     async go(item) {
         this.env.bus.trigger('MYS:NAVIGATE', item[0]);
         this.state.mobile = false;
-        await this.action.doAction(item[3]);
+        await this.action.doAction(item[3], {clearBreadcrumbs: true});
     }
 }
 
@@ -118,7 +118,26 @@ export class MysWorkspace extends Component {
     estadoIcono(e) { return {bien: 'fa-check-circle', atencion: 'fa-exclamation-triangle', critico: 'fa-exclamation-circle'}[e] || ''; }
     // ---- Alertas de los agentes: resumen en la Vista general; «Resolver» lleva a donde se ejecuta la acción.
     get esComercial() { return COM.includes(this.state.data?.role); }
-    get atajos() { return NAV.filter(n => !['home', 'centro'].includes(n[0]) && n[4].includes(this.state.data?.role)); }
+    get esVendedor() { return this.state.data?.role === 'VENTAS'; }
+    get subtituloInicio() {
+        return {GERENCIA: 'Indicadores de todas las áreas, las alertas de tus agentes y el acceso a cada módulo.',
+            VENTAS: 'Del primer contacto a la evaluación comercial, con decisiones que dejan evidencia.'}[this.state.data?.role]
+            || 'Tus indicadores, lo que tus agentes detectaron y dónde resolverlo.';
+    }
+    // Tarjetas de acceso agrupadas como el menú lateral, con la cifra clave de cada módulo.
+    get gruposModulos() {
+        const rol = this.state.data?.role, resumen = this.state.data?.modulos || {};
+        const grupos = [];
+        let titulo = '';
+        for (const n of NAV) {
+            if (n[5]) { titulo = n[5].charAt(0) + n[5].slice(1).toLowerCase(); }
+            if (['home', 'centro'].includes(n[0]) || !n[4].includes(rol)) { continue; }
+            if (!grupos.length || grupos[grupos.length - 1].titulo !== titulo) { grupos.push({titulo, items: []}); }
+            const r = resumen[n[0]] || {};
+            grupos[grupos.length - 1].items.push({key: n[0], nombre: n[1], icono: n[2], valor: r.valor ?? '—', detalle: r.detalle || 'Abrir módulo'});
+        }
+        return grupos;
+    }
     async cargarAlertas() {
         try {
             const r = await this.orm.call('mys.alerta', 'panel', []);
@@ -170,13 +189,7 @@ export class MysWorkspace extends Component {
         this.env.bus.trigger('MYS:ALERTAS', resumen);
     }
     historialAlertas() { return this.action.doAction('mys_erp.action_alertas'); }
-    get cards() {
-        const c = this.state.data?.counts || {};
-        return [['Contactos', c.contacts, 'contacts'], ['Leads', c.leads, 'leads'],
-            ['Oportunidades', c.opportunities, 'crm'], ['Productos de catálogo', c.products, 'catalog'],
-            ['Cotizaciones', c.quotes, 'quotes'], ['Ventas', c.sales || 0, 'sales'], ['Por decidir', c.decisions, 'decisions']];
-    }
-    go(key) { this.env.bus.trigger('MYS:NAVIGATE', key); return this.action.doAction(NAV.find(n => n[0] === key)[3]); }
+    go(key) { this.env.bus.trigger('MYS:NAVIGATE', key); return this.action.doAction(NAV.find(n => n[0] === key)[3], {clearBreadcrumbs: true}); }
     async cargarCaso(id) {
         try {
             this.state.caso = await rpc('/mys/caso', {caso_id: id ? Number(id) : (this.state.caso?.caso?.id || null)});

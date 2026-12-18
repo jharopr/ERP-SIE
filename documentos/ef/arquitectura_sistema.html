@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Arquitectura · MYS Hermanos · G7</title>
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  svg { display: block; font-family: "Segoe UI", Arial, sans-serif; }
+  .t  { fill: #1f2933; }
+  .s  { fill: #52606d; }
+  .h  { font-weight: 700; }
+</style>
+</head>
+<body>
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52606d"/>
+    </marker>
+    <marker id="flv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7246a5"/>
+    </marker>
+  </defs>
+
+  <!-- Título -->
+  <text x="40" y="48" class="t h" font-size="26">Arquitectura del sistema · Importaciones MYS Hermanos S.A.C.</text>
+  <text x="40" y="74" class="s" font-size="15">GE703 · Grupo 7 · ERP Odoo 18 con agentes de IA en n8n · todos los servicios corren en Docker Compose</text>
+
+  <!-- Contenedor Docker -->
+  <rect x="250" y="96" width="1080" height="738" rx="14" fill="#f7f9fb" stroke="#9aa5b1" stroke-dasharray="6 5"/>
+  <text x="268" y="120" class="s h" font-size="13">DOCKER COMPOSE · red interna</text>
+
+  <!-- ============ Usuarios ============ -->
+  <text x="40" y="128" class="t h" font-size="15">Usuarios por rol</text>
+  <g font-size="13">
+    <rect x="40" y="142" width="180" height="40" rx="8" fill="#fff" stroke="#cbd2d9"/><text x="54" y="167" class="t">Gerente · gerente</text>
+    <rect x="40" y="192" width="180" height="40" rx="8" fill="#fff" stroke="#cbd2d9"/><text x="54" y="217" class="t">Ventas · vendedor01</text>
+    <rect x="40" y="242" width="180" height="40" rx="8" fill="#fff" stroke="#cbd2d9"/><text x="54" y="267" class="t">Compras · compras01</text>
+    <rect x="40" y="292" width="180" height="40" rx="8" fill="#fff" stroke="#cbd2d9"/><text x="54" y="317" class="t">Almacén · almacen01</text>
+    <rect x="40" y="342" width="180" height="40" rx="8" fill="#fff" stroke="#cbd2d9"/><text x="54" y="367" class="t">Finanzas · contador01</text>
+  </g>
+  <text x="40" y="408" class="s" font-size="12">Entran solo por Odoo;</text>
+  <text x="40" y="424" class="s" font-size="12">cada rol ve sus módulos,</text>
+  <text x="40" y="440" class="s" font-size="12">su agente y sus alertas.</text>
+
+  <!-- ============ nginx ============ -->
+  <rect x="272" y="222" width="160" height="84" rx="10" fill="#fff" stroke="#52606d" stroke-width="1.5"/>
+  <text x="286" y="250" class="t h" font-size="15">web · nginx</text>
+  <text x="286" y="272" class="s" font-size="13">Entrada única</text>
+  <text x="286" y="292" class="s" font-size="13">localhost:8088</text>
+  <line x1="222" y1="262" x2="268" y2="262" stroke="#52606d" stroke-width="2" marker-end="url(#fl)"/>
+  <text x="226" y="252" class="s" font-size="11">HTTP</text>
+
+  <!-- ============ Odoo ============ -->
+  <rect x="470" y="136" width="470" height="520" rx="12" fill="#ffffff" stroke="#714b67" stroke-width="2"/>
+  <rect x="470" y="136" width="470" height="44" rx="12" fill="#714b67"/>
+  <rect x="470" y="160" width="470" height="20" fill="#714b67"/>
+  <text x="488" y="164" fill="#fff" class="h" font-size="17">Odoo 18 · addon mys_erp · :8069</text>
+  <line x1="434" y1="264" x2="466" y2="264" stroke="#52606d" stroke-width="2" marker-end="url(#fl)"/>
+
+  <text x="488" y="206" class="s h" font-size="12">PROCESOS DEL ERP (registran las transacciones)</text>
+  <g font-size="13">
+    <rect x="488" y="216" width="208" height="52" rx="8" fill="#eaf2fb" stroke="#2f6fb5"/>
+    <text x="500" y="238" class="t h">Comercial</text><text x="500" y="257" class="s" font-size="12">CRM, cotizaciones, ventas</text>
+    <rect x="714" y="216" width="208" height="52" rx="8" fill="#fdf1e6" stroke="#c46a12"/>
+    <text x="726" y="238" class="t h">Compras y reposición</text><text x="726" y="257" class="s" font-size="12">órdenes, 3 vías, proveedores</text>
+    <rect x="488" y="278" width="208" height="52" rx="8" fill="#e9f6ee" stroke="#2e8b57"/>
+    <text x="500" y="300" class="t h">Inventario y despachos</text><text x="500" y="319" class="s" font-size="12">stock, conteos, rutas</text>
+    <rect x="714" y="278" width="208" height="52" rx="8" fill="#f2ecf8" stroke="#7246a5"/>
+    <text x="726" y="300" class="t h">Finanzas</text><text x="726" y="319" class="s" font-size="12">facturas, bancos, presupuesto</text>
+    <rect x="488" y="340" width="208" height="52" rx="8" fill="#fdf1e6" stroke="#c46a12"/>
+    <text x="500" y="362" class="t h">Mantenimiento</text><text x="500" y="381" class="s" font-size="12">trimoto: 180 días o 1,500 km</text>
+    <rect x="714" y="340" width="208" height="52" rx="8" fill="#f5f7fa" stroke="#9aa5b1"/>
+    <text x="726" y="362" class="t h">Excepciones</text><text x="726" y="381" class="s" font-size="12">las aprueba el gerente</text>
+  </g>
+
+  <text x="488" y="420" class="s h" font-size="12">COORDINACIÓN Y LECTURA</text>
+  <rect x="488" y="430" width="434" height="62" rx="8" fill="#fff8e1" stroke="#b7791f" stroke-width="1.5"/>
+  <text x="500" y="453" class="t h" font-size="14">Orquestador (mys.caso) · reglas fijas</text>
+  <text x="500" y="475" class="s" font-size="12">Ruta W4 → W8 → W6 → W9 → W7 · registra cada paso · espera a las personas</text>
+  <g font-size="13">
+    <rect x="488" y="502" width="208" height="62" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="500" y="525" class="t h">Centro de Agentes IA</text><text x="500" y="545" class="s" font-size="12">chat por rol, Vista general,</text><text x="500" y="560" class="s" font-size="12">alertas internas (cron)</text>
+    <rect x="714" y="502" width="208" height="62" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="726" y="525" class="t h">API de lectura</text><text x="726" y="545" class="s" font-size="12">mys.ops.api · calcula las</text><text x="726" y="560" class="s" font-size="12">cifras del caso y de cada área</text>
+  </g>
+  <text x="488" y="596" class="s" font-size="12">Las personas aprueban, compran, ajustan stock y concilian;</text>
+  <text x="488" y="614" class="s" font-size="12">el orquestador y los agentes no escriben esas decisiones.</text>
+
+  <!-- ============ PostgreSQL ============ -->
+  <rect x="560" y="700" width="290" height="70" rx="10" fill="#fff" stroke="#336791" stroke-width="1.5"/>
+  <text x="578" y="728" class="t h" font-size="15">PostgreSQL 16 · db</text>
+  <text x="578" y="750" class="s" font-size="13">base mys_demo (datos del ERP)</text>
+  <line x1="705" y1="660" x2="705" y2="696" stroke="#52606d" stroke-width="2" marker-start="url(#fl)" marker-end="url(#fl)"/>
+
+  <!-- ============ Mailpit ============ -->
+  <rect x="272" y="700" width="200" height="70" rx="10" fill="#fff" stroke="#9aa5b1"/>
+  <text x="290" y="728" class="t h" font-size="15">mailpit</text>
+  <text x="290" y="750" class="s" font-size="13">correo de prueba :8025</text>
+  <path d="M520 656 L520 735 L476 735" fill="none" stroke="#9aa5b1" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#fl)"/>
+
+  <!-- ============ n8n ============ -->
+  <rect x="1010" y="136" width="300" height="430" rx="12" fill="#ffffff" stroke="#ea4b71" stroke-width="2"/>
+  <rect x="1010" y="136" width="300" height="44" rx="12" fill="#ea4b71"/>
+  <rect x="1010" y="160" width="300" height="20" fill="#ea4b71"/>
+  <text x="1028" y="164" fill="#fff" class="h" font-size="17">n8n · agentes de IA · :5678</text>
+  <g font-size="13">
+    <rect x="1028" y="196" width="264" height="50" rx="8" fill="#eaf2fb" stroke="#2f6fb5"/>
+    <text x="1040" y="217" class="t h">W4 · Comercial</text><text x="1040" y="235" class="s" font-size="12">demanda, rotación, clientes</text>
+    <rect x="1028" y="254" width="264" height="50" rx="8" fill="#e9f6ee" stroke="#2e8b57"/>
+    <text x="1040" y="275" class="t h">W8 · Logística</text><text x="1040" y="293" class="s" font-size="12">conteo, cobertura, despachos</text>
+    <rect x="1028" y="312" width="264" height="50" rx="8" fill="#fdf1e6" stroke="#c46a12"/>
+    <text x="1040" y="333" class="t h">W6 · Operaciones</text><text x="1040" y="351" class="s" font-size="12">compras, reposición, trimoto</text>
+    <rect x="1028" y="370" width="264" height="50" rx="8" fill="#f2ecf8" stroke="#7246a5"/>
+    <text x="1040" y="391" class="t h">W9 · Finanzas</text><text x="1040" y="409" class="s" font-size="12">caja, margen, asientos, presupuesto</text>
+    <rect x="1028" y="428" width="264" height="50" rx="8" fill="#fff8e1" stroke="#b7791f"/>
+    <text x="1040" y="449" class="t h">W7 · CEO</text><text x="1040" y="467" class="s" font-size="12">alternativas A, B y C</text>
+  </g>
+  <text x="1028" y="502" class="s" font-size="12">Cada agente: modelo de lenguaje + memoria de</text>
+  <text x="1028" y="519" class="s" font-size="12">10 mensajes + herramientas HTTP de solo lectura.</text>
+  <text x="1028" y="541" class="s" font-size="12">W1–W3 y W5: versiones de PC anteriores.</text>
+
+  <!-- Odoo → n8n -->
+  <line x1="942" y1="530" x2="1006" y2="530" stroke="#7246a5" stroke-width="2" marker-end="url(#flv)"/>
+  <text x="944" y="586" class="s" font-size="11">webhook con secreto</text>
+  <text x="944" y="600" class="s" font-size="11">+ contexto firmado</text>
+  <text x="944" y="614" class="s" font-size="11">del usuario y rol</text>
+  <line x1="1006" y1="548" x2="942" y2="548" stroke="#7246a5" stroke-width="2" marker-end="url(#flv)" stroke-dasharray="5 4"/>
+  <text x="948" y="568" class="s" font-size="11">respuesta</text>
+
+  <!-- ============ Gemini (externo) ============ -->
+  <rect x="1370" y="200" width="200" height="96" rx="10" fill="#fff" stroke="#4285f4" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="1386" y="228" class="t h" font-size="15">Google Gemini</text>
+  <text x="1386" y="250" class="s" font-size="13">gemini-3.5-flash-lite</text>
+  <text x="1386" y="272" class="s" font-size="12">servicio externo (API)</text>
+  <line x1="1312" y1="248" x2="1366" y2="248" stroke="#52606d" stroke-width="2" marker-start="url(#fl)" marker-end="url(#fl)"/>
+  <text x="1372" y="320" class="s" font-size="12">Razona y redacta;</text>
+  <text x="1372" y="337" class="s" font-size="12">las cifras salen siempre</text>
+  <text x="1372" y="354" class="s" font-size="12">de las herramientas.</text>
+
+  <!-- ============ Compuerta ============ -->
+  <rect x="1010" y="640" width="300" height="130" rx="12" fill="#ffffff" stroke="#009688" stroke-width="2"/>
+  <rect x="1010" y="640" width="300" height="40" rx="12" fill="#009688"/>
+  <rect x="1010" y="662" width="300" height="18" fill="#009688"/>
+  <text x="1028" y="666" fill="#fff" class="h" font-size="16">Compuerta · FastAPI · :8000</text>
+  <text x="1028" y="704" class="s" font-size="12">/ops/* y /analisis/* (herramientas)</text>
+  <text x="1028" y="724" class="s" font-size="12">verifica la firma (HMAC) y el rol</text>
+  <text x="1028" y="744" class="s" font-size="12">Finanzas ve finanzas; Almacén no, etc.</text>
+  <text x="1028" y="762" class="s" font-size="12">solo lectura</text>
+  <line x1="1160" y1="568" x2="1160" y2="636" stroke="#52606d" stroke-width="2" marker-end="url(#fl)"/>
+  <text x="1168" y="600" class="s" font-size="11">herramientas HTTP</text>
+  <text x="1168" y="614" class="s" font-size="11">(p. ej. presupuesto_vs_real)</text>
+
+  <!-- Compuerta → Odoo (XML-RPC) -->
+  <path d="M1008 722 L880 722 L880 568" fill="none" stroke="#009688" stroke-width="2" marker-end="url(#fl)"/>
+  <text x="892" y="698" class="s" font-size="11">XML-RPC:</text>
+  <text x="892" y="713" class="s" font-size="11">lee mys.ops.api</text>
+
+  <!-- ============ Recorrido del caso ============ -->
+  <rect x="40" y="856" width="1530" height="122" rx="12" fill="#fffdf5" stroke="#b7791f"/>
+  <text x="60" y="884" class="t h" font-size="15">Caso del examen final · «La consola que bloquea la venta» · el orquestador sigue la ruta y se detiene en cada decisión humana</text>
+  <g font-size="12.5">
+    <rect x="60"   y="900" width="150" height="56" rx="8" fill="#fff" stroke="#9aa5b1"/>
+    <text x="72" y="922" class="t h">Gerente · 16/12</text><text x="72" y="941" class="s">solicita abastecimiento</text>
+    <rect x="236"  y="900" width="118" height="56" rx="8" fill="#eaf2fb" stroke="#2f6fb5"/>
+    <text x="248" y="922" class="t h">W4 Comercial</text><text x="248" y="941" class="s">demanda 90 días</text>
+    <rect x="380"  y="900" width="118" height="56" rx="8" fill="#e9f6ee" stroke="#2e8b57"/>
+    <text x="392" y="922" class="t h">W8 Logística</text><text x="392" y="941" class="s">cobertura</text>
+    <rect x="524"  y="900" width="128" height="56" rx="8" fill="#ffffff" stroke="#b7791f" stroke-dasharray="4 3"/>
+    <text x="536" y="922" class="t h">Almacén</text><text x="536" y="941" class="s">valida −3 unid.</text>
+    <rect x="678"  y="900" width="130" height="56" rx="8" fill="#fdf1e6" stroke="#c46a12"/>
+    <text x="690" y="922" class="t h">W6 Operaciones</text><text x="690" y="941" class="s">compra y trimoto</text>
+    <rect x="834"  y="900" width="128" height="56" rx="8" fill="#ffffff" stroke="#b7791f" stroke-dasharray="4 3"/>
+    <text x="846" y="922" class="t h">Gerente</text><text x="846" y="941" class="s">decide trimoto</text>
+    <rect x="988"  y="900" width="118" height="56" rx="8" fill="#f2ecf8" stroke="#7246a5"/>
+    <text x="1000" y="922" class="t h">W9 Finanzas</text><text x="1000" y="941" class="s">S/ 17,000 libres</text>
+    <rect x="1132" y="900" width="128" height="56" rx="8" fill="#ffffff" stroke="#b7791f" stroke-dasharray="4 3"/>
+    <text x="1144" y="922" class="t h">Finanzas</text><text x="1144" y="941" class="s">aprueba −S/ 230</text>
+    <rect x="1286" y="900" width="104" height="56" rx="8" fill="#fff8e1" stroke="#b7791f"/>
+    <text x="1298" y="922" class="t h">W7 CEO</text><text x="1298" y="941" class="s">recomienda B</text>
+    <rect x="1416" y="900" width="138" height="56" rx="8" fill="#ffffff" stroke="#b7791f" stroke-dasharray="4 3"/>
+    <text x="1428" y="922" class="t h">Gerente</text><text x="1428" y="941" class="s">elige A, B o C</text>
+  </g>
+  <g stroke="#52606d" stroke-width="1.6" marker-end="url(#fl)">
+    <line x1="212" y1="928" x2="232" y2="928"/><line x1="356" y1="928" x2="376" y2="928"/>
+    <line x1="500" y1="928" x2="520" y2="928"/><line x1="654" y1="928" x2="674" y2="928"/>
+    <line x1="810" y1="928" x2="830" y2="928"/><line x1="964" y1="928" x2="984" y2="928"/>
+    <line x1="1108" y1="928" x2="1128" y2="928"/><line x1="1262" y1="928" x2="1282" y2="928"/>
+    <line x1="1392" y1="928" x2="1412" y2="928"/>
+  </g>
+  <text x="60" y="972" class="s" font-size="11.5">Línea continua: paso de un agente con reglas fijas en Odoo. Línea punteada: parada humana; el caso espera y la aprobación lo reactiva. Datos del ensayo al corte del 15/12/2026.</text>
+</svg>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Módulos y agentes · MYS Hermanos · G7</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1600px; background: #fff; font-family: "Segoe UI", Arial, sans-serif; color: #1f2933; }
+  .pag { padding: 30px 40px 34px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: #52606d; font-size: 15px; margin: 0 0 18px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+  th { position: relative; padding: 10px 8px; color: #fff; font-size: 14px; text-align: left; }
+  th small { display: block; font-weight: 400; font-size: 11.5px; opacity: .92; }
+  th.mod { background: #714b67; border-radius: 10px 0 0 0; width: 250px; }
+  th.rol { background: #8a6b83; width: 170px; }
+  th.w4 { background: #2f6fb5; } th.w8 { background: #2e8b57; } th.w6 { background: #c46a12; }
+  th.w9 { background: #7246a5; } th.w7 { background: #a26a12; border-radius: 0 10px 0 0; }
+  td { padding: 6px 8px; border-bottom: 1px solid #e4e7eb; vertical-align: top; line-height: 1.35; }
+  td.mod { font-weight: 600; font-size: 13px; }
+  td.mod span { display: block; font-weight: 400; color: #52606d; font-size: 11.5px; }
+  td.rol { color: #52606d; font-size: 11.5px; }
+  tr.sec td { background: #f3f4f6; color: #52606d; font-weight: 700; font-size: 11.5px; letter-spacing: .04em; padding: 5px 8px; }
+  .t { display: inline-block; margin: 1px 3px 2px 0; padding: 1px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 11.5px; }
+  .c4 { background: #eaf2fb; border: 1px solid #9cc0e6; } .c8 { background: #e9f6ee; border: 1px solid #9fd3b4; }
+  .c6 { background: #fdf1e6; border: 1px solid #efc08f; } .c9 { background: #f2ecf8; border: 1px solid #c6b0e0; }
+  .c7 { background: #fff8e1; border: 1px solid #e6c87a; }
+  .todos { color: #52606d; font-style: italic; font-size: 11.5px; }
+  .ceo { margin-top: 22px; border: 1.5px solid #b7791f; border-radius: 12px; background: #fffdf5; padding: 16px 20px 14px; }
+  .ceo h2 { font-size: 17px; margin: 0 0 12px; }
+  .flujo { display: flex; align-items: stretch; gap: 10px; }
+  .caja { border-radius: 9px; padding: 9px 11px; font-size: 12.5px; line-height: 1.35; flex: 1; }
+  .caja b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .fl { align-self: center; color: #52606d; font-size: 20px; }
+  .k4 { background: #eaf2fb; border: 1px solid #2f6fb5; } .k8 { background: #e9f6ee; border: 1px solid #2e8b57; }
+  .k6 { background: #fdf1e6; border: 1px solid #c46a12; } .k9 { background: #f2ecf8; border: 1px solid #7246a5; }
+  .k7 { background: #fff8e1; border: 1.5px solid #a26a12; flex: 1.5; }
+  .kh { background: #fff; border: 1.5px dashed #b7791f; flex: .9; }
+  .notas { display: flex; gap: 18px; margin-top: 12px; font-size: 12.5px; color: #323f4b; line-height: 1.45; }
+  .notas div { flex: 1; }
+  .pie { margin-top: 10px; font-size: 11.5px; color: #52606d; }
+</style>
+</head>
+<body>
+<div class="pag">
+  <h1>Módulos de Odoo, agentes y herramientas · MYS Hermanos</h1>
+  <p class="sub">Filas: pestañas del menú lateral. Columnas: agentes de IA. Cada celda muestra la herramienta con la que ese agente lee los datos del módulo (siempre en modo lectura, a través de la compuerta).</p>
+
+  <table>
+    <tr>
+      <th class="mod">Módulo (pestaña)</th>
+      <th class="rol">Roles que la ven</th>
+      <th class="w4">W4 · Comercial<small>18 herramientas</small></th>
+      <th class="w8">W8 · Logística<small>7 herramientas</small></th>
+      <th class="w6">W6 · Operaciones<small>9 herramientas</small></th>
+      <th class="w9">W9 · Finanzas<small>13 herramientas</small></th>
+      <th class="w7">W7 · CEO<small>11 herramientas</small></th>
+    </tr>
+
+    <tr class="sec"><td colspan="7">INICIO</td></tr>
+    <tr><td class="mod">Vista general<span>indicadores por área y alertas</span></td><td class="rol">Todos</td>
+      <td colspan="5" class="todos">Cada agente emite las alertas internas de su rol; el tablero muestra los indicadores estratégicos de todas las áreas.</td></tr>
+
+    <tr class="sec"><td colspan="7">GESTIÓN COMERCIAL</td></tr>
+    <tr><td class="mod">Contactos<span>clientes y perfil</span></td><td class="rol">Ventas, Gerencia</td>
+      <td><span class="t c4">consultar_cliente</span><span class="t c4">perfil_cliente</span><span class="t c4">segmentar_clientes</span></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="mod">Leads · CRM / Oportunidades<span>interesados y etapas</span></td><td class="rol">Ventas, Gerencia</td>
+      <td><span class="t c4">buscar_cotizaciones</span><span class="t c4">consultar_cotizacion</span></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="mod">Inventario<span>stock por producto</span></td><td class="rol">Todos</td>
+      <td><span class="t c4">consultar_disponibilidad</span></td><td><span class="t c8">ubicacion_producto</span><span class="t c8">movimientos_almacen</span></td>
+      <td><span class="t c6">reposicion_sugerida</span></td><td></td><td><span class="t c7">ubicacion_producto</span></td></tr>
+    <tr><td class="mod">Cotizaciones<span>versiones y aceptación</span></td><td class="rol">Ventas, Gerencia</td>
+      <td><span class="t c4">buscar_cotizaciones</span><span class="t c4">consultar_cotizacion</span><span class="t c4">validar_cotizacion</span><span class="t c4">proponer_cambio_cotizacion</span></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="mod">Ventas<span>pedidos confirmados</span></td><td class="rol">Ventas, Gerencia</td>
+      <td><span class="t c4">enviar_solicitud_i03</span><span class="t c4">consultar_solicitud</span></td><td><span class="t c8">movimientos_almacen</span> (despachos)</td><td></td>
+      <td><span class="t c9">factura_lista</span><span class="t c9">trazabilidad_financiera</span><span class="t c9">control_entrega_factura</span></td><td><span class="t c7">factura_lista</span></td></tr>
+    <tr><td class="mod">Catálogo<span>403 productos y precios</span></td><td class="rol">Todos</td>
+      <td><span class="t c4">buscar_productos</span><span class="t c4">rotacion_productos</span></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="mod">Evaluación comercial · Trazabilidad<span>evaluación I03 y bitácora</span></td><td class="rol">Ventas, Gerencia</td>
+      <td><span class="t c4">enviar_solicitud_i03</span><span class="t c4">reanudar_solicitud</span><span class="t c4">ver_bitacora</span></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td class="mod">Decisiones del dueño<span>descuentos y excepciones comerciales</span></td><td class="rol">Ventas, Gerencia</td>
+      <td><span class="t c4">escalar_al_dueno</span><span class="t c4">consultar_escalamiento</span><span class="t c4">consultar_precedentes</span></td><td></td><td></td><td></td><td></td></tr>
+
+    <tr class="sec"><td colspan="7">INTELIGENCIA ARTIFICIAL</td></tr>
+    <tr><td class="mod">Centro de Agentes IA<span>chat por rol, orquestador y caso</span></td><td class="rol">Todos</td>
+      <td><span class="t c4">caso_abastecimiento</span></td><td><span class="t c8">caso_abastecimiento</span></td><td><span class="t c6">caso_abastecimiento</span></td>
+      <td><span class="t c9">caso_abastecimiento</span></td><td><span class="t c7">caso_integrado</span><span class="t c7">caso_abastecimiento</span></td></tr>
+
+    <tr class="sec"><td colspan="7">OPERACIONES Y FINANZAS</td></tr>
+    <tr><td class="mod">Panel de operaciones<span>indicadores de operación</span></td><td class="rol">Almacén, Compras, Finanzas, Gerencia</td>
+      <td></td><td></td><td></td><td><span class="t c9">indicadores_operacion</span></td><td><span class="t c7">indicadores_operacion</span></td></tr>
+    <tr><td class="mod">Excepciones<span>esperan una decisión humana</span></td><td class="rol">Almacén, Compras, Finanzas, Gerencia</td>
+      <td></td><td><span class="t c8">excepciones_abiertas</span><span class="t c8">escalar_excepcion</span></td><td><span class="t c6">excepciones_abiertas</span><span class="t c6">escalar_excepcion</span></td>
+      <td><span class="t c9">excepciones_abiertas</span><span class="t c9">escalar_excepcion</span></td><td><span class="t c7">excepciones_abiertas</span></td></tr>
+    <tr><td class="mod">Compras y comprobantes<span>órdenes y 3 vías</span></td><td class="rol">Compras, Finanzas, Gerencia</td>
+      <td></td><td></td><td><span class="t c6">ordenes_compra</span><span class="t c6">comprobantes_proveedor</span></td><td><span class="t c9">comprobantes_proveedor</span></td><td><span class="t c7">ordenes_compra</span></td></tr>
+    <tr><td class="mod">Reposición inteligente<span>punto de pedido y plazos</span></td><td class="rol">Compras, Gerencia</td>
+      <td></td><td></td><td><span class="t c6">reposicion_sugerida</span><span class="t c6">plazo_reposicion</span></td><td></td><td><span class="t c7">reposicion_sugerida</span><span class="t c7">plazo_reposicion</span></td></tr>
+    <tr><td class="mod">Almacén y ubicaciones<span>ZONA-RACK-NIVEL y ABC</span></td><td class="rol">Almacén, Compras, Gerencia</td>
+      <td></td><td><span class="t c8">ubicacion_producto</span><span class="t c8">movimientos_almacen</span></td><td><span class="t c6">movimientos_almacen</span></td><td></td><td><span class="t c7">ubicacion_producto</span></td></tr>
+    <tr><td class="mod">Rutas de reparto<span>hojas de ruta de la cuatrimoto</span></td><td class="rol">Almacén, Gerencia</td>
+      <td></td><td><span class="t c8">rutas_reparto</span></td><td></td><td></td><td><span class="t c7">rutas_reparto</span></td></tr>
+    <tr><td class="mod">Equipos y mantenimiento<span>trimoto: 180 días o 1,500 km</span></td><td class="rol">Almacén, Compras, Gerencia</td>
+      <td></td><td><span class="t c8">mantenimiento_equipos</span></td><td><span class="t c6">mantenimiento_equipos</span></td><td></td><td><span class="t c7">mantenimiento_equipos</span></td></tr>
+    <tr><td class="mod">Facturas, cobros y pagos<span>facturas, boletas, cobros y pagos</span></td><td class="rol">Finanzas, Gerencia</td>
+      <td></td><td></td><td></td><td><span class="t c9">situacion_financiera</span><span class="t c9">factura_lista</span><span class="t c9">flujo_caja</span><span class="t c9">simular_caja</span></td><td><span class="t c7">factura_lista</span></td></tr>
+    <tr><td class="mod">Conciliación bancaria<span>extractos y movimientos</span></td><td class="rol">Finanzas, Gerencia</td>
+      <td></td><td></td><td></td><td><span class="t c9">situacion_financiera</span> (bancos)<span class="t c9">trazabilidad_financiera</span></td><td></td></tr>
+    <tr><td class="mod">Libros contables<span>asientos del PCGE</span></td><td class="rol">Finanzas, Gerencia</td>
+      <td></td><td></td><td></td><td><span class="t c9">resultados_gerenciales</span><span class="t c9">trazabilidad_financiera</span></td><td></td></tr>
+    <tr><td class="mod">Presupuesto<span>metas frente a lo real</span></td><td class="rol">Finanzas, Gerencia</td>
+      <td></td><td></td><td></td><td><span class="t c9">presupuesto_vs_real</span></td><td></td></tr>
+  </table>
+
+  <div class="ceo">
+    <h2>Cómo usa el CEO (W7) a los demás agentes · no los llama ni les ordena: integra lo que ya entregaron</h2>
+    <div class="flujo">
+      <div class="caja k4"><b>W4 · Comercial</b>Demanda de 90 días por modelo y clase ABC</div><div class="fl">→</div>
+      <div class="caja k8"><b>W8 · Logística</b>Conteo frente al ERP, cobertura y venta en riesgo</div><div class="fl">→</div>
+      <div class="caja k6"><b>W6 · Operaciones</b>Compra local frente a importación y trimoto</div><div class="fl">→</div>
+      <div class="caja k9"><b>W9 · Finanzas</b>Caja conciliada, S/ 17,000 disponibles y sobrecosto</div><div class="fl">→</div>
+      <div class="caja k7"><b>W7 · CEO · regla: sobrecosto frente a venta en riesgo</b>A. Esperar: S/ 14,973 en riesgo<br>B. Urgencia: sobrecosto S/ 1,267.10 (recomendada)<br>C. Todo hoy: sobrecosto S/ 1,299.24</div><div class="fl">→</div>
+      <div class="caja kh"><b>Gerente</b>Elige A, B o C y escribe el motivo</div>
+    </div>
+    <div class="notas">
+      <div><b>1. En el caso (orquestador).</b> El orquestador sigue la ruta W4 → W8 → W6 → W9 → W7 y le pasa al CEO lo que dejó cada paso. El CEO arma las tres alternativas, deja su resumen en el caso y se detiene: decide el gerente.</div>
+      <div><b>2. En el chat.</b> El gerente pregunta y el CEO lee la bitácora (<span class="t c7">caso_integrado</span>) y el bloque ceo (<span class="t c7">caso_abastecimiento</span>). Si falta un dato, usa herramientas de lectura de cada área: compras, ubicación, rutas, mantenimiento, facturación e indicadores.</div>
+      <div><b>3. Lo que no hace.</b> No aprueba, no compra ni cambia documentos. No usa las herramientas propias de cada área, como el presupuesto o la simulación de caja (W9), ni la evaluación de cotizaciones (W4).</div>
+    </div>
+  </div>
+  <p class="pie">Fuente: menú lateral de Odoo (sistema.js) y workflows de n8n W4, W6, W7, W8 y W9. Datos del caso al corte del 15/12/2026.</p>
+</div>
+</body>
+</html>
