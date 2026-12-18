@@ -582,7 +582,9 @@ class NarrativaCaso(models.AbstractModel):
             return {
                 'titulo': 'Qué conviene hacer',
                 'hallazgo': ('El gerente eligió %s. Motivo: %s' % (caso.decision_compra, caso.motivo_decision or '—')) if decidida else
-                            'Recomiendo B: comprar en Perú solo lo que ya no llega a tiempo y pedir hoy el lote de temporada a China.',
+                            {'A': 'Recomiendo A: esperar el lote de temporada de China sin comprar en Perú.',
+                             'B': 'Recomiendo B: comprar en Perú solo las consolas que ya no llegan a tiempo y pedir hoy el lote de temporada a China.',
+                             'C': 'Recomiendo C: comprar hoy en Perú todas las consolas que faltan y pedir el lote de temporada a China.'}[plan['opcion_recomendada']],
                 'importancia': 'Esperar (A) arriesga %s en ventas. B cuesta %s de sobrecosto y protege %s de utilidad; C compra más hoy '
                                '(%s) sin proteger más ventas. También conviene liquidar las %s consolas que no rotan y mantener la '
                                'alerta de 14 días para que no se repita.' % (_s(alt['A']['venta_en_riesgo']), _s(b['sobrecosto']),
@@ -601,14 +603,38 @@ class NarrativaCaso(models.AbstractModel):
         """Las tres alternativas como tarjetas para la parada final del gerente."""
         alt = {a['opcion']: a for a in r['ceo']['alternativas']}
         er = r['finanzas']['estado_resultados']
+        lote = r['operaciones']['lote']
+
+        def consolas(compra):
+            """«48 consolas para Kia Rio 2017 y 39 para Changan Star»: el producto y el modelo de auto de cada compra."""
+            partes = [('%s consolas para %s' if not k else '%s para %s') % (m['unidades'], m['modelo'])
+                      for k, m in enumerate(x for x in compra['modelos'] if x['unidades'])]
+            return partes[0] if len(partes) == 1 else ', '.join(partes[:-1]) + ' y ' + partes[-1]
+
+        def compras(a):
+            lineas = []
+            for c in (a.get('compra_inicial'), a.get('compra_diferida')):
+                if c and c['unidades']:
+                    lineas.append('%s · Perú: %s (%s)' % (_f(c['fecha']), consolas(c), _s(c['costo'])))
+            return lineas
+
+        china = 'Lote a China: %s consolas de %s modelos que se venden, llega el %s' % (
+            lote['unidades'], lote['modelos_incluidos'], _f(lote['fecha']))
+        sin_stock = ['%s · se acaban las consolas para %s (faltan %s)' % (_f(m['se_agota']), m['modelo'], m['faltan_hasta_importacion'])
+                     for m in sorted(r['logistica']['modelos'], key=lambda m: m['se_agota'] or '9')
+                     if m['faltan_hasta_importacion']]
         return [
-            {'opcion': 'A', 'titulo': 'Esperar el lote', 'recomendada': alt['A']['recomendada'],
-             'texto': 'No comprar en Perú. Faltarían %s consolas hasta marzo.' % alt['A']['faltan'],
+            {'opcion': 'A', 'titulo': 'Esperar el lote de China', 'recomendada': alt['A']['recomendada'],
+             'texto': 'No comprar consolas en Perú. Faltarían %s consolas hasta que llegue el lote el %s.' % (
+                 alt['A']['faltan'], _f(lote['fecha'])),
+             'lineas': sin_stock,
              'cifras': [['Pago de hoy', 'S/ 0'], ['Ventas en riesgo', _s(alt['A']['venta_en_riesgo'])]]},
             {'opcion': 'B', 'titulo': 'Comprar en Perú solo lo urgente', 'recomendada': alt['B']['recomendada'],
-             'texto': 'Hoy Rio y Star; el 15/01 Yaris. Más el lote de temporada a China.',
+             'texto': 'Comprar en Perú solo las consolas que ya no llegan a tiempo desde China.',
+             'lineas': compras(alt['B']) + [china],
              'cifras': [['Pago de hoy', _s(alt['B']['pago_hoy'])], ['Sobrecosto', _s(alt['B']['sobrecosto'])],
                         ['Utilidad protegida', _s(er['utilidad_operativa'])]]},
             {'opcion': 'C', 'titulo': 'Comprar todo hoy con reserva', 'recomendada': alt['C']['recomendada'],
-             'texto': 'Todo en Perú hoy, con 15 días de reserva. Más el lote de temporada a China.',
+             'texto': 'Comprar hoy en Perú todas las consolas que faltan, con 15 días de reserva.',
+             'lineas': compras(alt['C']) + [china],
              'cifras': [['Pago de hoy', _s(alt['C']['pago_hoy'])], ['Sobrecosto', _s(alt['C']['sobrecosto'])]]}]

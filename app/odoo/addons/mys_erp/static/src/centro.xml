@@ -142,6 +142,7 @@
                         <div t-foreach="state.caso.alternativas" t-as="a" t-key="a.opcion" class="ia_alt" t-att-class="{rec: a.recomendada}">
                             <span t-if="a.recomendada" class="ia_alt_tag">Recomendada</span>
                             <b><t t-esc="a.opcion"/> · <t t-esc="a.titulo"/></b><p t-esc="a.texto"/>
+                            <ul t-if="a.lineas and a.lineas.length" class="ia_alt_lineas"><li t-foreach="a.lineas" t-as="l" t-key="l_index" t-esc="l"/></ul>
                             <dl><t t-foreach="a.cifras" t-as="c" t-key="c_index"><dt t-esc="c[0]"/><dd t-esc="c[1]"/></t></dl>
                         </div>
                     </div>
